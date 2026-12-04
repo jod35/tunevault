@@ -1,17 +1,17 @@
 from advanced_alchemy.extensions.fastapi import (
-    SQLAlchemyAsyncConfig,
-    AsyncSessionConfig,
     AdvancedAlchemy,
+    AsyncSessionConfig,
+    SQLAlchemyAsyncConfig,
 )
-from src.config import settings
 
+from src.config import settings
 
 session_config = AsyncSessionConfig(
     expire_on_commit=False,
 )
 
 sqlal_config = SQLAlchemyAsyncConfig(
-    create_all=False,
+    create_all=True,
     connection_string=settings.DB_URL,
     commit_mode="autocommit"
 )

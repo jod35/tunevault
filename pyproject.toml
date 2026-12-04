@@ -16,5 +16,10 @@ dependencies = [
 [tool.fastapi]
 entrypoint="main:app"
 
-[tool.alchemy]
-config="src.db.setup:app"
+[tool.advanced-alchemy]
+config="src.db.setup:sqlal_config"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]

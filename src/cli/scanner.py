@@ -1,7 +1,9 @@
-import os
 import json
-from mutagen.mp3 import MP3
+import os
+
 from mutagen import File
+
+from src.config import settings
 
 music_dir = settings.MUSIC_DIR
 
@@ -9,20 +11,20 @@ music_dir = settings.MUSIC_DIR
 def extract_metadata_from_file(filepath: str) -> dict | None:
     metadata = File(filepath)
 
-    data_dict = dict(
-        artist=metadata.get("TPE1").text[0] if metadata.get("TPE1") else None,
-        album=metadata.get("TALB").text[0] if metadata.get("TALB") else None,
-        genre=metadata.get("TCON").text[0] if metadata.get("TCON") else None,
-        title=metadata.get("TIT2").text[0] if metadata.get("TIT2") else None,
-        tracknumber=metadata.get("TRCK").text[0] if metadata.get("TRCK") else None,
-        publisher=metadata.get("TPUB").text[0] if metadata.get("TPUB") else None,
-        copyright=metadata.get("TCOP").text[0] if metadata.get("TCOP") else None,
-        release_date=(
+    data_dict = {
+        "artist": metadata.get("TPE1").text[0] if metadata.get("TPE1") else None,
+        "album": metadata.get("TALB").text[0] if metadata.get("TALB") else None,
+        "genre": metadata.get("TCON").text[0] if metadata.get("TCON") else None,
+        "title": metadata.get("TIT2").text[0] if metadata.get("TIT2") else None,
+        "tracknumber": metadata.get("TRCK").text[0] if metadata.get("TRCK") else None,
+        "publisher": metadata.get("TPUB").text[0] if metadata.get("TPUB") else None,
+        "copyright": metadata.get("TCOP").text[0] if metadata.get("TCOP") else None,
+        "release_date": (
             str(metadata.get("TDRC").text[0]) if metadata.get("TDRC") else None
         ),
-        filepath=filepath,
-        album_cover=metadata.get("APIC"),
-    )
+        "filepath": filepath,
+        "album_cover": metadata.get("APIC"),
+    }
 
     return data_dict
 
@@ -44,9 +46,9 @@ def recursively_scan_dir(dir: str) -> list:
 
 
 def load_metadata_into_file(track_metadata: list) -> bool:
-    all_meta = dict(
-        music_folder=music_dir,
-    )
+    all_meta = {
+        "music_folder": music_dir,
+    }
     all_meta.setdefault("tracks", track_metadata)  # type: ignore
     all_meta.setdefault("total_tracks", len(track_metadata))  # type: ignore
 
@@ -55,7 +57,8 @@ def load_metadata_into_file(track_metadata: list) -> bool:
             json.dump(all_meta, f, indent=4)
             return True
 
-        except Exception as e:
+        except Exception as e: # ignore
+            print(e)
             return False
 
 
@@ -69,8 +72,9 @@ def main():
 
     if success:
         print("Successfully loaded tracks into library!")
-        return 
+        return
     print("Failed to load tracks into library!")
+
 
 if __name__ == "__main__":
     main()
