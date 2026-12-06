@@ -1,0 +1,62 @@
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+
+
+class TrackCreate(BaseModel):
+    album_id: UUID | None = None
+    title: str
+    file_path: str
+    format: str | None = None
+    duration: Decimal | None = None
+    file_size: int | None = None
+    track_number: int | None = None
+    disc_number: int | None = None
+
+
+class TrackUpdate(BaseModel):
+    album_id: UUID | None = None
+    title: str | None = None
+    file_path: str | None = None
+    format: str | None = None
+    duration: Decimal | None = None
+    file_size: int | None = None
+    track_number: int | None = None
+    disc_number: int | None = None
+
+
+class AlbumBrief(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    release_type: str
+
+
+class ArtistBrief(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    role: str = "primary"
+    position: int = 1
+
+
+class TrackRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    album_id: UUID | None = None
+    title: str
+    file_path: str
+    format: str | None = None
+    duration: Decimal | None = None
+    file_size: int | None = None
+    track_number: int | None = None
+    disc_number: int | None = None
+    created_at: datetime
+    updated_at: datetime
+    album: AlbumBrief | None = None
+    artists: list[ArtistBrief] = []

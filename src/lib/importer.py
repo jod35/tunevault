@@ -1,0 +1,312 @@
+"""Import scanned music metadata into PostgreSQL.
+
+The importer is the final stage of the pipeline::
+
+    Music directory -> Scanner -> Metadata extraction -> Importer -> PostgreSQL
+
+It is idempotent: running it multiple times over the same collection never
+creates duplicate artists, albums, tracks or associations. A single import is
+wrapped in one transaction, so a failure rolls back everything.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist
+from src.config import settings
+from src.db.setup import sqlal_config
+from src.lib.scanner import iter_scanned_tracks
+
+
+@dataclass
+class ImportResult:
+    """Summary of an import run."""
+
+    tracks_scanned: int = 0
+    artists_created: int = 0
+    albums_created: int = 0
+    tracks_created: int = 0
+    tracks_updated: int = 0
+    associations_created: int = 0
+
+
+def _parse_release_date(value: object) -> date | None:
+    """Parse a release date string; tolerate ISO dates and bare years."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    iso = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", text)
+    if iso:
+        try:
+            return date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
+        except ValueError:
+            pass
+    year = re.match(r"^(\d{4})", text)
+    if year:
+        try:
+            return date(int(year.group(1)), 1, 1)
+        except ValueError:
+            pass
+    return None
+
+
+def _parse_track_number(value: object) -> int | None:
+    if value is None:
+        return None
+    m = re.match(r"(\d+)", str(value))
+    return int(m.group(1)) if m else None
+
+
+def _derive_format(filepath: str) -> str | None:
+    ext = Path(filepath).suffix.lower().lstrip(".")
+    return ext or None
+
+
+def _derive_title(meta: dict) -> str:
+    raw = meta.get("title") or meta.get("name")
+    title = str(raw).strip() if raw else ""
+    if title:
+        return title
+    # Fall back to the filename stem; do not invent metadata beyond that.
+    return Path(meta["filepath"]).stem
+
+
+def _normalize_track(meta: dict) -> dict:
+    filepath = meta.get("filepath") or meta.get("path")
+    if not filepath:
+        return {}
+    return {
+        "artist": (meta.get("artist") or meta.get("albumartist") or None),
+        "album": (meta.get("album") or None),
+        "release_date": _parse_release_date(meta.get("release_date")),
+        "track_number": _parse_track_number(meta.get("tracknumber")),
+        "disc_number": None,
+        "duration": None,
+        "file_size": None,
+        "format": _derive_format(filepath),
+        "title": _derive_title(meta),
+        "file_path": filepath,
+    }
+
+
+async def _load_existing(session: AsyncSession, tracks: list[dict]) -> tuple[dict, dict, dict]:
+    """Preload existing artists/tracks and index albums for cheap matching."""
+    names = {t["artist"] for t in tracks if t.get("artist")}
+    paths = [t["file_path"] for t in tracks if t.get("file_path")]
+
+    artists: dict[str, Artist] = {}
+    if names:
+        result = await session.execute(select(Artist).where(Artist.name.in_(names)))
+        artists = {a.name: a for a in result.scalars()}
+
+    tracks_by_path: dict[str, Track] = {}
+    if paths:
+        result = await session.execute(
+            select(Track)
+            .where(Track.file_path.in_(paths))
+            .options(selectinload(Track.artist_credits))
+        )
+        tracks_by_path = {t.file_path: t for t in result.scalars()}
+
+    # Index albums by (title, primary album-artist name). Album titles are not
+    # globally unique, so the album artist disambiguates them.
+    result = await session.execute(
+        select(Album).options(
+            selectinload(Album.tracks),
+            selectinload(Album.artist_credits).selectinload(AlbumArtist.artist),
+        )
+    )
+    albums_by_key: dict[tuple[str, str], Album] = {}
+    for album in result.scalars():
+        primary = next(
+            (c.artist.name for c in album.artist_credits if c.role == "primary"),
+            None,
+        )
+        if primary:
+            albums_by_key[(album.title, primary)] = album
+
+    return artists, tracks_by_path, albums_by_key
+
+
+async def _ensure_album_artist(
+    session: AsyncSession, album: Album, artist: Artist, result: ImportResult
+) -> None:
+    if any(c.artist_id == artist.id for c in album.artist_credits):
+        return
+    credit = AlbumArtist(role="primary", position=1)
+    credit.album = album
+    credit.artist = artist
+    session.add(credit)
+    result.associations_created += 1
+
+
+async def _ensure_track_artist(
+    session: AsyncSession, track: Track, artist: Artist, result: ImportResult
+) -> None:
+    if any(c.artist_id == artist.id for c in track.artist_credits):
+        return
+    credit = TrackArtist(role="primary", position=1)
+    credit.track = track
+    credit.artist = artist
+    session.add(credit)
+    result.associations_created += 1
+
+
+def _reconcile_release_type(album: Album, result: ImportResult) -> None:
+    # A single is an album with exactly one track.
+    album.release_type = "single" if len(album.tracks) == 1 else "album"
+
+
+async def _import_track(
+    session: AsyncSession,
+    meta: dict,
+    artists: dict[str, Artist],
+    tracks_by_path: dict[str, Track],
+    albums_by_key: dict[tuple[str, str], Album],
+    result: ImportResult,
+) -> None:
+    artist_name = meta.get("artist")
+    album_title = meta.get("album")
+    file_path = meta["file_path"]
+
+    # --- Artist (find or create) ---
+    artist = None
+    if artist_name:
+        artist = artists.get(artist_name)
+        if artist is None:
+            artist = Artist(name=artist_name)
+            session.add(artist)
+            artists[artist_name] = artist
+            result.artists_created += 1
+
+    # --- Album (find or create) ---
+    album = None
+    album_key = (album_title, artist_name) if album_title and artist_name else None
+    if album_key:
+        album = albums_by_key.get(album_key)
+        if album is None:
+            album = Album(title=album_title, release_type="album")
+            session.add(album)
+            albums_by_key[album_key] = album
+            result.albums_created += 1
+            if artist is not None:
+                await _ensure_album_artist(session, album, artist, result)
+
+    # --- Track (find by file_path or create) ---
+    track = tracks_by_path.get(file_path)
+    if track is None:
+        track = Track(
+            file_path=file_path,
+            title=meta["title"],
+            format=meta.get("format"),
+            duration=meta.get("duration"),
+            file_size=meta.get("file_size"),
+            track_number=meta.get("track_number"),
+            disc_number=meta.get("disc_number"),
+        )
+        if album is not None:
+            track.album = album
+        session.add(track)
+        tracks_by_path[file_path] = track
+        result.tracks_created += 1
+    else:
+        # Re-import: refresh mutable metadata on the existing record.
+        track.title = meta["title"]
+        track.format = meta.get("format") or track.format
+        track.track_number = meta.get("track_number") or track.track_number
+        track.disc_number = meta.get("disc_number") or track.disc_number
+        result.tracks_updated += 1
+        if album is not None and track.album_id != album.id:
+            track.album = album
+
+    if album is not None:
+        album.release_date = album.release_date or meta.get("release_date")
+
+    if artist is not None:
+        await _ensure_track_artist(session, track, artist, result)
+
+    if album is not None:
+        _reconcile_release_type(album, result)
+
+
+async def import_metadata(
+    tracks, session: AsyncSession, *, commit: bool = False
+) -> ImportResult:
+    """Import a sequence of track-metadata dicts into the given session.
+
+    ``tracks`` is any iterable of dicts shaped like the scanner output. Unless
+    ``commit`` is True, the caller is responsible for committing the session;
+    on any error the transaction is rolled back so nothing is left partially
+    committed.
+    """
+    result = ImportResult()
+
+    # Materialise only the metadata we actually need, once.
+    normalized = []
+    for meta in tracks:
+        item = _normalize_track(meta) if isinstance(meta, dict) else _normalize_track(vars(meta))
+        if item:
+            normalized.append(item)
+            result.tracks_scanned += 1
+
+    try:
+        artists, tracks_by_path, albums_by_key = await _load_existing(session, normalized)
+        for meta in normalized:
+            await _import_track(session, meta, artists, tracks_by_path, albums_by_key, result)
+        if commit:
+            await session.commit()
+        return result
+    except Exception:
+        await session.rollback()
+        raise
+
+
+def iter_metadata_from_file(path: str):
+    """Yield track-metadata dicts from a scanner-produced JSON file."""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    yield from data.get("tracks", [])
+
+
+async def import_from_metadata_file(
+    path: str | None = None, session: AsyncSession | None = None, *, commit: bool = True
+) -> ImportResult:
+    """Import the scanned metadata stored in a JSON file.
+
+    Defaults to ``settings.METADATA_FILE``. Unless a ``session`` is supplied,
+    a new session/transaction is opened, and it is committed only on success.
+    """
+    path = path or settings.METADATA_FILE
+    tracks = iter_metadata_from_file(path)
+    if session is not None:
+        return await import_metadata(tracks, session, commit=commit)
+    session_maker = sqlal_config.create_session_maker()
+    async with session_maker() as new_session:
+        return await import_metadata(tracks, new_session, commit=commit)
+
+
+async def run_importer(tracks=None, *, directory=None, metadata_file=None) -> ImportResult:
+    """Run a full import in its own transaction and session.
+
+    ``tracks`` may be an iterable of metadata dicts; if omitted, the music
+    directory is scanned incrementally. Alternatively, pass ``metadata_file``
+    to populate the database from a scanner-produced JSON snapshot.
+    """
+    if metadata_file is not None:
+        return await import_from_metadata_file(metadata_file)
+    if tracks is None:
+        tracks = iter_scanned_tracks(directory or settings.MUSIC_DIR)
+    session_maker = sqlal_config.create_session_maker()
+    async with session_maker() as session:
+        return await import_metadata(tracks, session, commit=True)

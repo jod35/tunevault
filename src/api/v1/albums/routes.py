@@ -1,0 +1,90 @@
+from typing import Annotated
+from uuid import UUID
+
+from advanced_alchemy.exceptions import NotFoundError
+from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+
+from src.db.setup import alchemy
+
+from .schemas import AlbumCreate, AlbumRead, AlbumUpdate, ArtistBrief
+from .service import _LOAD, AlbumService
+
+album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
+
+router = APIRouter(prefix="/albums", tags=["albums"])
+
+ServiceDep = Annotated[AlbumService, Depends(album_service)]
+
+
+def _to_read(album) -> AlbumRead:
+    return AlbumRead(
+        id=album.id,
+        title=album.title,
+        release_type=album.release_type,
+        release_date=album.release_date,
+        artwork_path=album.artwork_path,
+        created_at=album.created_at,
+        updated_at=album.updated_at,
+        artists=[
+            ArtistBrief(id=c.artist_id, name=c.artist.name, role=c.role, position=c.position)
+            for c in album.artist_credits
+        ],
+        tracks=album.tracks,
+    )
+
+
+@router.post("", response_model=AlbumRead, status_code=status.HTTP_201_CREATED)
+async def create_album(data: AlbumCreate, service: ServiceDep):
+    created = await service.create(data.model_dump())
+    return _to_read(await service.get(created.id))
+
+
+@router.get("/{album_id}", response_model=AlbumRead)
+async def get_album(album_id: UUID, service: ServiceDep):
+    try:
+        album = await service.get(album_id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Album not found")
+    return _to_read(album)
+
+
+@router.get("", response_model=list[AlbumRead])
+async def list_albums(
+    service: ServiceDep,
+    search: str | None = None,
+    release_type: str | None = None,
+    artist: str | None = None,
+    offset: int = 0,
+    limit: int = 20,
+):
+    if artist:
+        albums, _ = await service.list_by_artist(artist, limit=limit, offset=offset)
+        return [_to_read(a) for a in albums]
+
+    filters: list = []
+    if search:
+        filters.append(SearchFilter(field_name="title", value=search, ignore_case=True))
+    if release_type:
+        filters.append(CollectionFilter(field_name="release_type", values=[release_type]))
+    filters.append(LimitOffset(limit=limit, offset=offset))
+    albums, _ = await service.get_many_and_count(*filters)
+    return [_to_read(a) for a in albums]
+
+
+@router.patch("/{album_id}", response_model=AlbumRead)
+async def update_album(album_id: UUID, data: AlbumUpdate, service: ServiceDep):
+    try:
+        await service.update(data.model_dump(exclude_unset=True), item_id=album_id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Album not found")
+    return _to_read(await service.get(album_id))
+
+
+@router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_album(album_id: UUID, service: ServiceDep):
+    try:
+        await service.delete(album_id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Album not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

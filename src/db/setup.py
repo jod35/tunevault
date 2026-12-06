@@ -13,7 +13,8 @@ session_config = AsyncSessionConfig(
 sqlal_config = SQLAlchemyAsyncConfig(
     create_all=True,
     connection_string=settings.DB_URL,
-    commit_mode="autocommit"
+    commit_mode="autocommit",
+    session_config=session_config,
 )
 
 alchemy = AdvancedAlchemy(config=sqlal_config)

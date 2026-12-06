@@ -22,4 +22,15 @@ config="src.db.setup:sqlal_config"
 [dependency-groups]
 dev = [
     "ruff>=0.17.6",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
 ]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+
+[project.scripts]
+opentune="src.cli.main:main"
