@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="app">
+    <aside class="sidebar">
+        <h1>🎵 TuneVault</h1>
+        <nav>
+            <button
+                :class="{ active: view.kind === 'home' }"
+                @click="goHome()"
+            >🏠 All Tracks</button>
+            <button
+                :class="{ active: view.kind === 'albums' }"
+                @click="goAlbums()"
+            >💿 Albums</button>
+            <button
+                :class="{ active: view.kind === 'home' }"
+                @click="goTracks()"
+            >🎵 Tracks</button>
+            <button
+                :class="{ active: view.kind === 'genres' || view.kind === 'genre' }"
+                @click="goGenres()"
+            >🎼 Genres</button>
+            <button
+                :class="{ active: view.kind === 'playlists' }"
+                @click="goPlaylists()"
+            >📃 Playlists</button>
+        </nav>
+    </aside>
+
+    <main class="content">
+        <!-- ALL TRACKS (Home) -->
+        <section v-if="view.kind === 'home'">
+            <div class="toolbar">
+                <input
+                    v-model="views.tracks.search"
+                    placeholder="Search tracks…"
+                    @input="search('tracks')"
+                >
+            </div>
+
+            <p v-if="views.tracks.loading" class="muted">Loading…</p>
+            <p v-else-if="views.tracks.error" class="error">Error: [[ views.tracks.error ]]</p>
+            <p v-else-if="!views.tracks.items.length" class="muted">No tracks found.</p>
+
+            <table v-if="views.tracks.items.length" class="grid">
+                <thead>
+                    <tr><th>#</th><th>Title</th><th>Artists</th><th>Album</th></tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="t in views.tracks.items"
+                        :key="t.id"
+                        class="track-row"
+                        :class="{ active: currentTrack && currentTrack.id === t.id }"
+                        @click="playTrack(t, views.tracks.items)"
+                    >
+                        <td>
+                            <span v-if="currentTrack && currentTrack.id === t.id" class="now-playing">▶</span>
+                            <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
+                        </td>
+                        <td>[[ t.title ]]</td>
+                        <td class="muted">[[ artistsOf(t) || '—' ]]</td>
+                        <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div v-if="views.tracks.items.length" class="pagination">
+                <span class="count">[[ views.tracks.items.length ]] shown</span>
+                <button @click="page('tracks', -1)" :disabled="views.tracks.offset === 0">‹ prev</button>
+                <button @click="page('tracks', 1)" :disabled="views.tracks.items.length < views.tracks.limit">next ›</button>
+            </div>
+        </section>
+
+        <!-- ALBUMS GRID -->
+        <section v-else-if="view.kind === 'albums'">
+            <div class="toolbar">
+                <input
+                    v-model="views.albums.search"
+                    placeholder="Search albums…"
+                    @input="search('albums')"
+                >
+            </div>
+
+            <p v-if="views.albums.loading" class="muted">Loading…</p>
+            <p v-else-if="views.albums.error" class="error">Error: [[ views.albums.error ]]</p>
+            <p v-else-if="!views.albums.items.length" class="muted">No albums found.</p>
+
+            <div v-if="views.albums.items.length" class="album-grid">
+                <div
+                    v-for="al in views.albums.items"
+                    :key="al.id"
+                    class="album-card"
+                    @click="openAlbum(al.id)"
+                >
+                    <div class="album-cover">💿</div>
+                    <div class="album-meta">
+                        <strong>[[ al.title ]]</strong>
+                        <span class="muted">[[ al.release_type ]] · [[ al.release_date || '—' ]]</span>
+                        <span class="muted">[[ (al.tracks || []).length ]] tracks</span>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="views.albums.items.length" class="pagination">
+                <span class="count">[[ views.albums.items.length ]] shown</span>
+                <button @click="page('albums', -1)" :disabled="views.albums.offset === 0">‹ prev</button>
+                <button @click="page('albums', 1)" :disabled="views.albums.items.length < views.albums.limit">next ›</button>
+            </div>
+        </section>
+
+        <!-- ALBUM DETAIL -->
+        <section v-else-if="view.kind === 'album'">
+            <button class="back" @click="goAlbums()">← Back to albums</button>
+
+            <p v-if="albumError" class="error">Error: [[ albumError ]]</p>
+            <p v-else-if="!albumDetail" class="muted">Loading album…</p>
+
+            <template v-else>
+                <header class="album-head">
+                    <div class="album-cover large">💿</div>
+                    <div>
+                        <h2>[[ albumDetail.title ]]</h2>
+                        <p class="muted">
+                            [[ albumDetail.release_type ]] · [[ albumDetail.release_date || '—' ]]
+                        </p>
+                        <p class="muted">
+                            [[ albumDetail.artists.map(a => a.name).join(', ') || 'Various' ]]
+                        </p>
+                    </div>
+                </header>
+
+                <table class="grid">
+                    <thead>
+                        <tr><th>#</th><th>Title</th><th>Artists</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="t in albumDetail.tracks"
+                            :key="t.id"
+                            class="track-row"
+                            :class="{ active: currentTrack && currentTrack.id === t.id }"
+                            @click="playTrack(t, albumDetail.tracks)"
+                        >
+                            <td>
+                                <span v-if="currentTrack && currentTrack.id === t.id" class="now-playing">▶</span>
+                                <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
+                            </td>
+                            <td>[[ t.title ]]</td>
+                            <td class="muted">[[ artistsOf(t) || '—' ]]</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </template>
+        </section>
+
+        <!-- GENRES LIST -->
+        <section v-else-if="view.kind === 'genres'">
+            <h2>Genres</h2>
+            <p v-if="genresLoading" class="muted">Loading…</p>
+            <p v-else-if="genresError" class="error">Error: [[ genresError ]]</p>
+            <div v-else class="genre-grid">
+                <button
+                    v-for="g in genres"
+                    :key="g.id"
+                    class="genre-chip"
+                    @click="openGenre(g.name)"
+                >
+                    [[ g.name ]]
+                    <span class="count">[[ g.track_count ]]</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- GENRE TRACKS -->
+        <section v-else-if="view.kind === 'genre'">
+            <button class="back" @click="goGenres()">← All genres</button>
+            <h2>[[ activeGenreName ]]</h2>
+
+            <div class="toolbar">
+                <input
+                    v-model="genreView.search"
+                    placeholder="Search in genre…"
+                    @input="genreSearch()"
+                >
+            </div>
+
+            <p v-if="genreView.loading" class="muted">Loading…</p>
+            <p v-else-if="genreView.error" class="error">Error: [[ genreView.error ]]</p>
+            <p v-else-if="!genreView.items.length" class="muted">No tracks in this genre.</p>
+
+            <table v-if="genreView.items.length" class="grid">
+                <thead>
+                    <tr><th>#</th><th>Title</th><th>Artists</th><th>Album</th></tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="t in genreView.items"
+                        :key="t.id"
+                        class="track-row"
+                        :class="{ active: currentTrack && currentTrack.id === t.id }"
+                        @click="playTrack(t, genreView.items)"
+                    >
+                        <td>
+                            <span v-if="currentTrack && currentTrack.id === t.id" class="now-playing">▶</span>
+                            <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
+                        </td>
+                        <td>[[ t.title ]]</td>
+                        <td class="muted">[[ artistsOf(t) || '—' ]]</td>
+                        <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div v-if="genreView.items.length" class="pagination">
+                <span class="count">[[ genreView.items.length ]] shown</span>
+                <button @click="genrePage(-1)" :disabled="genreView.offset === 0">‹ prev</button>
+                <button @click="genrePage(1)" :disabled="genreView.items.length < genreView.limit">next ›</button>
+            </div>
+        </section>
+
+        <!-- PLAYLISTS PLACEHOLDER -->
+        <section v-else-if="view.kind === 'playlists'">
+            <h2>📃 Playlists</h2>
+            <p class="muted">Playlists are coming soon.</p>
+        </section>
+    </main>
+
+    <aside class="queue">
+        <h2>Queue</h2>
+        <p v-if="!currentTrack" class="muted">Nothing playing yet.</p>
+        <ul v-else class="queue-list">
+            <li
+                v-for="t in playedList"
+                :key="t.id"
+                class="queue-item"
+                :class="{ active: currentTrack.id === t.id }"
+                @click="playTrack(t, playedList)"
+            >
+                <span class="now-playing" v-if="currentTrack.id === t.id">▶</span>
+                <div class="q-meta">
+                    <strong>[[ t.title ]]</strong>
+                    <span class="muted">[[ artistsOf(t) || '—' ]]</span>
+                </div>
+            </li>
+        </ul>
+    </aside>
+
+    <audio
+        ref="audio"
+        v-show="false"
+        @play="isPlaying = true"
+        @pause="isPlaying = false"
+        @ended="onEnded"
+        @timeupdate="onTimeUpdate"
+        @loadedmetadata="onLoadedMeta"
+    ></audio>
+
+    <footer class="player">
+        <template v-if="currentTrack">
+            <div class="p-info">
+                <strong>[[ currentTrack.title ]]</strong>
+                <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
+            </div>
+            <div class="p-controls">
+                <button
+                    @click="toggleShuffle()"
+                    title="Shuffle"
+                    class="shuffle"
+                    :class="{ on: isShuffled }"
+                >🔀</button>
+                <button @click="prev()" title="Previous">⏮</button>
+                <button class="play" @click="togglePlay()">[[ isPlaying ? '⏸' : '▶' ]]</button>
+                <button @click="next()" title="Next">⏭</button>
+            </div>
+            <div class="p-seek">
+                <span class="time">[[ formatTime(currentTime) ]]</span>
+                <input
+                    type="range"
+                    min="0"
+                    :max="duration || 0"
+                    step="1"
+                    :value="currentTime"
+                    @input="seek($event)"
+                >
+                <span class="time">[[ formatTime(duration) ]]</span>
+            </div>
+            <div class="p-vol">
+                <span class="muted">🔊</span>
+                <input type="range" min="0" max="1" step="0.05" v-model.number="volume" @input="setVolume">
+            </div>
+        </template>
+        <template v-else>
+            <span class="muted">Nothing playing — select a track</span>
+        </template>
+    </footer>
+</div>
+{% endblock %}

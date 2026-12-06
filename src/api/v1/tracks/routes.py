@@ -1,13 +1,22 @@
+import logging
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from advanced_alchemy.exceptions import NotFoundError
 from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
 
-from .schemas import ArtistBrief, TrackCreate, TrackRead, TrackUpdate
+MEDIA_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".flac": "audio/flac",
+    ".ogg": "audio/ogg",
+}
+
+from .schemas import ArtistBrief, GenreBrief, TrackCreate, TrackRead, TrackUpdate
 from .service import _LOAD, TrackService
 
 track_service = alchemy.provide_service(TrackService, load=list(_LOAD))
@@ -35,6 +44,10 @@ def _to_read(track) -> TrackRead:
             ArtistBrief(id=c.artist_id, name=c.artist.name, role=c.role, position=c.position)
             for c in track.artist_credits
         ],
+        genres=[
+            GenreBrief(id=c.genre_id, name=c.genre.name)
+            for c in track.track_genres
+        ],
     )
 
 
@@ -53,17 +66,39 @@ async def get_track(track_id: UUID, service: ServiceDep):
     return _to_read(track)
 
 
+@router.get("/{track_id}/stream")
+async def stream_track(track_id: UUID, service: ServiceDep):
+    """Stream a track's audio file (supports HTTP Range requests for seeking)."""
+    try:
+        track = await service.get(track_id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Track not found")
+
+    logging.info(f"Loading {track.file_path}")
+    path = Path(track.file_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Audio file not found")
+
+    media_type = MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
+    return FileResponse(str(path), media_type=media_type)
+
+
 @router.get("", response_model=list[TrackRead])
 async def list_tracks(
     service: ServiceDep,
     search: str | None = None,
     album_id: UUID | None = None,
     artist: str | None = None,
+    genre: str | None = None,
     offset: int = 0,
     limit: int = 20,
 ):
     if artist:
         tracks, _ = await service.list_by_artist(artist, limit=limit, offset=offset)
+        return [_to_read(t) for t in tracks]
+
+    if genre:
+        tracks, _ = await service.list_by_genre(genre, limit=limit, offset=offset)
         return [_to_read(t) for t in tracks]
 
     filters: list = []

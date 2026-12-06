@@ -66,6 +66,12 @@ class Track(UUIDAuditBase):
         cascade="all, delete-orphan",
     )
 
+    track_genres: Mapped[list[TrackGenre]] = relationship(
+        "TrackGenre",
+        back_populates="track",
+        cascade="all, delete-orphan",
+    )
+
 
 class TrackArtist(UUIDAuditBase):
     __tablename__ = "track_artists"

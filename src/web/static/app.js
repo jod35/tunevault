@@ -1,0 +1,337 @@
+// TuneVault frontend — Vue 3 app that consumes the JSON API and streams audio.
+const { createApp } = Vue;
+
+const API = {
+    artists: "/artists",
+    albums: "/albums",
+    tracks: "/tracks",
+    genres: "/genres",
+};
+
+function buildUrl(kind, params) {
+    const url = new URL(API[kind], window.location.origin);
+    for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== null && value !== "") {
+            url.searchParams.set(key, value);
+        }
+    }
+    return url.toString();
+}
+
+function initialView() {
+    return { items: [], search: "", offset: 0, limit: 20, loading: false, error: null };
+}
+
+function formatTime(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) {
+        return "0:00";
+    }
+    const minutes = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60)
+        .toString()
+        .padStart(2, "0");
+    return `${minutes}:${secs}`;
+}
+
+function sortByTrackNumber(tracks) {
+    return [...tracks].sort((a, b) => {
+        const an = a.track_number ?? Infinity;
+        const bn = b.track_number ?? Infinity;
+        return an - bn;
+    });
+}
+
+function shuffle(array) {
+    const arr = [...array];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+createApp({
+    // Use [[ ]] so Jinja2 (server-side) and Vue don't clash on {{ }}.
+    delimiters: ["[[", "]]"],
+    data() {
+        return {
+            view: { kind: "home", id: null },
+            views: {
+                artists: initialView(),
+                albums: initialView(),
+                tracks: initialView(),
+            },
+            genres: [],
+            genresLoading: false,
+            genresError: null,
+            activeGenreName: null,
+            genreView: initialView(),
+            albumDetail: null,
+            albumError: null,
+            currentTrack: null,
+            playedList: [],
+            isShuffled: false,
+            shuffleOrder: [],
+            isPlaying: false,
+            currentTime: 0,
+            duration: 0,
+            volume: 0.8,
+        };
+    },
+    mounted() {
+        window.addEventListener("hashchange", () => this.applyRoute());
+        this.applyRoute();
+    },
+    methods: {
+        // ---------- routing ----------
+        parseHash() {
+            const hash = window.location.hash || "#/";
+            let match;
+
+            if ((match = hash.match(/^#\/genres\/(.+)$/))) {
+                return { kind: "genre", id: decodeURIComponent(match[1]) };
+            }
+            if (hash.startsWith("#/genres")) {
+                return { kind: "genres", id: null };
+            }
+            if ((match = hash.match(/^#\/albums\/([0-9a-f-]+)$/i))) {
+                return { kind: "album", id: match[1] };
+            }
+            if (hash.startsWith("#/albums")) {
+                return { kind: "albums", id: null };
+            }
+            if (hash.startsWith("#/playlists")) {
+                return { kind: "playlists", id: null };
+            }
+            return { kind: "home", id: null };
+        },
+        async applyRoute() {
+            this.view = this.parseHash();
+            if (this.view.kind === "home") {
+                await this.ensureList("tracks");
+            } else if (this.view.kind === "albums") {
+                await this.ensureList("albums");
+            } else if (this.view.kind === "album") {
+                await this.loadAlbumDetail(this.view.id);
+            } else if (this.view.kind === "genres") {
+                await this.ensureGenres();
+            } else if (this.view.kind === "genre") {
+                await this.loadGenreTracks(this.view.id);
+            }
+        },
+        goHome() {
+            window.location.hash = "#/";
+        },
+        goTracks() {
+            window.location.hash = "#/tracks";
+        },
+        goAlbums() {
+            window.location.hash = "#/albums";
+        },
+        openAlbum(id) {
+            window.location.hash = `#/albums/${id}`;
+        },
+        goGenres() {
+            window.location.hash = "#/genres";
+        },
+        openGenre(name) {
+            window.location.hash = `#/genres/${encodeURIComponent(name)}`;
+        },
+        goPlaylists() {
+            window.location.hash = "#/playlists";
+        },
+
+        // ---------- data loading ----------
+        async ensureList(kind) {
+            const view = this.views[kind];
+            if (!view.items.length && !view.loading) {
+                await this.load(kind);
+            }
+        },
+        async load(kind) {
+            const view = this.views[kind];
+            view.loading = true;
+            view.error = null;
+            try {
+                const res = await fetch(
+                    buildUrl(kind, { search: view.search, offset: view.offset, limit: view.limit })
+                );
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                view.items = await res.json();
+            } catch (err) {
+                view.error = err.message;
+            } finally {
+                view.loading = false;
+            }
+        },
+        search(kind) {
+            this.views[kind].offset = 0;
+            this.load(kind);
+        },
+        page(kind, direction) {
+            const view = this.views[kind];
+            view.offset = Math.max(0, view.offset + direction * view.limit);
+            this.load(kind);
+        },
+        async ensureGenres() {
+            if (!this.genres.length && !this.genresLoading) {
+                await this.loadGenres();
+            }
+        },
+        async loadGenres() {
+            this.genresLoading = true;
+            this.genresError = null;
+            try {
+                const res = await fetch(API.genres);
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                this.genres = await res.json();
+            } catch (err) {
+                this.genresError = err.message;
+            } finally {
+                this.genresLoading = false;
+            }
+        },
+        async loadGenreTracks(name) {
+            this.activeGenreName = name;
+            const view = this.genreView;
+            view.loading = true;
+            view.error = null;
+            try {
+                const res = await fetch(
+                    buildUrl("tracks", {
+                        genre: name,
+                        search: view.search,
+                        offset: view.offset,
+                        limit: view.limit,
+                    })
+                );
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                view.items = await res.json();
+            } catch (err) {
+                view.error = err.message;
+            } finally {
+                view.loading = false;
+            }
+        },
+        genreSearch() {
+            this.genreView.offset = 0;
+            this.loadGenreTracks(this.activeGenreName);
+        },
+        genrePage(direction) {
+            const view = this.genreView;
+            view.offset = Math.max(0, view.offset + direction * view.limit);
+            this.loadGenreTracks(this.activeGenreName);
+        },
+        async loadAlbumDetail(id) {
+            this.albumDetail = null;
+            this.albumError = null;
+            try {
+                const res = await fetch(`${API.albums}/${id}`);
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                const album = await res.json();
+                album.tracks = sortByTrackNumber(album.tracks);
+                this.albumDetail = album;
+            } catch (err) {
+                this.albumError = err.message;
+            }
+        },
+
+        // ---------- playback ----------
+        playTrack(track, list) {
+            this.currentTrack = track;
+            this.playedList = list || [];
+            this.shuffleOrder = this.isShuffled ? shuffle(this.playedList) : [];
+            const audio = this.$refs.audio;
+            audio.src = `/tracks/${track.id}/stream`;
+            audio.volume = this.volume;
+            audio
+                .play()
+                .then(() => {
+                    this.isPlaying = true;
+                })
+                .catch(() => {
+                    this.isPlaying = false;
+                });
+        },
+        toggleShuffle() {
+            this.isShuffled = !this.isShuffled;
+            if (this.isShuffled) {
+                this.shuffleOrder = shuffle(this.playedList);
+            } else {
+                this.shuffleOrder = [];
+            }
+        },
+        togglePlay() {
+            const audio = this.$refs.audio;
+            if (!this.currentTrack || !audio.src) {
+                return;
+            }
+            if (audio.paused) {
+                audio.play();
+            } else {
+                audio.pause();
+            }
+        },
+        next() {
+            this.step(1);
+        },
+        prev() {
+            this.step(-1);
+        },
+        step(direction) {
+            if (!this.playedList.length) {
+                return;
+            }
+            // When shuffling, navigate within the shuffled order.
+            const list = this.isShuffled && this.shuffleOrder.length
+                ? this.shuffleOrder
+                : this.playedList;
+            const index = list.findIndex(
+                (t) => t.id === (this.currentTrack && this.currentTrack.id)
+            );
+            let nextIndex = index + direction;
+            if (nextIndex < 0) {
+                nextIndex = list.length - 1;
+            }
+            if (nextIndex >= list.length) {
+                nextIndex = 0;
+            }
+            this.playTrack(list[nextIndex], this.playedList);
+        },
+        onEnded() {
+            this.next();
+        },
+        onTimeUpdate() {
+            this.currentTime = this.$refs.audio.currentTime;
+        },
+        onLoadedMeta() {
+            this.duration = this.$refs.audio.duration;
+        },
+        seek(event) {
+            const audio = this.$refs.audio;
+            const value = Number(event.target.value);
+            if (Number.isFinite(value)) {
+                audio.currentTime = value;
+                this.currentTime = value;
+            }
+        },
+        setVolume() {
+            const audio = this.$refs.audio;
+            if (audio) {
+                audio.volume = this.volume;
+            }
+        },
+        artistsOf(track) {
+            return ((track && track.artists) || []).map((a) => a.name).join(", ");
+        },
+        formatTime,
+    },
+}).mount("#app");

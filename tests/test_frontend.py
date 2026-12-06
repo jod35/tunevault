@@ -1,0 +1,42 @@
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_home_renders_template(client):
+    response = await client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert 'id="app"' in response.text
+    assert "TuneVault" in response.text
+    assert "/static/app.js" in response.text
+    # Sidebar nav + always-visible player with empty state.
+    assert 'class="sidebar"' in response.text
+    assert 'class="player"' in response.text
+    assert "Nothing playing" in response.text
+    # Album grid + queue panel present.
+    assert 'class="album-grid"' in response.text
+    assert 'class="queue"' in response.text
+    # Artists column headers present in track tables.
+    assert "<th>Artists</th>" in response.text
+    # Genres section present; format column removed.
+    assert 'class="genre-grid"' in response.text
+    assert ">Genres</h2>" in response.text
+    assert "<th>Format</th>" not in response.text
+    # Shuffle control present in the player.
+    assert "toggleShuffle()" in response.text
+    assert 'class="shuffle"' in response.text
+
+
+@pytest.mark.asyncio
+async def test_static_assets_served(client):
+    for path in ("/static/app.js", "/static/styles.css", "/static/vue.global.prod.js"):
+        response = await client.get(path)
+        assert response.status_code == 200, path
+        assert response.content
+
+
+@pytest.mark.asyncio
+async def test_ping_health(client):
+    response = await client.get("/ping")
+    assert response.status_code == 200
+    assert response.json() == {"message": "pong"}

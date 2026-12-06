@@ -1,13 +1,18 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from src.api.v1.router import api_router
 from src.config import settings
 from src.db.setup import alchemy, sqlal_config
 from src.lib.importer import run_importer
 from src.lib.main import scan_command
+from src.web.routes import web_router
+
+STATIC_DIR = Path(__file__).resolve().parent / "src" / "web" / "static"
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -42,8 +47,5 @@ app = FastAPI(lifespan=lifespan)
 alchemy.init_app(app)
 
 app.include_router(api_router)
-
-
-@app.get("/")
-async def ping() -> dict:
-    return {"message": "pong"}
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+app.include_router(web_router)

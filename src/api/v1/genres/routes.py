@@ -1,0 +1,19 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+
+from src.db.setup import alchemy
+
+from .schemas import GenreRead
+from .service import GenreService
+
+genre_service = alchemy.provide_service(GenreService)
+
+router = APIRouter(prefix="/genres", tags=["genres"])
+
+ServiceDep = Annotated[GenreService, Depends(genre_service)]
+
+
+@router.get("", response_model=list[GenreRead])
+async def list_genres(service: ServiceDep):
+    return await service.list_with_counts()

@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist
+from src.api.v1 import Album, AlbumArtist, Artist, Genre, Track, TrackArtist, TrackGenre
 from src.config import settings
 from src.db.setup import sqlal_config
 from src.lib.scanner import iter_scanned_tracks
@@ -34,6 +34,7 @@ class ImportResult:
     tracks_scanned: int = 0
     artists_created: int = 0
     albums_created: int = 0
+    genres_created: int = 0
     tracks_created: int = 0
     tracks_updated: int = 0
     associations_created: int = 0
@@ -89,6 +90,7 @@ def _normalize_track(meta: dict) -> dict:
     return {
         "artist": (meta.get("artist") or meta.get("albumartist") or None),
         "album": (meta.get("album") or None),
+        "genre": (meta.get("genre") or None),
         "release_date": _parse_release_date(meta.get("release_date")),
         "track_number": _parse_track_number(meta.get("tracknumber")),
         "disc_number": None,
@@ -100,22 +102,33 @@ def _normalize_track(meta: dict) -> dict:
     }
 
 
-async def _load_existing(session: AsyncSession, tracks: list[dict]) -> tuple[dict, dict, dict]:
-    """Preload existing artists/tracks and index albums for cheap matching."""
+async def _load_existing(
+    session: AsyncSession, tracks: list[dict]
+) -> tuple[dict, dict, dict, dict]:
+    """Preload existing artists/tracks/genres and index albums for cheap matching."""
     names = {t["artist"] for t in tracks if t.get("artist")}
     paths = [t["file_path"] for t in tracks if t.get("file_path")]
+    genre_names = {t["genre"] for t in tracks if t.get("genre")}
 
     artists: dict[str, Artist] = {}
     if names:
         result = await session.execute(select(Artist).where(Artist.name.in_(names)))
         artists = {a.name: a for a in result.scalars()}
 
+    genres_by_name: dict[str, Genre] = {}
+    if genre_names:
+        result = await session.execute(select(Genre).where(Genre.name.in_(genre_names)))
+        genres_by_name = {g.name: g for g in result.scalars()}
+
     tracks_by_path: dict[str, Track] = {}
     if paths:
         result = await session.execute(
             select(Track)
             .where(Track.file_path.in_(paths))
-            .options(selectinload(Track.artist_credits))
+            .options(
+                selectinload(Track.artist_credits),
+                selectinload(Track.track_genres),
+            )
         )
         tracks_by_path = {t.file_path: t for t in result.scalars()}
 
@@ -136,7 +149,7 @@ async def _load_existing(session: AsyncSession, tracks: list[dict]) -> tuple[dic
         if primary:
             albums_by_key[(album.title, primary)] = album
 
-    return artists, tracks_by_path, albums_by_key
+    return artists, tracks_by_path, albums_by_key, genres_by_name
 
 
 async def _ensure_album_artist(
@@ -163,6 +176,18 @@ async def _ensure_track_artist(
     result.associations_created += 1
 
 
+async def _ensure_track_genre(
+    session: AsyncSession, track: Track, genre: Genre, result: ImportResult
+) -> None:
+    if any(c.genre_id == genre.id for c in track.track_genres):
+        return
+    credit = TrackGenre()
+    credit.track = track
+    credit.genre = genre
+    session.add(credit)
+    result.associations_created += 1
+
+
 def _reconcile_release_type(album: Album, result: ImportResult) -> None:
     # A single is an album with exactly one track.
     album.release_type = "single" if len(album.tracks) == 1 else "album"
@@ -174,10 +199,12 @@ async def _import_track(
     artists: dict[str, Artist],
     tracks_by_path: dict[str, Track],
     albums_by_key: dict[tuple[str, str], Album],
+    genres_by_name: dict[str, Genre],
     result: ImportResult,
 ) -> None:
     artist_name = meta.get("artist")
     album_title = meta.get("album")
+    genre_name = meta.get("genre")
     file_path = meta["file_path"]
 
     # --- Artist (find or create) ---
@@ -236,6 +263,15 @@ async def _import_track(
     if artist is not None:
         await _ensure_track_artist(session, track, artist, result)
 
+    if genre_name:
+        genre = genres_by_name.get(genre_name)
+        if genre is None:
+            genre = Genre(name=genre_name)
+            session.add(genre)
+            genres_by_name[genre_name] = genre
+            result.genres_created += 1
+        await _ensure_track_genre(session, track, genre, result)
+
     if album is not None:
         _reconcile_release_type(album, result)
 
@@ -261,9 +297,13 @@ async def import_metadata(
             result.tracks_scanned += 1
 
     try:
-        artists, tracks_by_path, albums_by_key = await _load_existing(session, normalized)
+        artists, tracks_by_path, albums_by_key, genres_by_name = await _load_existing(
+            session, normalized
+        )
         for meta in normalized:
-            await _import_track(session, meta, artists, tracks_by_path, albums_by_key, result)
+            await _import_track(
+                session, meta, artists, tracks_by_path, albums_by_key, genres_by_name, result
+            )
         if commit:
             await session.commit()
         return result

@@ -44,6 +44,13 @@ class ArtistBrief(BaseModel):
     position: int = 1
 
 
+class GenreBrief(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+
+
 class TrackRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -60,3 +67,4 @@ class TrackRead(BaseModel):
     updated_at: datetime
     album: AlbumBrief | None = None
     artists: list[ArtistBrief] = []
+    genres: list[GenreBrief] = []
