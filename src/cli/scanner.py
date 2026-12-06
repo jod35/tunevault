@@ -45,36 +45,18 @@ def recursively_scan_dir(dir: str) -> list:
     return tracks
 
 
-def load_metadata_into_file(track_metadata: list) -> bool:
+def load_metadata_into_file(track_metadata: list, output_dir: str) -> bool:
     all_meta = {
         "music_folder": music_dir,
+        "tracks": track_metadata,
+        "total_tracks": len(track_metadata),
     }
-    all_meta.setdefault("tracks", track_metadata)  # type: ignore
-    all_meta.setdefault("total_tracks", len(track_metadata))  # type: ignore
 
-    with open("music_library.json", "w", encoding="utf-8") as f:
+    with open(output_dir, "w", encoding="utf-8") as f:
         try:
             json.dump(all_meta, f, indent=4)
             return True
 
-        except Exception as e: # ignore
+        except (TypeError, OSError, ValueError) as e:  # ignore
             print(e)
             return False
-
-
-def main():
-    print("==============================")
-    print(f"Scanning tracks from {music_dir} ....")
-    tracks = recursively_scan_dir(music_dir)
-    print(f"Scanned {len(tracks)} tracks")
-    print("Loading tracks into library ....")
-    success = load_metadata_into_file(tracks)
-
-    if success:
-        print("Successfully loaded tracks into library!")
-        return
-    print("Failed to load tracks into library!")
-
-
-if __name__ == "__main__":
-    main()
