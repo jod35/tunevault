@@ -38,10 +38,6 @@ async def session(session_factory):
 
 @pytest_asyncio.fixture
 async def client(session_factory):
-    from pathlib import Path
-
-    from fastapi import FastAPI
-    from fastapi.staticfiles import StaticFiles
     from httpx import ASGITransport, AsyncClient
 
     from src.api.v1.albums.routes import album_service as album_service_dep
@@ -53,18 +49,12 @@ async def client(session_factory):
     from src.api.v1.deps import get_db
     from src.api.v1.genres.routes import genre_service as genre_service_dep
     from src.api.v1.genres.service import GenreService
-    from src.api.v1.router import api_router
     from src.api.v1.tracks.routes import track_service as track_service_dep
     from src.api.v1.tracks.service import _LOAD as TRACK_LOAD
     from src.api.v1.tracks.service import TrackService
-    from src.web.routes import web_router
+    from src.app import create_app
 
-    app = FastAPI()
-    app.include_router(api_router)
-
-    static_dir = Path(__file__).resolve().parent.parent / "src" / "web" / "static"
-    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
-    app.include_router(web_router)
+    app = create_app()
 
     async def override_get_db():
         async with session_factory() as db_session:
