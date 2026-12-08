@@ -3,7 +3,6 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
 
@@ -86,21 +85,14 @@ async def list_tracks(
     offset: int = 0,
     limit: int = 20,
 ):
-    if artist:
-        tracks, _ = await service.list_by_artist(artist, limit=limit, offset=offset)
-        return [_to_read(t) for t in tracks]
-
-    if genre:
-        tracks, _ = await service.list_by_genre(genre, limit=limit, offset=offset)
-        return [_to_read(t) for t in tracks]
-
-    filters: list = []
-    if search:
-        filters.append(SearchFilter(field_name="title", value=search, ignore_case=True))
-    if album_id is not None:
-        filters.append(CollectionFilter(field_name="album_id", values=[album_id]))
-    filters.append(LimitOffset(limit=limit, offset=offset))
-    tracks, _ = await service.get_many_and_count(*filters)
+    tracks, _ = await service.list_filtered(
+        search=search,
+        artist=artist,
+        genre=genre,
+        album_id=album_id,
+        limit=limit,
+        offset=offset,
+    )
     return [_to_read(t) for t in tracks]
 
 

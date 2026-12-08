@@ -1,5 +1,7 @@
+import uuid
+
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from src.api.v1 import Artist, Genre, Track, TrackArtist, TrackGenre
@@ -16,40 +18,49 @@ _LOAD = (
 class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
     repository_type = TrackRepository
 
-    async def list_by_artist(
-        self, artist: str, *, limit: int = 20, offset: int = 0
+    async def list_filtered(
+        self,
+        *,
+        search: str | None = None,
+        artist: str | None = None,
+        genre: str | None = None,
+        album_id: uuid.UUID | None = None,
+        limit: int = 20,
+        offset: int = 0,
     ) -> tuple[list[Track], int]:
-        """List tracks filtered by an artist name (join across credits)."""
-        stmt = (
-            select(Track)
-            .join(TrackArtist, TrackArtist.track_id == Track.id)
-            .join(Artist, Artist.id == TrackArtist.artist_id)
-            .where(Artist.name.ilike(f"%{artist}%"))
-            .options(*_LOAD)
-        )
-        total = await self.repository.session.scalar(
-            stmt.with_only_columns(func.count(distinct(Track.id))).order_by(None)
-        )
-        rows = (
-            await self.repository.session.execute(stmt.offset(offset).limit(limit))
-        ).scalars().unique().all()
-        return list(rows), total or 0
+        """List tracks filtered by any combination of title, album, artist, and genre."""
+        conditions = []
+        if search:
+            conditions.append(Track.title.ilike(f"%{search}%"))
+        if album_id is not None:
+            conditions.append(Track.album_id == album_id)
+        if artist:
+            conditions.append(
+                Track.id.in_(
+                    select(TrackArtist.track_id)
+                    .join(Artist, Artist.id == TrackArtist.artist_id)
+                    .where(Artist.name.ilike(f"%{artist}%"))
+                )
+            )
+        if genre:
+            conditions.append(
+                Track.id.in_(
+                    select(TrackGenre.track_id)
+                    .join(Genre, Genre.id == TrackGenre.genre_id)
+                    .where(Genre.name.ilike(f"%{genre}%"))
+                )
+            )
 
-    async def list_by_genre(
-        self, genre: str, *, limit: int = 20, offset: int = 0
-    ) -> tuple[list[Track], int]:
-        """List tracks filtered by a genre name (join across track_genres)."""
-        stmt = (
-            select(Track)
-            .join(TrackGenre, TrackGenre.track_id == Track.id)
-            .join(Genre, Genre.id == TrackGenre.genre_id)
-            .where(Genre.name.ilike(f"%{genre}%"))
-            .options(*_LOAD)
-        )
         total = await self.repository.session.scalar(
-            stmt.with_only_columns(func.count(distinct(Track.id))).order_by(None)
+            select(func.count()).select_from(Track).where(*conditions)
         )
         rows = (
-            await self.repository.session.execute(stmt.offset(offset).limit(limit))
+            await self.repository.session.execute(
+                select(Track)
+                .where(*conditions)
+                .options(*_LOAD)
+                .offset(offset)
+                .limit(limit)
+            )
         ).scalars().unique().all()
         return list(rows), total or 0
