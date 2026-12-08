@@ -10,7 +10,7 @@ from .. import *
 class Artist(UUIDAuditBase):
     __tablename__ = "artists"
 
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     biography: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_path: Mapped[str | None] = mapped_column(String(500))
 
