@@ -34,6 +34,26 @@ async def test_home_renders_template(client):
     # Shuffle control present in the player.
     assert "toggleShuffle()" in response.text
     assert 'class="shuffle"' in response.text
+    # Album artwork thumbnails in every track list, the queue, and player.
+    assert response.text.count('class="track-title"') == 3
+    assert response.text.count('class="track-cover"') == 3
+    assert 'class="queue-cover"' in response.text
+    assert 'class="queue-playing"' in response.text
+    assert 'class="player-cover"' in response.text
+    assert response.text.count('@error="onArtworkError"') == 5
+
+
+@pytest.mark.asyncio
+async def test_app_js_has_artwork_helpers(client):
+    response = await client.get("/static/app.js")
+    assert response.status_code == 200
+    body = response.text
+    assert "const FALLBACK_ARTWORK" in body
+    assert "albumArtwork(track) {" in body
+    assert "onArtworkError(event) {" in body
+    assert "track.album_id || (track.album && track.album.id)" in body
+    # Album detail tracks get album metadata for covers and the queue.
+    assert "album_id: album.id" in body
 
 
 @pytest.mark.asyncio

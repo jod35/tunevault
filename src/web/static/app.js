@@ -3,6 +3,10 @@ const { createApp, h } = Vue;
 
 const LUCIDE_ICONS = typeof lucide !== "undefined" ? lucide.icons : {};
 
+// Transparent 1x1 image used when an album has no artwork file.
+const FALLBACK_ARTWORK =
+    "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+
 function iconName(name) {
     return name
         .split("-")
@@ -276,11 +280,34 @@ createApp({
                     throw new Error(`request failed (${res.status})`);
                 }
                 const album = await res.json();
-                album.tracks = sortByTrackNumber(album.tracks);
+                const albumBrief = {
+                    id: album.id,
+                    title: album.title,
+                    release_type: album.release_type,
+                };
+                // Album tracks do not include album metadata themselves, so
+                // attach it for queue entries, artwork, and the player.
+                album.tracks = sortByTrackNumber(album.tracks).map((track) => ({
+                    ...track,
+                    album_id: album.id,
+                    album: albumBrief,
+                }));
                 this.albumDetail = album;
             } catch (err) {
                 this.albumError = err.message;
             }
+        },
+
+        // ---------- artwork ----------
+        albumArtwork(track) {
+            if (!track) {
+                return null;
+            }
+            const albumId = track.album_id || (track.album && track.album.id);
+            return albumId ? `/albums/${albumId}/artwork` : null;
+        },
+        onArtworkError(event) {
+            event.target.src = FALLBACK_ARTWORK;
         },
 
         // ---------- playback ----------

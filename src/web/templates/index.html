@@ -71,7 +71,21 @@
                             ><lucide-icon name="play" :size="14"></lucide-icon></span>
                             <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
                         </td>
-                        <td>[[ t.title ]]</td>
+                        <td>
+                            <div class="track-title">
+                                <span class="track-cover">
+                                    <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                                    <img
+                                        v-if="albumArtwork(t)"
+                                        :src="albumArtwork(t)"
+                                        alt=""
+                                        loading="lazy"
+                                        @error="onArtworkError"
+                                    >
+                                </span>
+                                <span>[[ t.title ]]</span>
+                            </div>
+                        </td>
                         <td class="muted">[[ artistsOf(t) || '—' ]]</td>
                         <td>[[ (t.album && t.album.title) || '—' ]]</td>
                     </tr>
@@ -189,7 +203,21 @@
                                 ><lucide-icon name="play" :size="14"></lucide-icon></span>
                                 <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
                             </td>
-                            <td>[[ t.title ]]</td>
+                            <td>
+                                <div class="track-title">
+                                    <span class="track-cover">
+                                        <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                                        <img
+                                            v-if="albumArtwork(t)"
+                                            :src="albumArtwork(t)"
+                                            alt=""
+                                            loading="lazy"
+                                            @error="onArtworkError"
+                                        >
+                                    </span>
+                                    <span>[[ t.title ]]</span>
+                                </div>
+                            </td>
                             <td class="muted">[[ artistsOf(t) || '—' ]]</td>
                         </tr>
                     </tbody>
@@ -256,7 +284,21 @@
                             ><lucide-icon name="play" :size="14"></lucide-icon></span>
                             <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
                         </td>
-                        <td>[[ t.title ]]</td>
+                        <td>
+                            <div class="track-title">
+                                <span class="track-cover">
+                                    <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                                    <img
+                                        v-if="albumArtwork(t)"
+                                        :src="albumArtwork(t)"
+                                        alt=""
+                                        loading="lazy"
+                                        @error="onArtworkError"
+                                    >
+                                </span>
+                                <span>[[ t.title ]]</span>
+                            </div>
+                        </td>
                         <td class="muted">[[ artistsOf(t) || '—' ]]</td>
                         <td>[[ (t.album && t.album.title) || '—' ]]</td>
                     </tr>
@@ -294,12 +336,22 @@
                 :class="{ active: currentTrack.id === t.id }"
                 @click="playTrack(t, playedList)"
             >
-                <span
-                    class="now-playing"
-                    v-if="currentTrack.id === t.id"
-                    role="img"
-                    aria-label="Now playing"
-                ><lucide-icon name="play" :size="14"></lucide-icon></span>
+                <span class="queue-cover">
+                    <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                    <img
+                        v-if="albumArtwork(t)"
+                        :src="albumArtwork(t)"
+                        alt=""
+                        loading="lazy"
+                        @error="onArtworkError"
+                    >
+                    <span
+                        v-if="currentTrack.id === t.id"
+                        class="queue-playing"
+                        role="img"
+                        aria-label="Now playing"
+                    ><lucide-icon name="play" :size="16"></lucide-icon></span>
+                </span>
                 <div class="q-meta">
                     <strong>[[ t.title ]]</strong>
                     <span class="muted">[[ artistsOf(t) || '—' ]]</span>
@@ -320,6 +372,15 @@
 
     <footer class="player">
         <template v-if="currentTrack">
+            <span class="player-cover">
+                <lucide-icon name="disc-3" :size="22"></lucide-icon>
+                <img
+                    v-if="albumArtwork(currentTrack)"
+                    :src="albumArtwork(currentTrack)"
+                    alt=""
+                    @error="onArtworkError"
+                >
+            </span>
             <div class="p-info">
                 <strong>[[ currentTrack.title ]]</strong>
                 <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
