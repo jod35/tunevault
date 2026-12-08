@@ -8,7 +8,16 @@ async def test_home_renders_template(client):
     assert "text/html" in response.headers["content-type"]
     assert 'id="app"' in response.text
     assert "TuneVault" in response.text
+    assert "/static/lucide.min.js" in response.text
     assert "/static/app.js" in response.text
+    assert response.text.index("/static/lucide.min.js") < response.text.index(
+        "/static/app.js"
+    )
+    # Lucide icon components replace the old emoji/glyph icons.
+    assert '<lucide-icon name="audio-lines"' in response.text
+    assert '<lucide-icon name="house">' in response.text
+    for glyph in ("🎵", "🏠", "💿", "🎼", "📃", "🔀", "⏮", "⏭", "🔊", "▶", "⏸", "‹", "›", "←"):
+        assert glyph not in response.text
     # Sidebar nav + always-visible player with empty state.
     assert 'class="sidebar"' in response.text
     assert 'class="player"' in response.text
@@ -29,7 +38,12 @@ async def test_home_renders_template(client):
 
 @pytest.mark.asyncio
 async def test_static_assets_served(client):
-    for path in ("/static/app.js", "/static/styles.css", "/static/vue.global.prod.js"):
+    for path in (
+        "/static/app.js",
+        "/static/styles.css",
+        "/static/vue.global.prod.js",
+        "/static/lucide.min.js",
+    ):
         response = await client.get(path)
         assert response.status_code == 200, path
         assert response.content

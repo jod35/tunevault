@@ -2,12 +2,14 @@ from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from sqlalchemy import distinct, func, select, update
 from sqlalchemy.orm import selectinload
 
-from src.api.v1 import Album, AlbumArtist, Artist, Track
+from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist
 
 from .repository import AlbumRepository
 
 _LOAD = (
-    selectinload(Album.tracks),
+    selectinload(Album.tracks)
+    .selectinload(Track.artist_credits)
+    .selectinload(TrackArtist.artist),
     selectinload(Album.artist_credits).selectinload(AlbumArtist.artist),
 )
 

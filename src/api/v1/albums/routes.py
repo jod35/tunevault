@@ -1,13 +1,14 @@
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.exceptions import NotFoundError
 from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
 
-from .schemas import AlbumCreate, AlbumRead, AlbumUpdate, ArtistBrief
+from .schemas import AlbumCreate, AlbumRead, AlbumUpdate, ArtistBrief, TrackBrief
 from .service import _LOAD, AlbumService
 
 album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
@@ -15,6 +16,26 @@ album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
 router = APIRouter(prefix="/albums", tags=["albums"])
 
 ServiceDep = Annotated[AlbumService, Depends(album_service)]
+
+
+def _track_brief(track) -> TrackBrief:
+    return TrackBrief(
+        id=track.id,
+        title=track.title,
+        format=track.format,
+        duration=track.duration,
+        track_number=track.track_number,
+        disc_number=track.disc_number,
+        artists=[
+            ArtistBrief(
+                id=c.artist_id,
+                name=c.artist.name,
+                role=c.role,
+                position=c.position,
+            )
+            for c in track.artist_credits
+        ],
+    )
 
 
 def _to_read(album) -> AlbumRead:
@@ -30,7 +51,7 @@ def _to_read(album) -> AlbumRead:
             ArtistBrief(id=c.artist_id, name=c.artist.name, role=c.role, position=c.position)
             for c in album.artist_credits
         ],
-        tracks=album.tracks,
+        tracks=[_track_brief(t) for t in album.tracks],
     )
 
 
@@ -42,11 +63,20 @@ async def create_album(data: AlbumCreate, service: ServiceDep):
 
 @router.get("/{album_id}", response_model=AlbumRead)
 async def get_album(album_id: UUID, service: ServiceDep):
-    try:
-        album = await service.get(album_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Album not found")
+    album = await service.get(album_id)
     return _to_read(album)
+
+
+@router.get("/{album_id}/artwork")
+async def get_album_artwork(album_id: UUID, service: ServiceDep):
+    """Serve the album's embedded artwork file, if it has one."""
+    album = await service.get(album_id)
+    if not album.artwork_path:
+        raise HTTPException(status_code=404, detail="Artwork not found")
+    path = Path(album.artwork_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Artwork not found")
+    return FileResponse(str(path))
 
 
 @router.get("", response_model=list[AlbumRead])
@@ -74,17 +104,11 @@ async def list_albums(
 
 @router.patch("/{album_id}", response_model=AlbumRead)
 async def update_album(album_id: UUID, data: AlbumUpdate, service: ServiceDep):
-    try:
-        await service.update(data.model_dump(exclude_unset=True), item_id=album_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Album not found")
+    await service.update(data.model_dump(exclude_unset=True), item_id=album_id)
     return _to_read(await service.get(album_id))
 
 
 @router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_album(album_id: UUID, service: ServiceDep):
-    try:
-        await service.delete(album_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Album not found")
+    await service.delete(album_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

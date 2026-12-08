@@ -1,4 +1,8 @@
+import uuid
+
 import pytest
+
+from src.api.v1 import Artist, TrackArtist
 
 
 @pytest.mark.asyncio
@@ -83,8 +87,79 @@ async def test_track_list_filter_by_album(client):
 
 
 @pytest.mark.asyncio
+async def test_album_detail_includes_track_artists(client, session):
+    album = (await client.post("/albums", json={"title": "25"})).json()
+    track = (
+        await client.post(
+            "/tracks",
+            json={
+                "title": "Hello",
+                "file_path": "/m/hello.mp3",
+                "album_id": album["id"],
+            },
+        )
+    ).json()
+
+    artist = Artist(name="Adele")
+    session.add(artist)
+    await session.flush()
+    session.add(
+        TrackArtist(
+            track_id=uuid.UUID(track["id"]),
+            artist_id=artist.id,
+            role="primary",
+            position=1,
+        )
+    )
+    await session.commit()
+
+    r = await client.get(f"/albums/{album['id']}")
+
+    assert r.status_code == 200
+    [album_track] = r.json()["tracks"]
+    assert [a["name"] for a in album_track["artists"]] == ["Adele"]
+
+
+@pytest.mark.asyncio
 async def test_not_found_responses(client):
-    missing = str(__import__("uuid").uuid4())
+    missing = str(uuid.uuid4())
     assert (await client.get(f"/albums/{missing}")).status_code == 404
+    assert (await client.get(f"/albums/{missing}/artwork")).status_code == 404
     assert (await client.get(f"/tracks/{missing}")).status_code == 404
+    assert (await client.get(f"/tracks/{missing}/stream")).status_code == 404
     assert (await client.patch(f"/albums/{missing}", json={"title": "x"})).status_code == 404
+    assert (await client.patch(f"/tracks/{missing}", json={"title": "x"})).status_code == 404
+    assert (await client.get(f"/artists/{missing}")).status_code == 404
+    assert (await client.patch(f"/artists/{missing}", json={"name": "x"})).status_code == 404
+    assert (await client.delete(f"/artists/{missing}")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_duplicate_artist_name_returns_conflict(client):
+    assert (await client.post("/artists", json={"name": "Adele"})).status_code == 201
+
+    r = await client.post("/artists", json={"name": "Adele"})
+
+    assert r.status_code == 409
+    assert r.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_duplicate_track_file_path_returns_conflict(client):
+    track = {"title": "Hello", "file_path": "/m/hello.mp3"}
+    assert (await client.post("/tracks", json=track)).status_code == 201
+
+    r = await client.post(
+        "/tracks", json={"title": "Hello (Live)", "file_path": "/m/hello.mp3"}
+    )
+
+    assert r.status_code == 409
+    assert r.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_invalid_album_release_type_returns_conflict(client):
+    r = await client.post("/albums", json={"title": "25", "release_type": "mixtape"})
+
+    assert r.status_code == 409
+    assert r.json()["detail"]
