@@ -208,7 +208,7 @@ body {
     object-fit: cover;
 }
 
-.track-cover { width: 5px; height: 5px; }
+.track-cover { width: 23px; height: 23px; }
 
 .track-title {
     display: flex;
@@ -223,7 +223,7 @@ body {
     white-space: nowrap;
 }
 
-.queue-cover { width: 5px; height: 5px; }
+.queue-cover { width: 23px; height: 23px; }
 
 .queue-playing {
     position: absolute;
