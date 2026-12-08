@@ -39,6 +39,7 @@ class TrackBrief(BaseModel):
     duration: Decimal | None = None
     track_number: int | None = None
     disc_number: int | None = None
+    artists: list[ArtistBrief] = []
 
 
 class AlbumRead(BaseModel):

@@ -3,8 +3,6 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.exceptions import NotFoundError
-from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
 
@@ -15,6 +13,8 @@ MEDIA_TYPES = {
     ".flac": "audio/flac",
     ".ogg": "audio/ogg",
 }
+
+logger = logging.getLogger(__name__)
 
 from .schemas import ArtistBrief, GenreBrief, TrackCreate, TrackRead, TrackUpdate
 from .service import _LOAD, TrackService
@@ -59,22 +59,16 @@ async def create_track(data: TrackCreate, service: ServiceDep):
 
 @router.get("/{track_id}", response_model=TrackRead)
 async def get_track(track_id: UUID, service: ServiceDep):
-    try:
-        track = await service.get(track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    track = await service.get(track_id)
     return _to_read(track)
 
 
 @router.get("/{track_id}/stream")
 async def stream_track(track_id: UUID, service: ServiceDep):
     """Stream a track's audio file (supports HTTP Range requests for seeking)."""
-    try:
-        track = await service.get(track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    track = await service.get(track_id)
 
-    logging.info(f"Loading {track.file_path}")
+    logger.info("Loading %s", track.file_path)
     path = Path(track.file_path)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Audio file not found")
@@ -93,37 +87,24 @@ async def list_tracks(
     offset: int = 0,
     limit: int = 20,
 ):
-    if artist:
-        tracks, _ = await service.list_by_artist(artist, limit=limit, offset=offset)
-        return [_to_read(t) for t in tracks]
-
-    if genre:
-        tracks, _ = await service.list_by_genre(genre, limit=limit, offset=offset)
-        return [_to_read(t) for t in tracks]
-
-    filters: list = []
-    if search:
-        filters.append(SearchFilter(field_name="title", value=search, ignore_case=True))
-    if album_id is not None:
-        filters.append(CollectionFilter(field_name="album_id", values=[album_id]))
-    filters.append(LimitOffset(limit=limit, offset=offset))
-    tracks, _ = await service.get_many_and_count(*filters)
+    tracks, _ = await service.list_filtered(
+        search=search,
+        artist=artist,
+        genre=genre,
+        album_id=album_id,
+        limit=limit,
+        offset=offset,
+    )
     return [_to_read(t) for t in tracks]
 
 
 @router.patch("/{track_id}", response_model=TrackRead)
 async def update_track(track_id: UUID, data: TrackUpdate, service: ServiceDep):
-    try:
-        await service.update(data.model_dump(exclude_unset=True), item_id=track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    await service.update(data.model_dump(exclude_unset=True), item_id=track_id)
     return _to_read(await service.get(track_id))
 
 
 @router.delete("/{track_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_track(track_id: UUID, service: ServiceDep):
-    try:
-        await service.delete(track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    await service.delete(track_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

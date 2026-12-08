@@ -1,30 +1,15 @@
 import uuid
-from datetime import datetime
 from decimal import Decimal
 
-from advanced_alchemy.base import UUIDAuditBase
-from sqlalchemy import (
-    BigInteger,
-    DateTime,
-    ForeignKey,
-    Numeric,
-    String,
-    func,
-)
+from advanced_alchemy.base import DefaultBase, UUIDAuditBase
+from sqlalchemy import BigInteger, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.types import Uuid
 
 from .. import *
 
 
 class Track(UUIDAuditBase):
     __tablename__ = "tracks"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid,
-        primary_key=True,
-        default=uuid.uuid4,
-    )
 
     album_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("albums.id", ondelete="SET NULL"),
@@ -47,16 +32,6 @@ class Track(UUIDAuditBase):
     track_number: Mapped[int | None]
     disc_number: Mapped[int | None]
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-    )
-
     album: Mapped[Album | None] = relationship(
         back_populates="tracks",
     )
@@ -73,7 +48,7 @@ class Track(UUIDAuditBase):
     )
 
 
-class TrackArtist(UUIDAuditBase):
+class TrackArtist(DefaultBase):
     __tablename__ = "track_artists"
 
     track_id: Mapped[uuid.UUID] = mapped_column(

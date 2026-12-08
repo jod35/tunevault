@@ -186,6 +186,6 @@ async def test_relational_artist_filters(session, session_factory):
         assert albums[0].title == "25"
 
         track_service = TrackService(read_session, load=list(TRACK_LOAD))
-        tracks, total = await track_service.list_by_artist("adele")
+        tracks, total = await track_service.list_filtered(artist="adele")
         assert total == 2
         assert {t.title for t in tracks} == {"Hello", "Water Under the Bridge"}

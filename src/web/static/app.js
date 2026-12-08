@@ -1,8 +1,50 @@
 // TuneVault frontend — Vue 3 app that consumes the JSON API and streams audio.
-const { createApp } = Vue;
+const { createApp, h } = Vue;
+
+const LUCIDE_ICONS = typeof lucide !== "undefined" ? lucide.icons : {};
+
+function iconName(name) {
+    return name
+        .split("-")
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join("");
+}
+
+const LucideIcon = {
+    props: {
+        name: { type: String, required: true },
+        size: { type: [Number, String], default: 18 },
+        strokeWidth: { type: [Number, String], default: 2 },
+    },
+    setup(props) {
+        return () => {
+            const node = LUCIDE_ICONS[iconName(props.name)];
+            if (!node) {
+                return null;
+            }
+            return h(
+                "svg",
+                {
+                    xmlns: "http://www.w3.org/2000/svg",
+                    width: props.size,
+                    height: props.size,
+                    viewBox: "0 0 24 24",
+                    fill: "none",
+                    stroke: "currentColor",
+                    "stroke-width": props.strokeWidth,
+                    "stroke-linecap": "round",
+                    "stroke-linejoin": "round",
+                    class: ["lucide", `lucide-${props.name}`],
+                    "aria-hidden": "true",
+                    focusable: "false",
+                },
+                node.map(([tag, attrs]) => h(tag, attrs))
+            );
+        };
+    },
+};
 
 const API = {
-    artists: "/artists",
     albums: "/albums",
     tracks: "/tracks",
     genres: "/genres",
@@ -53,11 +95,11 @@ function shuffle(array) {
 createApp({
     // Use [[ ]] so Jinja2 (server-side) and Vue don't clash on {{ }}.
     delimiters: ["[[", "]]"],
+    components: { LucideIcon },
     data() {
         return {
             view: { kind: "home", id: null },
             views: {
-                artists: initialView(),
                 albums: initialView(),
                 tracks: initialView(),
             },
@@ -121,9 +163,6 @@ createApp({
         },
         goHome() {
             window.location.hash = "#/";
-        },
-        goTracks() {
-            window.location.hash = "#/tracks";
         },
         goAlbums() {
             window.location.hash = "#/albums";
@@ -246,9 +285,14 @@ createApp({
 
         // ---------- playback ----------
         playTrack(track, list) {
+            const sameQueue = list === this.playedList;
             this.currentTrack = track;
             this.playedList = list || [];
-            this.shuffleOrder = this.isShuffled ? shuffle(this.playedList) : [];
+            // Keep the current shuffle order when stepping through the queue;
+            // rebuild it only when playback starts from a different list.
+            if (!sameQueue || !this.shuffleOrder.length) {
+                this.shuffleOrder = this.isShuffled ? shuffle(this.playedList) : [];
+            }
             const audio = this.$refs.audio;
             audio.src = `/tracks/${track.id}/stream`;
             audio.volume = this.volume;

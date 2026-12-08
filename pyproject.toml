@@ -1,7 +1,7 @@
 [project]
-name = "navidrahh"
+name = "tunevault"
 version = "0.1.0"
-description = "Add your description here"
+description = "A local music library with a FastAPI API and Vue frontend."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
@@ -30,7 +30,3 @@ dev = [
 asyncio_mode = "auto"
 pythonpath = ["."]
 testpaths = ["tests"]
-
-
-[project.scripts]
-opentune="src.cli.main:main"
