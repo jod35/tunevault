@@ -2,7 +2,6 @@
 const { createApp } = Vue;
 
 const API = {
-    artists: "/artists",
     albums: "/albums",
     tracks: "/tracks",
     genres: "/genres",
@@ -57,7 +56,6 @@ createApp({
         return {
             view: { kind: "home", id: null },
             views: {
-                artists: initialView(),
                 albums: initialView(),
                 tracks: initialView(),
             },
@@ -121,9 +119,6 @@ createApp({
         },
         goHome() {
             window.location.hash = "#/";
-        },
-        goTracks() {
-            window.location.hash = "#/tracks";
         },
         goAlbums() {
             window.location.hash = "#/albums";
@@ -246,9 +241,14 @@ createApp({
 
         // ---------- playback ----------
         playTrack(track, list) {
+            const sameQueue = list === this.playedList;
             this.currentTrack = track;
             this.playedList = list || [];
-            this.shuffleOrder = this.isShuffled ? shuffle(this.playedList) : [];
+            // Keep the current shuffle order when stepping through the queue;
+            // rebuild it only when playback starts from a different list.
+            if (!sameQueue || !this.shuffleOrder.length) {
+                this.shuffleOrder = this.isShuffled ? shuffle(this.playedList) : [];
+            }
             const audio = this.$refs.audio;
             audio.src = `/tracks/${track.id}/stream`;
             audio.volume = this.volume;

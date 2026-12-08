@@ -13,10 +13,6 @@
                 @click="goAlbums()"
             >💿 Albums</button>
             <button
-                :class="{ active: view.kind === 'home' }"
-                @click="goTracks()"
-            >🎵 Tracks</button>
-            <button
                 :class="{ active: view.kind === 'genres' || view.kind === 'genre' }"
                 @click="goGenres()"
             >🎼 Genres</button>
