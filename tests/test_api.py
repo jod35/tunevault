@@ -2,6 +2,8 @@ import uuid
 
 import pytest
 
+from src.api.v1 import Artist, TrackArtist
+
 
 @pytest.mark.asyncio
 async def test_artist_api_full_lifecycle(client):
@@ -82,6 +84,40 @@ async def test_track_list_filter_by_album(client):
     r = await client.get("/tracks", params={"search": "Wor"})
     assert r.status_code == 200
     assert [t["title"] for t in r.json()] == ["World"]
+
+
+@pytest.mark.asyncio
+async def test_album_detail_includes_track_artists(client, session):
+    album = (await client.post("/albums", json={"title": "25"})).json()
+    track = (
+        await client.post(
+            "/tracks",
+            json={
+                "title": "Hello",
+                "file_path": "/m/hello.mp3",
+                "album_id": album["id"],
+            },
+        )
+    ).json()
+
+    artist = Artist(name="Adele")
+    session.add(artist)
+    await session.flush()
+    session.add(
+        TrackArtist(
+            track_id=uuid.UUID(track["id"]),
+            artist_id=artist.id,
+            role="primary",
+            position=1,
+        )
+    )
+    await session.commit()
+
+    r = await client.get(f"/albums/{album['id']}")
+
+    assert r.status_code == 200
+    [album_track] = r.json()["tracks"]
+    assert [a["name"] for a in album_track["artists"]] == ["Adele"]
 
 
 @pytest.mark.asyncio

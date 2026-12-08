@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
 
-from .schemas import AlbumCreate, AlbumRead, AlbumUpdate, ArtistBrief
+from .schemas import AlbumCreate, AlbumRead, AlbumUpdate, ArtistBrief, TrackBrief
 from .service import _LOAD, AlbumService
 
 album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
@@ -16,6 +16,26 @@ album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
 router = APIRouter(prefix="/albums", tags=["albums"])
 
 ServiceDep = Annotated[AlbumService, Depends(album_service)]
+
+
+def _track_brief(track) -> TrackBrief:
+    return TrackBrief(
+        id=track.id,
+        title=track.title,
+        format=track.format,
+        duration=track.duration,
+        track_number=track.track_number,
+        disc_number=track.disc_number,
+        artists=[
+            ArtistBrief(
+                id=c.artist_id,
+                name=c.artist.name,
+                role=c.role,
+                position=c.position,
+            )
+            for c in track.artist_credits
+        ],
+    )
 
 
 def _to_read(album) -> AlbumRead:
@@ -31,7 +51,7 @@ def _to_read(album) -> AlbumRead:
             ArtistBrief(id=c.artist_id, name=c.artist.name, role=c.role, position=c.position)
             for c in album.artist_credits
         ],
-        tracks=album.tracks,
+        tracks=[_track_brief(t) for t in album.tracks],
     )
 
 
