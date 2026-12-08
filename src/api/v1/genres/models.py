@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING
 
-from advanced_alchemy.base import UUIDAuditBase
+from advanced_alchemy.base import DefaultBase, UUIDAuditBase
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -26,7 +26,7 @@ class Genre(UUIDAuditBase):
     )
 
 
-class TrackGenre(UUIDAuditBase):
+class TrackGenre(DefaultBase):
     __tablename__ = "track_genres"
 
     track_id: Mapped[uuid.UUID] = mapped_column(

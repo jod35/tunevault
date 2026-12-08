@@ -3,7 +3,7 @@
 import uuid
 from datetime import date
 
-from advanced_alchemy.base import UUIDAuditBase
+from advanced_alchemy.base import DefaultBase, UUIDAuditBase
 from sqlalchemy import (
     CheckConstraint,
     Date,
@@ -44,7 +44,7 @@ class Album(UUIDAuditBase):
         cascade="all, delete-orphan",
     )
 
-class AlbumArtist(UUIDAuditBase):
+class AlbumArtist(DefaultBase):
     __tablename__ = "album_artists"
 
     album_id: Mapped[uuid.UUID] = mapped_column(

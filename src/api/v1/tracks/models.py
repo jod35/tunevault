@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from advanced_alchemy.base import UUIDAuditBase
+from advanced_alchemy.base import DefaultBase, UUIDAuditBase
 from sqlalchemy import BigInteger, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -48,7 +48,7 @@ class Track(UUIDAuditBase):
     )
 
 
-class TrackArtist(UUIDAuditBase):
+class TrackArtist(DefaultBase):
     __tablename__ = "track_artists"
 
     track_id: Mapped[uuid.UUID] = mapped_column(
