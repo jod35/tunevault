@@ -35,12 +35,17 @@ async def test_home_renders_template(client):
     assert "toggleShuffle()" in response.text
     assert 'class="shuffle"' in response.text
     # Album artwork thumbnails in every track list, the queue, and player.
-    assert response.text.count('class="track-title"') == 3
-    assert response.text.count('class="track-cover"') == 3
+    assert response.text.count('class="track-title"') == 4
+    assert response.text.count('class="track-cover"') == 4
     assert 'class="queue-cover"' in response.text
     assert 'class="queue-playing"' in response.text
     assert 'class="player-cover"' in response.text
-    assert response.text.count('@error="onArtworkError"') == 5
+    assert response.text.count('@error="onArtworkError"') == 6
+    # Artists navigation, grid, detail view, and linked artist names.
+    assert "goArtists()" in response.text
+    assert 'class="artist-grid"' in response.text
+    assert 'class="artist-head"' in response.text
+    assert response.text.count('class="artist-link"') == 4
 
 
 @pytest.mark.asyncio
@@ -54,6 +59,20 @@ async def test_app_js_has_artwork_helpers(client):
     assert "track.album_id || (track.album && track.album.id)" in body
     # Album detail tracks get album metadata for covers and the queue.
     assert "album_id: album.id" in body
+
+
+@pytest.mark.asyncio
+async def test_app_js_has_artist_helpers(client):
+    response = await client.get("/static/app.js")
+    assert response.status_code == 200
+    body = response.text
+    assert 'artists: "/artists"' in body
+    assert "loadArtistDetail(id) {" in body
+    assert "openArtist(id) {" in body
+    assert "sortArtistTracks" in body
+    assert "sortReleases" in body
+    assert "releaseLabel(album) {" in body
+    assert "countLabel(count, singular) {" in body
 
 
 @pytest.mark.asyncio

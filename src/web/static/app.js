@@ -50,6 +50,7 @@ const LucideIcon = {
 
 const API = {
     albums: "/albums",
+    artists: "/artists",
     tracks: "/tracks",
     genres: "/genres",
 };
@@ -87,6 +88,34 @@ function sortByTrackNumber(tracks) {
     });
 }
 
+function compareNames(a, b) {
+    return (a || "").localeCompare(b || "", undefined, { sensitivity: "base" });
+}
+
+function sortReleases(albums) {
+    return [...albums].sort((a, b) => {
+        const aDate = a.release_date || "";
+        const bDate = b.release_date || "";
+        if (aDate !== bDate) {
+            return bDate.localeCompare(aDate);
+        }
+        return compareNames(a.title, b.title);
+    });
+}
+
+function sortArtistTracks(tracks) {
+    return [...tracks].sort((a, b) => {
+        const albumA = a.album ? a.album.title : "";
+        const albumB = b.album ? b.album.title : "";
+        return (
+            compareNames(albumA, albumB) ||
+            (a.disc_number ?? 1) - (b.disc_number ?? 1) ||
+            (a.track_number ?? Infinity) - (b.track_number ?? Infinity) ||
+            compareNames(a.title, b.title)
+        );
+    });
+}
+
 function shuffle(array) {
     const arr = [...array];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -105,6 +134,7 @@ createApp({
             view: { kind: "home", id: null },
             views: {
                 albums: initialView(),
+                artists: initialView(),
                 tracks: initialView(),
             },
             genres: [],
@@ -114,6 +144,8 @@ createApp({
             genreView: initialView(),
             albumDetail: null,
             albumError: null,
+            artistDetail: null,
+            artistError: null,
             currentTrack: null,
             playedList: [],
             isShuffled: false,
@@ -146,6 +178,12 @@ createApp({
             if (hash.startsWith("#/albums")) {
                 return { kind: "albums", id: null };
             }
+            if ((match = hash.match(/^#\/artists\/([0-9a-f-]+)$/i))) {
+                return { kind: "artist", id: match[1] };
+            }
+            if (hash.startsWith("#/artists")) {
+                return { kind: "artists", id: null };
+            }
             if (hash.startsWith("#/playlists")) {
                 return { kind: "playlists", id: null };
             }
@@ -159,6 +197,10 @@ createApp({
                 await this.ensureList("albums");
             } else if (this.view.kind === "album") {
                 await this.loadAlbumDetail(this.view.id);
+            } else if (this.view.kind === "artists") {
+                await this.ensureList("artists");
+            } else if (this.view.kind === "artist") {
+                await this.loadArtistDetail(this.view.id);
             } else if (this.view.kind === "genres") {
                 await this.ensureGenres();
             } else if (this.view.kind === "genre") {
@@ -173,6 +215,12 @@ createApp({
         },
         openAlbum(id) {
             window.location.hash = `#/albums/${id}`;
+        },
+        goArtists() {
+            window.location.hash = "#/artists";
+        },
+        openArtist(id) {
+            window.location.hash = `#/artists/${id}`;
         },
         goGenres() {
             window.location.hash = "#/genres";
@@ -296,6 +344,48 @@ createApp({
             } catch (err) {
                 this.albumError = err.message;
             }
+        },
+        async loadArtistDetail(id) {
+            this.artistDetail = null;
+            this.artistError = null;
+            try {
+                const res = await fetch(`${API.artists}/${id}`);
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                const artist = await res.json();
+                const albumsById = Object.fromEntries(
+                    (artist.albums || []).map((album) => [album.id, album])
+                );
+                const artistBrief = {
+                    id: artist.id,
+                    name: artist.name,
+                    role: "primary",
+                    position: 1,
+                };
+                // Artist track briefs omit album and artist details, so attach
+                // them for artwork, the player, and the queue.
+                artist.albums = sortReleases(artist.albums || []);
+                artist.tracks = sortArtistTracks(
+                    (artist.tracks || []).map((track) => ({
+                        ...track,
+                        album: albumsById[track.album_id] || null,
+                        artists: [artistBrief],
+                    }))
+                );
+                this.artistDetail = artist;
+            } catch (err) {
+                this.artistError = err.message;
+            }
+        },
+        releaseLabel(album) {
+            const type = (album && album.release_type) || "album";
+            return type === "ep"
+                ? "EP"
+                : type.charAt(0).toUpperCase() + type.slice(1);
+        },
+        countLabel(count, singular) {
+            return `${count} ${singular}${count === 1 ? "" : "s"}`;
         },
 
         // ---------- artwork ----------

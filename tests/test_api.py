@@ -2,7 +2,13 @@ import uuid
 
 import pytest
 
-from src.api.v1 import Artist, TrackArtist
+from src.api.v1 import (
+    Album,
+    AlbumArtist,
+    Artist,
+    Track,
+    TrackArtist,
+)
 
 
 @pytest.mark.asyncio
@@ -43,6 +49,53 @@ async def test_artist_list_search_and_pagination(client):
     r = await client.get("/artists", params={"offset": 1, "limit": 1})
     assert r.status_code == 200
     assert len(r.json()) == 1
+
+
+@pytest.mark.asyncio
+async def test_artist_detail_includes_albums_and_tracks(client, session):
+    artist = Artist(name="Adele")
+    album = Album(title="25", release_type="album")
+    single = Album(title="Easy On Me", release_type="single")
+    session.add_all([artist, album, single])
+    await session.flush()
+
+    session.add_all(
+        [
+            AlbumArtist(album_id=album.id, artist_id=artist.id),
+            AlbumArtist(album_id=single.id, artist_id=artist.id),
+        ]
+    )
+    album_track = Track(title="Hello", file_path="/m/hello.mp3", album_id=album.id)
+    single_track = Track(
+        title="Easy On Me", file_path="/m/easy-on-me.mp3", album_id=single.id
+    )
+    session.add_all([album_track, single_track])
+    await session.flush()
+    session.add_all(
+        [
+            TrackArtist(track_id=album_track.id, artist_id=artist.id),
+            TrackArtist(track_id=single_track.id, artist_id=artist.id),
+        ]
+    )
+    await session.commit()
+
+    response = await client.get(f"/artists/{artist.id}")
+    assert response.status_code == 200
+    body = response.json()
+
+    assert {release["title"] for release in body["albums"]} == {
+        "25",
+        "Easy On Me",
+    }
+    assert {track["title"] for track in body["tracks"]} == {
+        "Hello",
+        "Easy On Me",
+    }
+    # Track briefs expose album ids so the frontend can resolve artwork.
+    assert {track["album_id"] for track in body["tracks"]} == {
+        str(album.id),
+        str(single.id),
+    }
 
 
 @pytest.mark.asyncio
