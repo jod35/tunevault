@@ -155,15 +155,13 @@ body {
 .album-cover {
     width: 100%;
     aspect-ratio: 1 / 1;
+    object-fit: cover;
     background: rgba(124, 92, 240, 0.15);
     border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 2.2rem;
+    display: block;
 }
 
-.album-cover.large { width: 140px; aspect-ratio: 1 / 1; font-size: 3rem; }
+.album-cover.large { width: 140px; aspect-ratio: 1 / 1; }
 
 .album-meta { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.88rem; }
 

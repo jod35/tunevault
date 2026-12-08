@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+import mutagen
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -193,6 +195,59 @@ def _reconcile_release_type(album: Album, result: ImportResult) -> None:
     album.release_type = "single" if len(album.tracks) == 1 else "album"
 
 
+_ART_EXTENSIONS = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "image/bmp": ".bmp",
+}
+
+
+def _extract_embedded_art(filepath: str) -> tuple[bytes, str] | None:
+    """Extract embedded album art (APIC frame) from an audio file."""
+    try:
+        audio = mutagen.File(filepath)
+        if audio is None:
+            return None
+        apic = None
+        if getattr(audio, "tags", None):
+            for key, value in audio.tags.items():
+                if str(key).startswith("APIC"):
+                    apic = value
+                    break
+        if apic is None and getattr(audio, "pictures", None):
+            apic = audio.pictures[0]
+        if apic is None:
+            return None
+        data = apic.data if hasattr(apic, "data") else apic
+        mime = getattr(apic, "mime", None) or "image/jpeg"
+        return data, mime
+    except Exception:  # noqa: BLE001
+        return None
+
+
+async def _ensure_album_art(
+    session: AsyncSession, album: Album, meta: dict
+) -> None:
+    """Write an album's embedded art to disk and set artwork_path (once)."""
+    if album.artwork_path:
+        return
+    art = _extract_embedded_art(meta["file_path"])
+    if art is None:
+        return
+    data, mime = art
+    ext = _ART_EXTENSIONS.get(mime.lower(), ".jpg")
+    # Use the album id when available, else a stable unique key (avoids a
+    # flush mid-import, which would leave lazy relationships in a bad state).
+    key = str(album.id) if album.id else uuid.uuid4().hex
+    art_dir = Path(settings.ARTWORK_DIR)
+    art_dir.mkdir(parents=True, exist_ok=True)
+    target = art_dir / f"{key}{ext}"
+    target.write_bytes(data)
+    album.artwork_path = str(target)
+
+
 async def _import_track(
     session: AsyncSession,
     meta: dict,
@@ -259,6 +314,7 @@ async def _import_track(
 
     if album is not None:
         album.release_date = album.release_date or meta.get("release_date")
+        await _ensure_album_art(session, album, meta)
 
     if artist is not None:
         await _ensure_track_artist(session, track, artist, result)

@@ -93,7 +93,12 @@
                     class="album-card"
                     @click="openAlbum(al.id)"
                 >
-                    <div class="album-cover">💿</div>
+                    <img
+                        class="album-cover"
+                        :src="`/albums/${al.id}/artwork`"
+                        alt=""
+                        @error="evt => evt.target.style.visibility = 'hidden'"
+                    >
                     <div class="album-meta">
                         <strong>[[ al.title ]]</strong>
                         <span class="muted">[[ al.release_type ]] · [[ al.release_date || '—' ]]</span>
@@ -118,7 +123,12 @@
 
             <template v-else>
                 <header class="album-head">
-                    <div class="album-cover large">💿</div>
+                    <img
+                        class="album-cover large"
+                        :src="`/albums/${albumDetail.id}/artwork`"
+                        alt=""
+                        @error="evt => evt.target.style.visibility = 'hidden'"
+                    >
                     <div>
                         <h2>[[ albumDetail.title ]]</h2>
                         <p class="muted">

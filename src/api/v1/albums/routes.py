@@ -1,9 +1,11 @@
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from advanced_alchemy.exceptions import NotFoundError
 from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
 
@@ -47,6 +49,21 @@ async def get_album(album_id: UUID, service: ServiceDep):
     except NotFoundError:
         raise HTTPException(status_code=404, detail="Album not found")
     return _to_read(album)
+
+
+@router.get("/{album_id}/artwork")
+async def get_album_artwork(album_id: UUID, service: ServiceDep):
+    """Serve the album's embedded artwork file, if it has one."""
+    try:
+        album = await service.get(album_id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Album not found")
+    if not album.artwork_path:
+        raise HTTPException(status_code=404, detail="Artwork not found")
+    path = Path(album.artwork_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Artwork not found")
+    return FileResponse(str(path))
 
 
 @router.get("", response_model=list[AlbumRead])
