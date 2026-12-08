@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 from advanced_alchemy.base import UUIDAuditBase
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.types import Uuid
 
 if TYPE_CHECKING:
     from ..tracks.models import Track
@@ -14,12 +13,6 @@ if TYPE_CHECKING:
 
 class Genre(UUIDAuditBase):
     __tablename__ = "genres"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid,
-        primary_key=True,
-        default=uuid.uuid4,
-    )
 
     name: Mapped[str] = mapped_column(
         String(100),
