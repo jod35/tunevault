@@ -14,6 +14,8 @@ MEDIA_TYPES = {
     ".ogg": "audio/ogg",
 }
 
+logger = logging.getLogger(__name__)
+
 from .schemas import ArtistBrief, GenreBrief, TrackCreate, TrackRead, TrackUpdate
 from .service import _LOAD, TrackService
 
@@ -66,7 +68,7 @@ async def stream_track(track_id: UUID, service: ServiceDep):
     """Stream a track's audio file (supports HTTP Range requests for seeking)."""
     track = await service.get(track_id)
 
-    logging.info(f"Loading {track.file_path}")
+    logger.info("Loading %s", track.file_path)
     path = Path(track.file_path)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Audio file not found")
