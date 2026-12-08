@@ -30,7 +30,3 @@ dev = [
 asyncio_mode = "auto"
 pythonpath = ["."]
 testpaths = ["tests"]
-
-
-[project.scripts]
-opentune="src.cli.main:main"
