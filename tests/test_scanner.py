@@ -1,5 +1,3 @@
-import json
-
 from src.lib import scanner
 
 
@@ -65,25 +63,3 @@ def test_iter_scanned_tracks_skips_unreadable_files(tmp_path, monkeypatch):
     tracks = list(scanner.iter_scanned_tracks(str(tmp_path)))
 
     assert tracks == [{"filepath": str(good), "title": "Good"}]
-
-
-def test_scan_output_is_json_serializable_without_embedded_art(tmp_path, monkeypatch):
-    song = tmp_path / "song.mp3"
-    song.write_bytes(b"")
-    monkeypatch.setattr(
-        scanner,
-        "File",
-        lambda path, easy=False: FakeAudio({"artist": ["Adele"], "title": ["Hello"]}),
-    )
-
-    tracks = scanner.recursively_scan_dir(str(tmp_path))
-
-    assert len(tracks) == 1
-    assert tracks[0]["artist"] == "Adele"
-    assert "album_cover" not in tracks[0]
-
-    output = tmp_path / "library.json"
-    assert scanner.load_metadata_into_file(tracks, str(output)) is True
-    data = json.loads(output.read_text(encoding="utf-8"))
-    assert data["total_tracks"] == 1
-    assert data["tracks"][0]["title"] == "Hello"

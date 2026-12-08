@@ -1,0 +1,59 @@
+import argparse
+import asyncio
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from src.config import settings
+from src.db.setup import sqlal_config
+from src.lib.importer import ImportResult, run_importer
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="tunevault",
+        description="TuneVault music library tools.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    import_parser = subparsers.add_parser(
+        "import",
+        help="Scan the music directory and import it into the database.",
+    )
+    import_parser.add_argument(
+        "--directory",
+        default=None,
+        help=f"Music directory to scan (defaults to MUSIC_DIR={settings.MUSIC_DIR}).",
+    )
+    return parser
+
+
+async def _import_library(directory: str) -> ImportResult:
+    await sqlal_config.create_all_metadata()
+    return await run_importer(directory=directory)
+
+
+def _print_result(result: ImportResult) -> None:
+    print(f"Scanned {result.tracks_scanned} tracks")
+    print(f"Tracks: {result.tracks_created} created, {result.tracks_updated} updated")
+    print(
+        f"Created: {result.albums_created} albums, "
+        f"{result.artists_created} artists, {result.genres_created} genres"
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+
+    directory = args.directory or settings.MUSIC_DIR
+    if not Path(directory).is_dir():
+        parser.error(f"music directory not found: {directory}")
+
+    result = asyncio.run(_import_library(directory))
+    _print_result(result)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

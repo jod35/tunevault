@@ -11,7 +11,6 @@ wrapped in one transaction, so a failure rolls back everything.
 
 from __future__ import annotations
 
-import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -368,39 +367,12 @@ async def import_metadata(
         raise
 
 
-def iter_metadata_from_file(path: str):
-    """Yield track-metadata dicts from a scanner-produced JSON file."""
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    yield from data.get("tracks", [])
-
-
-async def import_from_metadata_file(
-    path: str | None = None, session: AsyncSession | None = None, *, commit: bool = True
-) -> ImportResult:
-    """Import the scanned metadata stored in a JSON file.
-
-    Defaults to ``settings.METADATA_FILE``. Unless a ``session`` is supplied,
-    a new session/transaction is opened, and it is committed only on success.
-    """
-    path = path or settings.METADATA_FILE
-    tracks = iter_metadata_from_file(path)
-    if session is not None:
-        return await import_metadata(tracks, session, commit=commit)
-    session_maker = sqlal_config.create_session_maker()
-    async with session_maker() as new_session:
-        return await import_metadata(tracks, new_session, commit=commit)
-
-
-async def run_importer(tracks=None, *, directory=None, metadata_file=None) -> ImportResult:
+async def run_importer(tracks=None, *, directory=None) -> ImportResult:
     """Run a full import in its own transaction and session.
 
     ``tracks`` may be an iterable of metadata dicts; if omitted, the music
-    directory is scanned incrementally. Alternatively, pass ``metadata_file``
-    to populate the database from a scanner-produced JSON snapshot.
+    directory is scanned incrementally.
     """
-    if metadata_file is not None:
-        return await import_from_metadata_file(metadata_file)
     if tracks is None:
         tracks = iter_scanned_tracks(directory or settings.MUSIC_DIR)
     session_maker = sqlal_config.create_session_maker()

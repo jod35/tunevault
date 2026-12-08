@@ -4,7 +4,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     DB_URL: str
     MUSIC_DIR: str
-    METADATA_FILE: str
     ARTWORK_DIR: str = "artwork"
 
     model_config = SettingsConfigDict(
