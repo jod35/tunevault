@@ -2,7 +2,6 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.exceptions import NotFoundError
 from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
@@ -44,20 +43,14 @@ async def create_album(data: AlbumCreate, service: ServiceDep):
 
 @router.get("/{album_id}", response_model=AlbumRead)
 async def get_album(album_id: UUID, service: ServiceDep):
-    try:
-        album = await service.get(album_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Album not found")
+    album = await service.get(album_id)
     return _to_read(album)
 
 
 @router.get("/{album_id}/artwork")
 async def get_album_artwork(album_id: UUID, service: ServiceDep):
     """Serve the album's embedded artwork file, if it has one."""
-    try:
-        album = await service.get(album_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Album not found")
+    album = await service.get(album_id)
     if not album.artwork_path:
         raise HTTPException(status_code=404, detail="Artwork not found")
     path = Path(album.artwork_path)
@@ -91,17 +84,11 @@ async def list_albums(
 
 @router.patch("/{album_id}", response_model=AlbumRead)
 async def update_album(album_id: UUID, data: AlbumUpdate, service: ServiceDep):
-    try:
-        await service.update(data.model_dump(exclude_unset=True), item_id=album_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Album not found")
+    await service.update(data.model_dump(exclude_unset=True), item_id=album_id)
     return _to_read(await service.get(album_id))
 
 
 @router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_album(album_id: UUID, service: ServiceDep):
-    try:
-        await service.delete(album_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Album not found")
+    await service.delete(album_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -3,7 +3,6 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.exceptions import NotFoundError
 from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
@@ -59,20 +58,14 @@ async def create_track(data: TrackCreate, service: ServiceDep):
 
 @router.get("/{track_id}", response_model=TrackRead)
 async def get_track(track_id: UUID, service: ServiceDep):
-    try:
-        track = await service.get(track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    track = await service.get(track_id)
     return _to_read(track)
 
 
 @router.get("/{track_id}/stream")
 async def stream_track(track_id: UUID, service: ServiceDep):
     """Stream a track's audio file (supports HTTP Range requests for seeking)."""
-    try:
-        track = await service.get(track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    track = await service.get(track_id)
 
     logging.info(f"Loading {track.file_path}")
     path = Path(track.file_path)
@@ -113,17 +106,11 @@ async def list_tracks(
 
 @router.patch("/{track_id}", response_model=TrackRead)
 async def update_track(track_id: UUID, data: TrackUpdate, service: ServiceDep):
-    try:
-        await service.update(data.model_dump(exclude_unset=True), item_id=track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    await service.update(data.model_dump(exclude_unset=True), item_id=track_id)
     return _to_read(await service.get(track_id))
 
 
 @router.delete("/{track_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_track(track_id: UUID, service: ServiceDep):
-    try:
-        await service.delete(track_id)
-    except NotFoundError:
-        raise HTTPException(status_code=404, detail="Track not found")
+    await service.delete(track_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

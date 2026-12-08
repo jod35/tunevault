@@ -2,8 +2,12 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from advanced_alchemy.exceptions import IntegrityError as AlchemyIntegrityError
+from advanced_alchemy.exceptions import NotFoundError
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import IntegrityError as SQLAlchemyIntegrityError
 
 from src.api.v1.router import api_router
 from src.config import settings
@@ -41,10 +45,29 @@ async def lifespan(app: FastAPI):
     # Cleanup resources when the server shuts down.
 
 
+async def not_found_handler(request: Request, exc: NotFoundError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND,
+        content={"detail": exc.detail or "Resource not found"},
+    )
+
+
+async def integrity_handler(request: Request, exc: Exception) -> JSONResponse:
+    detail = getattr(exc, "detail", None) or "Request conflicts with existing data"
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content={"detail": detail},
+    )
+
+
 def create_app() -> FastAPI:
     app = FastAPI(lifespan=lifespan)
 
     alchemy.init_app(app)
+
+    app.add_exception_handler(NotFoundError, not_found_handler)
+    app.add_exception_handler(AlchemyIntegrityError, integrity_handler)
+    app.add_exception_handler(SQLAlchemyIntegrityError, integrity_handler)
 
     app.include_router(api_router)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
