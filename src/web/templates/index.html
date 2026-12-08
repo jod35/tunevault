@@ -2,24 +2,36 @@
 {% block content %}
 <div id="app">
     <aside class="sidebar">
-        <h1>🎵 TuneVault</h1>
+        <h1><lucide-icon name="audio-lines" :size="20"></lucide-icon> TuneVault</h1>
         <nav>
             <button
                 :class="{ active: view.kind === 'home' }"
                 @click="goHome()"
-            >🏠 All Tracks</button>
+            >
+                <lucide-icon name="house"></lucide-icon>
+                All Tracks
+            </button>
             <button
                 :class="{ active: view.kind === 'albums' }"
                 @click="goAlbums()"
-            >💿 Albums</button>
+            >
+                <lucide-icon name="disc-3"></lucide-icon>
+                Albums
+            </button>
             <button
                 :class="{ active: view.kind === 'genres' || view.kind === 'genre' }"
                 @click="goGenres()"
-            >🎼 Genres</button>
+            >
+                <lucide-icon name="music-2"></lucide-icon>
+                Genres
+            </button>
             <button
                 :class="{ active: view.kind === 'playlists' }"
                 @click="goPlaylists()"
-            >📃 Playlists</button>
+            >
+                <lucide-icon name="list-music"></lucide-icon>
+                Playlists
+            </button>
         </nav>
     </aside>
 
@@ -51,7 +63,12 @@
                         @click="playTrack(t, views.tracks.items)"
                     >
                         <td>
-                            <span v-if="currentTrack && currentTrack.id === t.id" class="now-playing">▶</span>
+                            <span
+                                v-if="currentTrack && currentTrack.id === t.id"
+                                class="now-playing"
+                                role="img"
+                                aria-label="Now playing"
+                            ><lucide-icon name="play" :size="14"></lucide-icon></span>
                             <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
                         </td>
                         <td>[[ t.title ]]</td>
@@ -63,8 +80,14 @@
 
             <div v-if="views.tracks.items.length" class="pagination">
                 <span class="count">[[ views.tracks.items.length ]] shown</span>
-                <button @click="page('tracks', -1)" :disabled="views.tracks.offset === 0">‹ prev</button>
-                <button @click="page('tracks', 1)" :disabled="views.tracks.items.length < views.tracks.limit">next ›</button>
+                <button @click="page('tracks', -1)" :disabled="views.tracks.offset === 0">
+                    <lucide-icon name="chevron-left" :size="16"></lucide-icon>
+                    prev
+                </button>
+                <button @click="page('tracks', 1)" :disabled="views.tracks.items.length < views.tracks.limit">
+                    next
+                    <lucide-icon name="chevron-right" :size="16"></lucide-icon>
+                </button>
             </div>
         </section>
 
@@ -105,14 +128,23 @@
 
             <div v-if="views.albums.items.length" class="pagination">
                 <span class="count">[[ views.albums.items.length ]] shown</span>
-                <button @click="page('albums', -1)" :disabled="views.albums.offset === 0">‹ prev</button>
-                <button @click="page('albums', 1)" :disabled="views.albums.items.length < views.albums.limit">next ›</button>
+                <button @click="page('albums', -1)" :disabled="views.albums.offset === 0">
+                    <lucide-icon name="chevron-left" :size="16"></lucide-icon>
+                    prev
+                </button>
+                <button @click="page('albums', 1)" :disabled="views.albums.items.length < views.albums.limit">
+                    next
+                    <lucide-icon name="chevron-right" :size="16"></lucide-icon>
+                </button>
             </div>
         </section>
 
         <!-- ALBUM DETAIL -->
         <section v-else-if="view.kind === 'album'">
-            <button class="back" @click="goAlbums()">← Back to albums</button>
+            <button class="back" @click="goAlbums()">
+                <lucide-icon name="arrow-left" :size="16"></lucide-icon>
+                Back to albums
+            </button>
 
             <p v-if="albumError" class="error">Error: [[ albumError ]]</p>
             <p v-else-if="!albumDetail" class="muted">Loading album…</p>
@@ -149,7 +181,12 @@
                             @click="playTrack(t, albumDetail.tracks)"
                         >
                             <td>
-                                <span v-if="currentTrack && currentTrack.id === t.id" class="now-playing">▶</span>
+                                <span
+                                    v-if="currentTrack && currentTrack.id === t.id"
+                                    class="now-playing"
+                                    role="img"
+                                    aria-label="Now playing"
+                                ><lucide-icon name="play" :size="14"></lucide-icon></span>
                                 <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
                             </td>
                             <td>[[ t.title ]]</td>
@@ -180,7 +217,10 @@
 
         <!-- GENRE TRACKS -->
         <section v-else-if="view.kind === 'genre'">
-            <button class="back" @click="goGenres()">← All genres</button>
+            <button class="back" @click="goGenres()">
+                <lucide-icon name="arrow-left" :size="16"></lucide-icon>
+                All genres
+            </button>
             <h2>[[ activeGenreName ]]</h2>
 
             <div class="toolbar">
@@ -208,7 +248,12 @@
                         @click="playTrack(t, genreView.items)"
                     >
                         <td>
-                            <span v-if="currentTrack && currentTrack.id === t.id" class="now-playing">▶</span>
+                            <span
+                                v-if="currentTrack && currentTrack.id === t.id"
+                                class="now-playing"
+                                role="img"
+                                aria-label="Now playing"
+                            ><lucide-icon name="play" :size="14"></lucide-icon></span>
                             <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
                         </td>
                         <td>[[ t.title ]]</td>
@@ -220,14 +265,20 @@
 
             <div v-if="genreView.items.length" class="pagination">
                 <span class="count">[[ genreView.items.length ]] shown</span>
-                <button @click="genrePage(-1)" :disabled="genreView.offset === 0">‹ prev</button>
-                <button @click="genrePage(1)" :disabled="genreView.items.length < genreView.limit">next ›</button>
+                <button @click="genrePage(-1)" :disabled="genreView.offset === 0">
+                    <lucide-icon name="chevron-left" :size="16"></lucide-icon>
+                    prev
+                </button>
+                <button @click="genrePage(1)" :disabled="genreView.items.length < genreView.limit">
+                    next
+                    <lucide-icon name="chevron-right" :size="16"></lucide-icon>
+                </button>
             </div>
         </section>
 
         <!-- PLAYLISTS PLACEHOLDER -->
         <section v-else-if="view.kind === 'playlists'">
-            <h2>📃 Playlists</h2>
+            <h2><lucide-icon name="list-music"></lucide-icon> Playlists</h2>
             <p class="muted">Playlists are coming soon.</p>
         </section>
     </main>
@@ -243,7 +294,12 @@
                 :class="{ active: currentTrack.id === t.id }"
                 @click="playTrack(t, playedList)"
             >
-                <span class="now-playing" v-if="currentTrack.id === t.id">▶</span>
+                <span
+                    class="now-playing"
+                    v-if="currentTrack.id === t.id"
+                    role="img"
+                    aria-label="Now playing"
+                ><lucide-icon name="play" :size="14"></lucide-icon></span>
                 <div class="q-meta">
                     <strong>[[ t.title ]]</strong>
                     <span class="muted">[[ artistsOf(t) || '—' ]]</span>
@@ -272,12 +328,23 @@
                 <button
                     @click="toggleShuffle()"
                     title="Shuffle"
+                    aria-label="Shuffle"
+                    :aria-pressed="isShuffled"
                     class="shuffle"
                     :class="{ on: isShuffled }"
-                >🔀</button>
-                <button @click="prev()" title="Previous">⏮</button>
-                <button class="play" @click="togglePlay()">[[ isPlaying ? '⏸' : '▶' ]]</button>
-                <button @click="next()" title="Next">⏭</button>
+                ><lucide-icon name="shuffle"></lucide-icon></button>
+                <button @click="prev()" title="Previous" aria-label="Previous">
+                    <lucide-icon name="skip-back"></lucide-icon>
+                </button>
+                <button
+                    class="play"
+                    @click="togglePlay()"
+                    :title="isPlaying ? 'Pause' : 'Play'"
+                    :aria-label="isPlaying ? 'Pause' : 'Play'"
+                ><lucide-icon :name="isPlaying ? 'pause' : 'play'"></lucide-icon></button>
+                <button @click="next()" title="Next" aria-label="Next">
+                    <lucide-icon name="skip-forward"></lucide-icon>
+                </button>
             </div>
             <div class="p-seek">
                 <span class="time">[[ formatTime(currentTime) ]]</span>
@@ -292,8 +359,16 @@
                 <span class="time">[[ formatTime(duration) ]]</span>
             </div>
             <div class="p-vol">
-                <span class="muted">🔊</span>
-                <input type="range" min="0" max="1" step="0.05" v-model.number="volume" @input="setVolume">
+                <span class="muted" aria-hidden="true"><lucide-icon name="volume-2" :size="18"></lucide-icon></span>
+                <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    v-model.number="volume"
+                    @input="setVolume"
+                    aria-label="Volume"
+                >
             </div>
         </template>
         <template v-else>

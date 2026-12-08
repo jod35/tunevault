@@ -37,11 +37,22 @@ body {
     height: 100vh;
 }
 
-.sidebar h1 { margin: 0; font-size: 1.2rem; }
+.sidebar h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.sidebar h1 .lucide { color: var(--accent); }
 
 .sidebar nav { display: flex; flex-direction: column; gap: 0.4rem; }
 
 .sidebar nav button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     text-align: left;
     background: transparent;
     border: 1px solid transparent;
@@ -68,6 +79,9 @@ body {
 }
 
 .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
     background: var(--surface);
     border: 1px solid var(--border);
     color: var(--text);
@@ -227,7 +241,12 @@ body {
 
 .track-row.active { background: rgba(124, 92, 240, 0.18); }
 
-.now-playing { color: var(--accent); }
+.now-playing { color: var(--accent); display: inline-flex; align-items: center; }
+
+.lucide {
+    flex: none;
+    vertical-align: -0.125em;
+}
 
 /* ---------- Queue ---------- */
 .queue {
@@ -327,6 +346,9 @@ body {
 }
 
 .pagination button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     padding: 0.4rem 0.8rem;
     background: var(--surface);
     border: 1px solid var(--border);
