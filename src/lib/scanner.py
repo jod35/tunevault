@@ -35,8 +35,6 @@ def extract_metadata_from_file(filepath: str) -> dict | None:
         "title": _first_tag(metadata.get("title")),
         "tracknumber": _first_tag(metadata.get("tracknumber")),
         "discnumber": _first_tag(metadata.get("discnumber")),
-        "publisher": _first_tag(metadata.get("organization")),
-        "copyright": _first_tag(metadata.get("copyright")),
         "release_date": _first_tag(metadata.get("date")),
         "duration": getattr(getattr(metadata, "info", None), "length", None),
         "file_size": os.path.getsize(filepath),
