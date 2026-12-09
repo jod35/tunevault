@@ -21,6 +21,14 @@ class AlbumUpdate(BaseModel):
     artwork_path: str | None = None
 
 
+class AlbumQueryParams(BaseModel):
+    search: str | None = None
+    release_type: str | None = None
+    artist: str | None = None
+    offset: int = 0
+    limit: int = 20
+
+
 class ArtistBrief(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

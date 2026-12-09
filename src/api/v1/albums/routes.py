@@ -3,12 +3,19 @@ from typing import Annotated
 from uuid import UUID
 
 from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
 
-from .schemas import AlbumCreate, AlbumRead, AlbumUpdate, ArtistBrief, TrackBrief
+from .schemas import (
+    AlbumCreate,
+    AlbumQueryParams,
+    AlbumRead,
+    AlbumUpdate,
+    ArtistBrief,
+    TrackBrief,
+)
 from .service import _LOAD, AlbumService
 
 album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
@@ -82,22 +89,20 @@ async def get_album_artwork(album_id: UUID, service: ServiceDep):
 @router.get("", response_model=list[AlbumRead])
 async def list_albums(
     service: ServiceDep,
-    search: str | None = None,
-    release_type: str | None = None,
-    artist: str | None = None,
-    offset: int = 0,
-    limit: int = 20,
+    params: Annotated[AlbumQueryParams, Query()],
 ):
-    if artist:
-        albums, _ = await service.list_by_artist(artist, limit=limit, offset=offset)
+    if params.artist:
+        albums, _ = await service.list_by_artist(
+            params.artist, limit=params.limit, offset=params.offset
+        )
         return [_to_read(a) for a in albums]
 
     filters: list = []
-    if search:
-        filters.append(SearchFilter(field_name="title", value=search, ignore_case=True))
-    if release_type:
-        filters.append(CollectionFilter(field_name="release_type", values=[release_type]))
-    filters.append(LimitOffset(limit=limit, offset=offset))
+    if params.search:
+        filters.append(SearchFilter(field_name="title", value=params.search, ignore_case=True))
+    if params.release_type:
+        filters.append(CollectionFilter(field_name="release_type", values=[params.release_type]))
+    filters.append(LimitOffset(limit=params.limit, offset=params.offset))
     albums, _ = await service.get_many_and_count(*filters)
     return [_to_read(a) for a in albums]
 
