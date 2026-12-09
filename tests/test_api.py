@@ -216,3 +216,20 @@ async def test_invalid_album_release_type_returns_conflict(client):
 
     assert r.status_code == 409
     assert r.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_responses_do_not_expose_filesystem_paths(client):
+    album = (
+        await client.post(
+            "/albums", json={"title": "25", "artwork_path": "/art/25.jpg"}
+        )
+    ).json()
+    track = (
+        await client.post(
+            "/tracks", json={"title": "Hello", "file_path": "/m/hello.mp3"}
+        )
+    ).json()
+
+    assert "artwork_path" not in album
+    assert "file_path" not in track

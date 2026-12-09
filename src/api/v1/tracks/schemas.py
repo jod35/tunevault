@@ -66,7 +66,6 @@ class TrackRead(BaseModel):
     id: UUID
     album_id: UUID | None = None
     title: str
-    file_path: str
     format: str | None = None
     duration: Decimal | None = None
     file_size: int | None = None

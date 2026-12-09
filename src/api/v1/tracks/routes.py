@@ -39,7 +39,6 @@ def _to_read(track) -> TrackRead:
         id=track.id,
         album_id=track.album_id,
         title=track.title,
-        file_path=track.file_path,
         format=track.format,
         duration=track.duration,
         file_size=track.file_size,

@@ -57,7 +57,6 @@ class AlbumRead(BaseModel):
     title: str
     release_type: str
     release_date: date | None = None
-    artwork_path: str | None = None
     created_at: datetime
     updated_at: datetime
     artists: list[ArtistBrief] = []

@@ -52,7 +52,6 @@ def _to_read(album) -> AlbumRead:
         title=album.title,
         release_type=album.release_type,
         release_date=album.release_date,
-        artwork_path=album.artwork_path,
         created_at=album.created_at,
         updated_at=album.updated_at,
         artists=[
