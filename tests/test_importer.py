@@ -144,6 +144,74 @@ async def test_single_detection(session):
 
 
 @pytest.mark.asyncio
+async def test_compilation_tracks_share_one_album(session):
+    compilation = [
+        {
+            "artist": "Artist A",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "One",
+            "filepath": "/m/one.mp3",
+        },
+        {
+            "artist": "Artist B",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "Two",
+            "filepath": "/m/two.mp3",
+        },
+    ]
+
+    result = await import_metadata(compilation, session, commit=True)
+
+    assert result.albums_created == 1
+    assert result.artists_created == 3
+
+    albums = (
+        await session.execute(
+            select(Album).options(
+                selectinload(Album.tracks),
+                selectinload(Album.artist_credits).selectinload(AlbumArtist.artist),
+            )
+        )
+    ).scalars().all()
+    assert len(albums) == 1
+    assert len(albums[0].tracks) == 2
+    assert [c.artist.name for c in albums[0].artist_credits] == ["Various Artists"]
+
+    tracks = await _tracks_by_path(session)
+    assert [c.artist.name for c in tracks["/m/one.mp3"].artist_credits] == ["Artist A"]
+    assert [c.artist.name for c in tracks["/m/two.mp3"].artist_credits] == ["Artist B"]
+
+
+@pytest.mark.asyncio
+async def test_reimport_keeps_compilation_grouped(session):
+    compilation = [
+        {
+            "artist": "Artist A",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "One",
+            "filepath": "/m/one.mp3",
+        },
+        {
+            "artist": "Artist B",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "Two",
+            "filepath": "/m/two.mp3",
+        },
+    ]
+
+    await import_metadata(compilation, session, commit=True)
+    result = await import_metadata(compilation, session, commit=True)
+
+    assert result.albums_created == 0
+    assert result.artists_created == 0
+    assert await _count(session, Album) == 1
+
+
+@pytest.mark.asyncio
 async def test_failed_import_rolls_back(session, monkeypatch):
     original = importer_module._derive_title
 

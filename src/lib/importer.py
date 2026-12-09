@@ -89,7 +89,8 @@ def _normalize_track(meta: dict) -> dict:
     if not filepath:
         return {}
     return {
-        "artist": (meta.get("artist") or meta.get("albumartist") or None),
+        "artist": meta.get("artist") or None,
+        "albumartist": meta.get("albumartist") or None,
         "album": (meta.get("album") or None),
         "genre": (meta.get("genre") or None),
         "release_date": _parse_release_date(meta.get("release_date")),
@@ -107,7 +108,12 @@ async def _load_existing(
     session: AsyncSession, tracks: list[dict]
 ) -> tuple[dict, dict, dict, dict]:
     """Preload existing artists/tracks/genres and index albums for cheap matching."""
-    names = {t["artist"] for t in tracks if t.get("artist")}
+    names = {
+        name
+        for t in tracks
+        for name in (t.get("artist"), t.get("albumartist"))
+        if name
+    }
     paths = [t["file_path"] for t in tracks if t.get("file_path")]
     genre_names = {t["genre"] for t in tracks if t.get("genre")}
 
@@ -151,6 +157,23 @@ async def _load_existing(
             albums_by_key[(album.title, primary)] = album
 
     return artists, tracks_by_path, albums_by_key, genres_by_name
+
+
+async def _find_or_create_artist(
+    session: AsyncSession,
+    artists: dict[str, Artist],
+    name: str | None,
+    result: ImportResult,
+) -> Artist | None:
+    if not name:
+        return None
+    artist = artists.get(name)
+    if artist is None:
+        artist = Artist(name=name)
+        session.add(artist)
+        artists[name] = artist
+        result.artists_created += 1
+    return artist
 
 
 async def _ensure_album_artist(
@@ -257,23 +280,22 @@ async def _import_track(
     result: ImportResult,
 ) -> None:
     artist_name = meta.get("artist")
+    album_artist_name = meta.get("albumartist") or artist_name
     album_title = meta.get("album")
     genre_name = meta.get("genre")
     file_path = meta["file_path"]
 
     # --- Artist (find or create) ---
-    artist = None
-    if artist_name:
-        artist = artists.get(artist_name)
-        if artist is None:
-            artist = Artist(name=artist_name)
-            session.add(artist)
-            artists[artist_name] = artist
-            result.artists_created += 1
+    artist = await _find_or_create_artist(session, artists, artist_name, result)
+    album_artist = await _find_or_create_artist(
+        session, artists, album_artist_name, result
+    )
 
     # --- Album (find or create) ---
     album = None
-    album_key = (album_title, artist_name) if album_title and artist_name else None
+    album_key = (
+        (album_title, album_artist_name) if album_title and album_artist_name else None
+    )
     if album_key:
         album = albums_by_key.get(album_key)
         if album is None:
@@ -281,8 +303,8 @@ async def _import_track(
             session.add(album)
             albums_by_key[album_key] = album
             result.albums_created += 1
-            if artist is not None:
-                await _ensure_album_artist(session, album, artist, result)
+            if album_artist is not None:
+                await _ensure_album_artist(session, album, album_artist, result)
 
     # --- Track (find by file_path or create) ---
     track = tracks_by_path.get(file_path)
