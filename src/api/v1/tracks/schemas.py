@@ -27,6 +27,15 @@ class TrackUpdate(BaseModel):
     disc_number: int | None = None
 
 
+class TrackQueryParams(BaseModel):
+    search: str | None = None
+    album_id: UUID | None = None
+    artist: str | None = None
+    genre: str | None = None
+    offset: int = 0
+    limit: int = 20
+
+
 class AlbumBrief(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

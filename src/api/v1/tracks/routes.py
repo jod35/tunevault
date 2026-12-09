@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
@@ -16,7 +16,14 @@ MEDIA_TYPES = {
 
 logger = logging.getLogger(__name__)
 
-from .schemas import ArtistBrief, GenreBrief, TrackCreate, TrackRead, TrackUpdate
+from .schemas import (
+    ArtistBrief,
+    GenreBrief,
+    TrackCreate,
+    TrackQueryParams,
+    TrackRead,
+    TrackUpdate,
+)
 from .service import _LOAD, TrackService
 
 track_service = alchemy.provide_service(TrackService, load=list(_LOAD))
@@ -80,21 +87,9 @@ async def stream_track(track_id: UUID, service: ServiceDep):
 @router.get("", response_model=list[TrackRead])
 async def list_tracks(
     service: ServiceDep,
-    search: str | None = None,
-    album_id: UUID | None = None,
-    artist: str | None = None,
-    genre: str | None = None,
-    offset: int = 0,
-    limit: int = 20,
+    params: Annotated[TrackQueryParams, Query()],
 ):
-    tracks, _ = await service.list_filtered(
-        search=search,
-        artist=artist,
-        genre=genre,
-        album_id=album_id,
-        limit=limit,
-        offset=offset,
-    )
+    tracks, _ = await service.list_filtered(**params.model_dump())
     return [_to_read(t) for t in tracks]
 
 
