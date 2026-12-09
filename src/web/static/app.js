@@ -66,7 +66,15 @@ function buildUrl(kind, params) {
 }
 
 function initialView() {
-    return { items: [], search: "", offset: 0, limit: 20, loading: false, error: null };
+    return {
+        items: [],
+        search: "",
+        offset: 0,
+        limit: 20,
+        total: 0,
+        loading: false,
+        error: null,
+    };
 }
 
 function formatTime(seconds) {
@@ -251,6 +259,7 @@ createApp({
                     throw new Error(`request failed (${res.status})`);
                 }
                 view.items = await res.json();
+                view.total = Number(res.headers.get("x-total-count")) || view.items.length;
             } catch (err) {
                 view.error = err.message;
             } finally {
@@ -304,6 +313,7 @@ createApp({
                     throw new Error(`request failed (${res.status})`);
                 }
                 view.items = await res.json();
+                view.total = Number(res.headers.get("x-total-count")) || view.items.length;
             } catch (err) {
                 view.error = err.message;
             } finally {

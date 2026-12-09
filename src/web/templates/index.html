@@ -117,7 +117,7 @@
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('tracks', 1)" :disabled="views.tracks.items.length < views.tracks.limit">
+                <button @click="page('tracks', 1)" :disabled="views.tracks.offset + views.tracks.limit >= views.tracks.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -165,7 +165,7 @@
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('albums', 1)" :disabled="views.albums.items.length < views.albums.limit">
+                <button @click="page('albums', 1)" :disabled="views.albums.offset + views.albums.limit >= views.albums.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -209,7 +209,7 @@
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('artists', 1)" :disabled="views.artists.items.length < views.artists.limit">
+                <button @click="page('artists', 1)" :disabled="views.artists.offset + views.artists.limit >= views.artists.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -514,7 +514,7 @@
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="genrePage(1)" :disabled="genreView.items.length < genreView.limit">
+                <button @click="genrePage(1)" :disabled="genreView.offset + genreView.limit >= genreView.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
