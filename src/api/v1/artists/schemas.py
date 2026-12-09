@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ArtistCreate(BaseModel):
@@ -19,8 +19,8 @@ class ArtistUpdate(BaseModel):
 
 class ArtistQueryParams(BaseModel):
     search: str | None = None
-    offset: int = 0
-    limit: int = 20
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=20, ge=1, le=100)
 
 
 class AlbumBrief(BaseModel):

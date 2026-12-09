@@ -247,3 +247,14 @@ async def test_list_endpoints_are_ordered_by_name(client):
 
     assert [a["title"] for a in albums] == ["Alpha", "Zeta"]
     assert [a["name"] for a in artists] == ["Alpha", "Zeta"]
+
+
+@pytest.mark.parametrize("path", ["/tracks", "/albums", "/artists"])
+@pytest.mark.parametrize(
+    "params", [{"limit": -1}, {"limit": 0}, {"limit": 101}, {"offset": -1}]
+)
+@pytest.mark.asyncio
+async def test_list_endpoints_reject_invalid_pagination(client, path, params):
+    response = await client.get(path, params=params)
+
+    assert response.status_code == 422
