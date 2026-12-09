@@ -183,6 +183,89 @@ body {
 
 .album-head h2 { margin: 0 0 0.3rem; }
 
+/* ---------- Artists ---------- */
+.artist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.75rem;
+}
+
+.artist-card {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.8rem 0.9rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.artist-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+
+.artist-avatar {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(124, 92, 240, 0.15);
+    color: var(--accent);
+}
+
+.artist-avatar.large { width: 72px; height: 72px; }
+
+.artist-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.artist-meta strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.artist-meta .muted { font-size: 0.8rem; }
+
+.artist-head { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.25rem; }
+
+.artist-head h2 { margin: 0 0 0.3rem; }
+
+.artist-head p { margin: 0.2rem 0; }
+
+.section-title { margin: 1.4rem 0 0.7rem; font-size: 1rem; }
+
+.artist-link,
+.text-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.artist-link:hover,
+.text-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.album-artists {
+    margin: 0.2rem 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.album-artists .artist-link {
+    color: var(--accent);
+}
+
 /* ---------- Cover thumbnails ---------- */
 .track-cover,
 .queue-cover,
@@ -208,7 +291,7 @@ body {
     object-fit: cover;
 }
 
-.track-cover { width: 23px; height: 23px; }
+.track-cover { width: 30px; height: 30px; }
 
 .track-title {
     display: flex;
@@ -223,7 +306,7 @@ body {
     white-space: nowrap;
 }
 
-.queue-cover { width: 23px; height: 23px; }
+.queue-cover { width: 30px; height: 30px; }
 
 .queue-playing {
     position: absolute;

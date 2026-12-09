@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TrackCreate(BaseModel):
@@ -25,6 +25,15 @@ class TrackUpdate(BaseModel):
     file_size: int | None = None
     track_number: int | None = None
     disc_number: int | None = None
+
+
+class TrackQueryParams(BaseModel):
+    search: str | None = None
+    album_id: UUID | None = None
+    artist: str | None = None
+    genre: str | None = None
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=20, ge=1, le=100)
 
 
 class AlbumBrief(BaseModel):
@@ -57,7 +66,6 @@ class TrackRead(BaseModel):
     id: UUID
     album_id: UUID | None = None
     title: str
-    file_path: str
     format: str | None = None
     duration: Decimal | None = None
     file_size: int | None = None

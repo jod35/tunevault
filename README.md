@@ -22,8 +22,9 @@ Create a `.env` file from the example and set your paths:
 cp .env.example .env
 ```
 
-- `DB_URL` — SQLAlchemy database URL (defaults to `project.db` in the repo root)
-- `MUSIC_DIR` — folder containing your audio files
+- `DB_URL` — required SQLAlchemy database URL (for example
+  `sqlite+aiosqlite:///project.db`)
+- `MUSIC_DIR` — required folder containing your audio files
 - `ARTWORK_DIR` — optional folder for extracted album artwork (default `artwork`)
 
 Supported audio formats are MP3, FLAC, and Ogg.

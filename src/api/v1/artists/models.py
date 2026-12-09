@@ -1,10 +1,16 @@
 # db models for artists
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from advanced_alchemy.base import UUIDAuditBase
 from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .. import *
+if TYPE_CHECKING:
+    from ..albums.models import AlbumArtist
+    from ..tracks.models import TrackArtist
 
 
 class Artist(UUIDAuditBase):

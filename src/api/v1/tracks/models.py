@@ -1,11 +1,17 @@
+from __future__ import annotations
+
 import uuid
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from advanced_alchemy.base import DefaultBase, UUIDAuditBase
 from sqlalchemy import BigInteger, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .. import *
+if TYPE_CHECKING:
+    from ..albums.models import Album
+    from ..artists.models import Artist
+    from ..genres.models import TrackGenre
 
 
 class Track(UUIDAuditBase):

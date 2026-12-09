@@ -85,6 +85,30 @@ async def test_reimport_is_idempotent(session):
 
 
 @pytest.mark.asyncio
+async def test_import_populates_track_technical_metadata(session):
+    collection = [
+        {
+            "artist": "X",
+            "album": "LP",
+            "title": "T",
+            "filepath": "/m/t.mp3",
+            "duration": 200.5,
+            "file_size": 1024,
+            "discnumber": "2/3",
+            "tracknumber": "4/10",
+        }
+    ]
+
+    await import_metadata(collection, session, commit=True)
+
+    track = (await session.execute(select(Track))).scalar_one()
+    assert float(track.duration) == pytest.approx(200.5)
+    assert track.file_size == 1024
+    assert track.disc_number == 2
+    assert track.track_number == 4
+
+
+@pytest.mark.asyncio
 async def test_missing_metadata_handled_gracefully(session):
     await import_metadata(COLLECTION, session, commit=True)
 
@@ -141,6 +165,112 @@ async def test_single_detection(session):
     await import_metadata(multi, session, commit=True)
     lp = (await session.execute(select(Album).where(Album.title == "LP"))).scalar_one()
     assert lp.release_type == "album"
+
+
+@pytest.mark.asyncio
+async def test_reimport_preserves_existing_release_type(session):
+    collection = [
+        {"artist": "X", "album": "EP", "title": "T1", "filepath": "/m/t1.mp3"}
+    ]
+    await import_metadata(collection, session, commit=True)
+    album = (await session.execute(select(Album))).scalar_one()
+    assert album.release_type == "single"
+
+    album.release_type = "ep"
+    await session.commit()
+
+    await import_metadata(collection, session, commit=True)
+    await session.refresh(album)
+
+    assert album.release_type == "ep"
+
+
+@pytest.mark.asyncio
+async def test_compilation_tracks_share_one_album(session):
+    compilation = [
+        {
+            "artist": "Artist A",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "One",
+            "filepath": "/m/one.mp3",
+        },
+        {
+            "artist": "Artist B",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "Two",
+            "filepath": "/m/two.mp3",
+        },
+    ]
+
+    result = await import_metadata(compilation, session, commit=True)
+
+    assert result.albums_created == 1
+    assert result.artists_created == 3
+
+    albums = (
+        await session.execute(
+            select(Album).options(
+                selectinload(Album.tracks),
+                selectinload(Album.artist_credits).selectinload(AlbumArtist.artist),
+            )
+        )
+    ).scalars().all()
+    assert len(albums) == 1
+    assert len(albums[0].tracks) == 2
+    assert [c.artist.name for c in albums[0].artist_credits] == ["Various Artists"]
+
+    tracks = await _tracks_by_path(session)
+    assert [c.artist.name for c in tracks["/m/one.mp3"].artist_credits] == ["Artist A"]
+    assert [c.artist.name for c in tracks["/m/two.mp3"].artist_credits] == ["Artist B"]
+
+
+@pytest.mark.asyncio
+async def test_track_artist_falls_back_to_album_artist(session):
+    collection = [
+        {
+            "albumartist": "Adele",
+            "album": "25",
+            "title": "Hello",
+            "filepath": "/m/hello.mp3",
+        }
+    ]
+
+    result = await import_metadata(collection, session, commit=True)
+
+    assert result.artists_created == 1
+    track = (await session.execute(
+        select(Track).options(selectinload(Track.artist_credits))
+    )).scalar_one()
+    assert [c.artist.name for c in track.artist_credits] == ["Adele"]
+
+
+@pytest.mark.asyncio
+async def test_reimport_keeps_compilation_grouped(session):
+    compilation = [
+        {
+            "artist": "Artist A",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "One",
+            "filepath": "/m/one.mp3",
+        },
+        {
+            "artist": "Artist B",
+            "albumartist": "Various Artists",
+            "album": "Compilation",
+            "title": "Two",
+            "filepath": "/m/two.mp3",
+        },
+    ]
+
+    await import_metadata(compilation, session, commit=True)
+    result = await import_metadata(compilation, session, commit=True)
+
+    assert result.albums_created == 0
+    assert result.artists_created == 0
+    assert await _count(session, Album) == 1
 
 
 @pytest.mark.asyncio

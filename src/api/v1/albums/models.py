@@ -1,7 +1,10 @@
 # db models for albums
 
+from __future__ import annotations
+
 import uuid
 from datetime import date
+from typing import TYPE_CHECKING
 
 from advanced_alchemy.base import DefaultBase, UUIDAuditBase
 from sqlalchemy import (
@@ -12,7 +15,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .. import *
+if TYPE_CHECKING:
+    from ..artists.models import Artist
+    from ..tracks.models import Track
 
 
 class Album(UUIDAuditBase):
@@ -37,6 +42,7 @@ class Album(UUIDAuditBase):
 
     tracks: Mapped[list[Track]] = relationship(
         back_populates="album",
+        passive_deletes=True,
     )
 
     artist_credits: Mapped[list[AlbumArtist]] = relationship(
