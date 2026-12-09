@@ -211,11 +211,17 @@ async def test_duplicate_track_file_path_returns_conflict(client):
 
 
 @pytest.mark.asyncio
-async def test_invalid_album_release_type_returns_conflict(client):
+async def test_invalid_album_release_type_returns_validation_error(client):
     r = await client.post("/albums", json={"title": "25", "release_type": "mixtape"})
 
-    assert r.status_code == 409
-    assert r.json()["detail"]
+    assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_invalid_release_type_filter_returns_validation_error(client):
+    r = await client.get("/albums", params={"release_type": "mixtape"})
+
+    assert r.status_code == 422
 
 
 @pytest.mark.asyncio
