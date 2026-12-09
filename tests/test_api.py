@@ -287,3 +287,17 @@ async def test_list_endpoints_expose_total_count(client):
         assert response.status_code == 200
         assert response.headers["x-total-count"] == "3"
         assert len(response.json()) == 1
+
+
+@pytest.mark.asyncio
+async def test_list_search_treats_wildcards_literally(client):
+    await client.post("/albums", json={"title": "100% Hits"})
+    await client.post("/albums", json={"title": "100 Hits"})
+    await client.post("/artists", json={"name": "100% Artists"})
+    await client.post("/artists", json={"name": "100 Artists"})
+
+    albums = (await client.get("/albums", params={"search": "100%"})).json()
+    artists = (await client.get("/artists", params={"search": "100%"})).json()
+
+    assert [a["title"] for a in albums] == ["100% Hits"]
+    assert [a["name"] for a in artists] == ["100% Artists"]

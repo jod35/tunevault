@@ -105,7 +105,12 @@ async def list_albums(
 
     filters: list = []
     if params.search:
-        filters.append(SearchFilter(field_name="title", value=params.search, ignore_case=True))
+        filters.append(SearchFilter(
+            field_name="title",
+            value=params.search,
+            ignore_case=True,
+            escape_wildcards=True,
+        ))
     if params.release_type:
         filters.append(CollectionFilter(field_name="release_type", values=[params.release_type]))
     filters.append(LimitOffset(limit=params.limit, offset=params.offset))

@@ -49,7 +49,12 @@ async def list_artists(
 ):
     filters: list = []
     if params.search:
-        filters.append(SearchFilter(field_name="name", value=params.search, ignore_case=True))
+        filters.append(SearchFilter(
+            field_name="name",
+            value=params.search,
+            ignore_case=True,
+            escape_wildcards=True,
+        ))
     filters.append(LimitOffset(limit=params.limit, offset=params.offset))
     artists, total = await service.get_many_and_count(
         *filters, order_by=[("name", False), ("id", False)]

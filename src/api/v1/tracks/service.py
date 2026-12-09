@@ -15,6 +15,10 @@ _LOAD = (
 )
 
 
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
     repository_type = TrackRepository
 
@@ -31,7 +35,7 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
         """List tracks filtered by any combination of title, album, artist, and genre."""
         conditions = []
         if search:
-            conditions.append(Track.title.ilike(f"%{search}%"))
+            conditions.append(Track.title.ilike(f"%{_escape_like(search)}%", escape="\\"))
         if album_id is not None:
             conditions.append(Track.album_id == album_id)
         if artist:
@@ -39,7 +43,7 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
                 Track.id.in_(
                     select(TrackArtist.track_id)
                     .join(Artist, Artist.id == TrackArtist.artist_id)
-                    .where(Artist.name.ilike(f"%{artist}%"))
+                    .where(Artist.name.ilike(f"%{_escape_like(artist)}%", escape="\\"))
                 )
             )
         if genre:
@@ -47,7 +51,7 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
                 Track.id.in_(
                     select(TrackGenre.track_id)
                     .join(Genre, Genre.id == TrackGenre.genre_id)
-                    .where(Genre.name.ilike(f"%{genre}%"))
+                    .where(Genre.name.ilike(f"%{_escape_like(genre)}%", escape="\\"))
                 )
             )
 

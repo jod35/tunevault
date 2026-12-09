@@ -103,3 +103,20 @@ async def test_track_list_is_ordered_by_title(client, session):
 
     assert r.status_code == 200
     assert [t["title"] for t in r.json()] == ["Alpha", "Mu", "Zeta"]
+
+
+@pytest.mark.asyncio
+async def test_track_search_treats_wildcards_literally(client, session):
+    await import_metadata(
+        [
+            {"artist": "X", "title": "100% Pure", "filepath": "/m/a.mp3"},
+            {"artist": "X", "title": "100 Pure", "filepath": "/m/b.mp3"},
+        ],
+        session,
+        commit=True,
+    )
+
+    r = await client.get("/tracks", params={"search": "100%"})
+
+    assert r.status_code == 200
+    assert [t["title"] for t in r.json()] == ["100% Pure"]
