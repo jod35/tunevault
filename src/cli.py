@@ -40,6 +40,7 @@ def _print_result(result: ImportResult) -> None:
         f"Created: {result.albums_created} albums, "
         f"{result.artists_created} artists, {result.genres_created} genres"
     )
+    print(f"Associations: {result.associations_created} created")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
