@@ -2,15 +2,22 @@ from src.lib import scanner
 
 
 class FakeAudio:
-    def __init__(self, tags):
+    def __init__(self, tags, info=None):
         self.tags = tags
+        self.info = info
 
     def get(self, key, default=None):
         return self.tags.get(key, default)
 
 
-def test_extract_metadata_uses_easy_tags(monkeypatch):
+class FakeInfo:
+    length = 215.4
+
+
+def test_extract_metadata_uses_easy_tags(monkeypatch, tmp_path):
     calls = []
+    audio_path = tmp_path / "hello.flac"
+    audio_path.write_bytes(b"12345")
 
     def fake_file(path, *, easy=False):
         calls.append((path, easy))
@@ -22,17 +29,19 @@ def test_extract_metadata_uses_easy_tags(monkeypatch):
                 "genre": ["Pop"],
                 "title": ["Hello"],
                 "tracknumber": ["1/11"],
+                "discnumber": ["1/2"],
                 "organization": ["XL Recordings"],
                 "copyright": ["(c) 2015 XL Recordings"],
                 "date": ["2015-11-20"],
-            }
+            },
+            info=FakeInfo(),
         )
 
     monkeypatch.setattr(scanner, "File", fake_file)
 
-    metadata = scanner.extract_metadata_from_file("/m/hello.flac")
+    metadata = scanner.extract_metadata_from_file(str(audio_path))
 
-    assert calls == [("/m/hello.flac", True)]
+    assert calls == [(str(audio_path), True)]
     assert metadata == {
         "artist": "Adele",
         "albumartist": "Adele",
@@ -40,10 +49,13 @@ def test_extract_metadata_uses_easy_tags(monkeypatch):
         "genre": "Pop",
         "title": "Hello",
         "tracknumber": "1/11",
+        "discnumber": "1/2",
         "publisher": "XL Recordings",
         "copyright": "(c) 2015 XL Recordings",
         "release_date": "2015-11-20",
-        "filepath": "/m/hello.flac",
+        "duration": 215.4,
+        "file_size": 5,
+        "filepath": str(audio_path),
     }
 
 

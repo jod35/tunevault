@@ -85,6 +85,30 @@ async def test_reimport_is_idempotent(session):
 
 
 @pytest.mark.asyncio
+async def test_import_populates_track_technical_metadata(session):
+    collection = [
+        {
+            "artist": "X",
+            "album": "LP",
+            "title": "T",
+            "filepath": "/m/t.mp3",
+            "duration": 200.5,
+            "file_size": 1024,
+            "discnumber": "2/3",
+            "tracknumber": "4/10",
+        }
+    ]
+
+    await import_metadata(collection, session, commit=True)
+
+    track = (await session.execute(select(Track))).scalar_one()
+    assert float(track.duration) == pytest.approx(200.5)
+    assert track.file_size == 1024
+    assert track.disc_number == 2
+    assert track.track_number == 4
+
+
+@pytest.mark.asyncio
 async def test_missing_metadata_handled_gracefully(session):
     await import_metadata(COLLECTION, session, commit=True)
 

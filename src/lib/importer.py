@@ -95,9 +95,9 @@ def _normalize_track(meta: dict) -> dict:
         "genre": (meta.get("genre") or None),
         "release_date": _parse_release_date(meta.get("release_date")),
         "track_number": _parse_track_number(meta.get("tracknumber")),
-        "disc_number": None,
-        "duration": None,
-        "file_size": None,
+        "disc_number": _parse_track_number(meta.get("discnumber")),
+        "duration": meta.get("duration"),
+        "file_size": meta.get("file_size"),
         "format": _derive_format(filepath),
         "title": _derive_title(meta),
         "file_path": filepath,
@@ -329,6 +329,8 @@ async def _import_track(
         # Re-import: refresh mutable metadata on the existing record.
         track.title = meta["title"]
         track.format = meta.get("format") or track.format
+        track.duration = meta.get("duration") or track.duration
+        track.file_size = meta.get("file_size") or track.file_size
         track.track_number = meta.get("track_number") or track.track_number
         track.disc_number = meta.get("disc_number") or track.disc_number
         result.tracks_updated += 1
