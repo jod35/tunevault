@@ -212,7 +212,7 @@ async def _ensure_track_genre(
     result.associations_created += 1
 
 
-def _reconcile_release_type(album: Album, result: ImportResult) -> None:
+def _reconcile_release_type(album: Album) -> None:
     # A single is an album with exactly one track.
     album.release_type = "single" if len(album.tracks) == 1 else "album"
 
@@ -277,6 +277,7 @@ async def _import_track(
     tracks_by_path: dict[str, Track],
     albums_by_key: dict[tuple[str, str], Album],
     genres_by_name: dict[str, Genre],
+    new_albums: list[Album],
     result: ImportResult,
 ) -> None:
     artist_name = meta.get("artist")
@@ -302,6 +303,7 @@ async def _import_track(
             album = Album(title=album_title, release_type="album")
             session.add(album)
             albums_by_key[album_key] = album
+            new_albums.append(album)
             result.albums_created += 1
             if album_artist is not None:
                 await _ensure_album_artist(session, album, album_artist, result)
@@ -349,9 +351,6 @@ async def _import_track(
             result.genres_created += 1
         await _ensure_track_genre(session, track, genre, result)
 
-    if album is not None:
-        _reconcile_release_type(album, result)
-
 
 async def import_metadata(
     tracks, session: AsyncSession, *, commit: bool = False
@@ -377,10 +376,20 @@ async def import_metadata(
         artists, tracks_by_path, albums_by_key, genres_by_name = await _load_existing(
             session, normalized
         )
+        new_albums: list[Album] = []
         for meta in normalized:
             await _import_track(
-                session, meta, artists, tracks_by_path, albums_by_key, genres_by_name, result
+                session,
+                meta,
+                artists,
+                tracks_by_path,
+                albums_by_key,
+                genres_by_name,
+                new_albums,
+                result,
             )
+        for album in new_albums:
+            _reconcile_release_type(album)
         if commit:
             await session.commit()
         return result

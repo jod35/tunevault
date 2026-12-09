@@ -144,6 +144,24 @@ async def test_single_detection(session):
 
 
 @pytest.mark.asyncio
+async def test_reimport_preserves_existing_release_type(session):
+    collection = [
+        {"artist": "X", "album": "EP", "title": "T1", "filepath": "/m/t1.mp3"}
+    ]
+    await import_metadata(collection, session, commit=True)
+    album = (await session.execute(select(Album))).scalar_one()
+    assert album.release_type == "single"
+
+    album.release_type = "ep"
+    await session.commit()
+
+    await import_metadata(collection, session, commit=True)
+    await session.refresh(album)
+
+    assert album.release_type == "ep"
+
+
+@pytest.mark.asyncio
 async def test_compilation_tracks_share_one_album(session):
     compilation = [
         {
