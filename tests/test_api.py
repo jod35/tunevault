@@ -2,7 +2,13 @@ import uuid
 
 import pytest
 
-from src.api.v1 import Artist, TrackArtist
+from src.api.v1 import (
+    Album,
+    AlbumArtist,
+    Artist,
+    Track,
+    TrackArtist,
+)
 
 
 @pytest.mark.asyncio
@@ -43,6 +49,53 @@ async def test_artist_list_search_and_pagination(client):
     r = await client.get("/artists", params={"offset": 1, "limit": 1})
     assert r.status_code == 200
     assert len(r.json()) == 1
+
+
+@pytest.mark.asyncio
+async def test_artist_detail_includes_albums_and_tracks(client, session):
+    artist = Artist(name="Adele")
+    album = Album(title="25", release_type="album")
+    single = Album(title="Easy On Me", release_type="single")
+    session.add_all([artist, album, single])
+    await session.flush()
+
+    session.add_all(
+        [
+            AlbumArtist(album_id=album.id, artist_id=artist.id),
+            AlbumArtist(album_id=single.id, artist_id=artist.id),
+        ]
+    )
+    album_track = Track(title="Hello", file_path="/m/hello.mp3", album_id=album.id)
+    single_track = Track(
+        title="Easy On Me", file_path="/m/easy-on-me.mp3", album_id=single.id
+    )
+    session.add_all([album_track, single_track])
+    await session.flush()
+    session.add_all(
+        [
+            TrackArtist(track_id=album_track.id, artist_id=artist.id),
+            TrackArtist(track_id=single_track.id, artist_id=artist.id),
+        ]
+    )
+    await session.commit()
+
+    response = await client.get(f"/artists/{artist.id}")
+    assert response.status_code == 200
+    body = response.json()
+
+    assert {release["title"] for release in body["albums"]} == {
+        "25",
+        "Easy On Me",
+    }
+    assert {track["title"] for track in body["tracks"]} == {
+        "Hello",
+        "Easy On Me",
+    }
+    # Track briefs expose album ids so the frontend can resolve artwork.
+    assert {track["album_id"] for track in body["tracks"]} == {
+        str(album.id),
+        str(single.id),
+    }
 
 
 @pytest.mark.asyncio
@@ -158,8 +211,93 @@ async def test_duplicate_track_file_path_returns_conflict(client):
 
 
 @pytest.mark.asyncio
-async def test_invalid_album_release_type_returns_conflict(client):
+async def test_invalid_album_release_type_returns_validation_error(client):
     r = await client.post("/albums", json={"title": "25", "release_type": "mixtape"})
 
-    assert r.status_code == 409
-    assert r.json()["detail"]
+    assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_invalid_release_type_filter_returns_validation_error(client):
+    r = await client.get("/albums", params={"release_type": "mixtape"})
+
+    assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_responses_do_not_expose_filesystem_paths(client):
+    album = (
+        await client.post(
+            "/albums", json={"title": "25", "artwork_path": "/art/25.jpg"}
+        )
+    ).json()
+    track = (
+        await client.post(
+            "/tracks", json={"title": "Hello", "file_path": "/m/hello.mp3"}
+        )
+    ).json()
+
+    assert "artwork_path" not in album
+    assert "file_path" not in track
+
+
+@pytest.mark.asyncio
+async def test_list_endpoints_are_ordered_by_name(client):
+    for title in ["Zeta", "Alpha"]:
+        assert (await client.post("/albums", json={"title": title})).status_code == 201
+    for name in ["Zeta", "Alpha"]:
+        assert (await client.post("/artists", json={"name": name})).status_code == 201
+
+    albums = (await client.get("/albums")).json()
+    artists = (await client.get("/artists")).json()
+
+    assert [a["title"] for a in albums] == ["Alpha", "Zeta"]
+    assert [a["name"] for a in artists] == ["Alpha", "Zeta"]
+
+
+@pytest.mark.parametrize("path", ["/tracks", "/albums", "/artists"])
+@pytest.mark.parametrize(
+    "params", [{"limit": -1}, {"limit": 0}, {"limit": 101}, {"offset": -1}]
+)
+@pytest.mark.asyncio
+async def test_list_endpoints_reject_invalid_pagination(client, path, params):
+    response = await client.get(path, params=params)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_list_endpoints_expose_total_count(client):
+    for i in range(3):
+        assert (
+            await client.post(
+                "/tracks", json={"title": f"T{i}", "file_path": f"/m/{i}.mp3"}
+            )
+        ).status_code == 201
+        assert (
+            await client.post("/albums", json={"title": f"A{i}"})
+        ).status_code == 201
+        assert (
+            await client.post("/artists", json={"name": f"N{i}"})
+        ).status_code == 201
+
+    for path in ("/tracks", "/albums", "/artists"):
+        response = await client.get(path, params={"limit": 1})
+
+        assert response.status_code == 200
+        assert response.headers["x-total-count"] == "3"
+        assert len(response.json()) == 1
+
+
+@pytest.mark.asyncio
+async def test_list_search_treats_wildcards_literally(client):
+    await client.post("/albums", json={"title": "100% Hits"})
+    await client.post("/albums", json={"title": "100 Hits"})
+    await client.post("/artists", json={"name": "100% Artists"})
+    await client.post("/artists", json={"name": "100 Artists"})
+
+    albums = (await client.get("/albums", params={"search": "100%"})).json()
+    artists = (await client.get("/artists", params={"search": "100%"})).json()
+
+    assert [a["title"] for a in albums] == ["100% Hits"]
+    assert [a["name"] for a in artists] == ["100% Artists"]

@@ -1,14 +1,22 @@
-from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
+from src.config import settings
 from src.db.setup import alchemy
+from src.lib.paths import resolve_inside
 
-from .schemas import AlbumCreate, AlbumRead, AlbumUpdate, ArtistBrief, TrackBrief
+from .schemas import (
+    AlbumCreate,
+    AlbumQueryParams,
+    AlbumRead,
+    AlbumUpdate,
+    ArtistBrief,
+    TrackBrief,
+)
 from .service import _LOAD, AlbumService
 
 album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
@@ -44,7 +52,6 @@ def _to_read(album) -> AlbumRead:
         title=album.title,
         release_type=album.release_type,
         release_date=album.release_date,
-        artwork_path=album.artwork_path,
         created_at=album.created_at,
         updated_at=album.updated_at,
         artists=[
@@ -73,7 +80,11 @@ async def get_album_artwork(album_id: UUID, service: ServiceDep):
     album = await service.get(album_id)
     if not album.artwork_path:
         raise HTTPException(status_code=404, detail="Artwork not found")
-    path = Path(album.artwork_path)
+    path = resolve_inside(album.artwork_path, settings.ARTWORK_DIR)
+    if path is None:
+        raise HTTPException(
+            status_code=403, detail="Artwork is outside the artwork directory"
+        )
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Artwork not found")
     return FileResponse(str(path))
@@ -82,23 +93,31 @@ async def get_album_artwork(album_id: UUID, service: ServiceDep):
 @router.get("", response_model=list[AlbumRead])
 async def list_albums(
     service: ServiceDep,
-    search: str | None = None,
-    release_type: str | None = None,
-    artist: str | None = None,
-    offset: int = 0,
-    limit: int = 20,
+    params: Annotated[AlbumQueryParams, Query()],
+    response: Response,
 ):
-    if artist:
-        albums, _ = await service.list_by_artist(artist, limit=limit, offset=offset)
+    if params.artist:
+        albums, total = await service.list_by_artist(
+            params.artist, limit=params.limit, offset=params.offset
+        )
+        response.headers["X-Total-Count"] = str(total)
         return [_to_read(a) for a in albums]
 
     filters: list = []
-    if search:
-        filters.append(SearchFilter(field_name="title", value=search, ignore_case=True))
-    if release_type:
-        filters.append(CollectionFilter(field_name="release_type", values=[release_type]))
-    filters.append(LimitOffset(limit=limit, offset=offset))
-    albums, _ = await service.get_many_and_count(*filters)
+    if params.search:
+        filters.append(SearchFilter(
+            field_name="title",
+            value=params.search,
+            ignore_case=True,
+            escape_wildcards=True,
+        ))
+    if params.release_type:
+        filters.append(CollectionFilter(field_name="release_type", values=[params.release_type]))
+    filters.append(LimitOffset(limit=params.limit, offset=params.offset))
+    albums, total = await service.get_many_and_count(
+        *filters, order_by=[("title", False), ("id", False)]
+    )
+    response.headers["X-Total-Count"] = str(total)
     return [_to_read(a) for a in albums]
 
 

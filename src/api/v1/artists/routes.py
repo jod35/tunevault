@@ -2,11 +2,11 @@ from typing import Annotated
 from uuid import UUID
 
 from advanced_alchemy.filters import LimitOffset, SearchFilter
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from src.db.setup import alchemy
 
-from .schemas import ArtistCreate, ArtistRead, ArtistUpdate
+from .schemas import ArtistCreate, ArtistQueryParams, ArtistRead, ArtistUpdate
 from .service import _LOAD, ArtistService
 
 artist_service = alchemy.provide_service(ArtistService, load=list(_LOAD))
@@ -44,15 +44,22 @@ async def get_artist(artist_id: UUID, service: ServiceDep):
 @router.get("", response_model=list[ArtistRead])
 async def list_artists(
     service: ServiceDep,
-    search: str | None = None,
-    offset: int = 0,
-    limit: int = 20,
+    params: Annotated[ArtistQueryParams, Query()],
+    response: Response,
 ):
     filters: list = []
-    if search:
-        filters.append(SearchFilter(field_name="name", value=search, ignore_case=True))
-    filters.append(LimitOffset(limit=limit, offset=offset))
-    artists, _ = await service.get_many_and_count(*filters)
+    if params.search:
+        filters.append(SearchFilter(
+            field_name="name",
+            value=params.search,
+            ignore_case=True,
+            escape_wildcards=True,
+        ))
+    filters.append(LimitOffset(limit=params.limit, offset=params.offset))
+    artists, total = await service.get_many_and_count(
+        *filters, order_by=[("name", False), ("id", False)]
+    )
+    response.headers["X-Total-Count"] = str(total)
     return [_to_read(a) for a in artists]
 
 

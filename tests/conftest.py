@@ -7,6 +7,7 @@ from advanced_alchemy.extensions.fastapi import (
 
 # Import the models so their metadata is registered with advanced_alchemy.
 from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist  # noqa: F401
+from src.db import sqlite as _sqlite  # noqa: F401
 
 
 @pytest.fixture
@@ -46,7 +47,6 @@ async def client(session_factory):
     from src.api.v1.artists.routes import artist_service as artist_service_dep
     from src.api.v1.artists.service import _LOAD as ARTIST_LOAD
     from src.api.v1.artists.service import ArtistService
-    from src.api.v1.deps import get_db
     from src.api.v1.genres.routes import genre_service as genre_service_dep
     from src.api.v1.genres.service import GenreService
     from src.api.v1.tracks.routes import track_service as track_service_dep
@@ -55,10 +55,6 @@ async def client(session_factory):
     from src.app import create_app
 
     app = create_app()
-
-    async def override_get_db():
-        async with session_factory() as db_session:
-            yield db_session
 
     async def make_service_override(service_cls, load):
         # Emulate the production commit_mode="autocommit" request lifecycle:
@@ -73,7 +69,6 @@ async def client(session_factory):
 
         return _factory
 
-    app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[artist_service_dep] = await make_service_override(
         ArtistService, ARTIST_LOAD
     )

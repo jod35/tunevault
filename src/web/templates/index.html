@@ -12,6 +12,13 @@
                 All Tracks
             </button>
             <button
+                :class="{ active: view.kind === 'artists' || view.kind === 'artist' }"
+                @click="goArtists()"
+            >
+                <lucide-icon name="mic-vocal"></lucide-icon>
+                Artists
+            </button>
+            <button
                 :class="{ active: view.kind === 'albums' }"
                 @click="goAlbums()"
             >
@@ -86,7 +93,19 @@
                                 <span>[[ t.title ]]</span>
                             </div>
                         </td>
-                        <td class="muted">[[ artistsOf(t) || '—' ]]</td>
+                        <td class="muted">
+                            <template v-if="(t.artists || []).length">
+                                <template v-for="(a, index) in t.artists" :key="a.id">
+                                    <span v-if="index">, </span>
+                                    <a
+                                        class="artist-link"
+                                        href="#"
+                                        @click.prevent.stop="openArtist(a.id)"
+                                    >[[ a.name ]]</a>
+                                </template>
+                            </template>
+                            <span v-else>—</span>
+                        </td>
                         <td>[[ (t.album && t.album.title) || '—' ]]</td>
                     </tr>
                 </tbody>
@@ -98,7 +117,7 @@
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('tracks', 1)" :disabled="views.tracks.items.length < views.tracks.limit">
+                <button @click="page('tracks', 1)" :disabled="views.tracks.offset + views.tracks.limit >= views.tracks.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -146,11 +165,161 @@
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('albums', 1)" :disabled="views.albums.items.length < views.albums.limit">
+                <button @click="page('albums', 1)" :disabled="views.albums.offset + views.albums.limit >= views.albums.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
             </div>
+        </section>
+
+        <!-- ARTISTS GRID -->
+        <section v-else-if="view.kind === 'artists'">
+            <div class="toolbar">
+                <input
+                    v-model="views.artists.search"
+                    placeholder="Search artists…"
+                    @input="search('artists')"
+                >
+            </div>
+
+            <p v-if="views.artists.loading" class="muted">Loading…</p>
+            <p v-else-if="views.artists.error" class="error">Error: [[ views.artists.error ]]</p>
+            <p v-else-if="!views.artists.items.length" class="muted">No artists found.</p>
+
+            <div v-if="views.artists.items.length" class="artist-grid">
+                <button
+                    v-for="a in views.artists.items"
+                    :key="a.id"
+                    class="artist-card"
+                    @click="openArtist(a.id)"
+                >
+                    <span class="artist-avatar" aria-hidden="true">
+                        <lucide-icon name="user-round" :size="22"></lucide-icon>
+                    </span>
+                    <span class="artist-meta">
+                        <strong>[[ a.name ]]</strong>
+                        <span class="muted">[[ countLabel((a.albums || []).length, 'release') ]] · [[ countLabel((a.tracks || []).length, 'track') ]]</span>
+                    </span>
+                </button>
+            </div>
+
+            <div v-if="views.artists.items.length" class="pagination">
+                <span class="count">[[ views.artists.items.length ]] shown</span>
+                <button @click="page('artists', -1)" :disabled="views.artists.offset === 0">
+                    <lucide-icon name="chevron-left" :size="16"></lucide-icon>
+                    prev
+                </button>
+                <button @click="page('artists', 1)" :disabled="views.artists.offset + views.artists.limit >= views.artists.total">
+                    next
+                    <lucide-icon name="chevron-right" :size="16"></lucide-icon>
+                </button>
+            </div>
+        </section>
+
+        <!-- ARTIST DETAIL -->
+        <section v-else-if="view.kind === 'artist'">
+            <button class="back" @click="goArtists()">
+                <lucide-icon name="arrow-left" :size="16"></lucide-icon>
+                All artists
+            </button>
+
+            <p v-if="artistError" class="error">Error: [[ artistError ]]</p>
+            <p v-else-if="!artistDetail" class="muted">Loading artist…</p>
+
+            <template v-else>
+                <header class="artist-head">
+                    <span class="artist-avatar large" aria-hidden="true">
+                        <lucide-icon name="user-round" :size="34"></lucide-icon>
+                    </span>
+                    <div>
+                        <h2>[[ artistDetail.name ]]</h2>
+                        <p v-if="artistDetail.biography" class="muted">[[ artistDetail.biography ]]</p>
+                        <p class="muted">
+                            [[ countLabel((artistDetail.albums || []).length, 'release') ]] ·
+                            [[ countLabel((artistDetail.tracks || []).length, 'track') ]] in the collection
+                        </p>
+                    </div>
+                </header>
+
+                <h3 class="section-title">Albums &amp; singles</h3>
+                <p v-if="!(artistDetail.albums || []).length" class="muted">
+                    No releases found.
+                </p>
+                <div v-else class="album-grid">
+                    <div
+                        v-for="al in artistDetail.albums"
+                        :key="al.id"
+                        class="album-card"
+                        @click="openAlbum(al.id)"
+                    >
+                        <img
+                            class="album-cover"
+                            :src="`/albums/${al.id}/artwork`"
+                            alt=""
+                            loading="lazy"
+                            @error="evt => evt.target.style.visibility = 'hidden'"
+                        >
+                        <div class="album-meta">
+                            <strong>[[ al.title ]]</strong>
+                            <span class="muted">[[ releaseLabel(al) ]] · [[ al.release_date || '—' ]]</span>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="section-title">Tracks</h3>
+                <p v-if="!(artistDetail.tracks || []).length" class="muted">
+                    No tracks found.
+                </p>
+                <table v-else class="grid">
+                    <thead>
+                        <tr><th>#</th><th>Title</th><th>Album</th><th>Time</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="t in artistDetail.tracks"
+                            :key="t.id"
+                            class="track-row"
+                            :class="{ active: currentTrack && currentTrack.id === t.id }"
+                            @click="playTrack(t, artistDetail.tracks)"
+                        >
+                            <td>
+                                <span
+                                    v-if="currentTrack && currentTrack.id === t.id"
+                                    class="now-playing"
+                                    role="img"
+                                    aria-label="Now playing"
+                                ><lucide-icon name="play" :size="14"></lucide-icon></span>
+                                <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
+                            </td>
+                            <td>
+                                <div class="track-title">
+                                    <span class="track-cover">
+                                        <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                                        <img
+                                            v-if="albumArtwork(t)"
+                                            :src="albumArtwork(t)"
+                                            alt=""
+                                            loading="lazy"
+                                            @error="onArtworkError"
+                                        >
+                                    </span>
+                                    <span>[[ t.title ]]</span>
+                                </div>
+                            </td>
+                            <td class="muted">
+                                <a
+                                    v-if="t.album"
+                                    class="text-link"
+                                    href="#"
+                                    @click.prevent.stop="openAlbum(t.album.id)"
+                                >[[ t.album.title ]]</a>
+                                <span v-else>—</span>
+                            </td>
+                            <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </template>
         </section>
 
         <!-- ALBUM DETAIL -->
@@ -176,8 +345,18 @@
                         <p class="muted">
                             [[ albumDetail.release_type ]] · [[ albumDetail.release_date || '—' ]]
                         </p>
-                        <p class="muted">
-                            [[ albumDetail.artists.map(a => a.name).join(', ') || 'Various' ]]
+                        <p class="album-artists">
+                            <template v-if="(albumDetail.artists || []).length">
+                                <template v-for="(a, index) in albumDetail.artists" :key="a.id">
+                                    <span v-if="index">, </span>
+                                    <a
+                                        class="artist-link"
+                                        href="#"
+                                        @click.prevent.stop="openArtist(a.id)"
+                                    >[[ a.name ]]</a>
+                                </template>
+                            </template>
+                            <span v-else class="muted">Various</span>
                         </p>
                     </div>
                 </header>
@@ -218,7 +397,19 @@
                                     <span>[[ t.title ]]</span>
                                 </div>
                             </td>
-                            <td class="muted">[[ artistsOf(t) || '—' ]]</td>
+                            <td class="muted">
+                                <template v-if="(t.artists || []).length">
+                                    <template v-for="(a, index) in t.artists" :key="a.id">
+                                        <span v-if="index">, </span>
+                                        <a
+                                            class="artist-link"
+                                            href="#"
+                                            @click.prevent.stop="openArtist(a.id)"
+                                        >[[ a.name ]]</a>
+                                    </template>
+                                </template>
+                                <span v-else>—</span>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -299,7 +490,19 @@
                                 <span>[[ t.title ]]</span>
                             </div>
                         </td>
-                        <td class="muted">[[ artistsOf(t) || '—' ]]</td>
+                        <td class="muted">
+                            <template v-if="(t.artists || []).length">
+                                <template v-for="(a, index) in t.artists" :key="a.id">
+                                    <span v-if="index">, </span>
+                                    <a
+                                        class="artist-link"
+                                        href="#"
+                                        @click.prevent.stop="openArtist(a.id)"
+                                    >[[ a.name ]]</a>
+                                </template>
+                            </template>
+                            <span v-else>—</span>
+                        </td>
                         <td>[[ (t.album && t.album.title) || '—' ]]</td>
                     </tr>
                 </tbody>
@@ -311,7 +514,7 @@
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="genrePage(1)" :disabled="genreView.items.length < genreView.limit">
+                <button @click="genrePage(1)" :disabled="genreView.offset + genreView.limit >= genreView.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>

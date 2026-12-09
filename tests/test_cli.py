@@ -29,6 +29,7 @@ def test_import_command_runs_importer_and_reports_summary(tmp_path, monkeypatch,
     assert "Scanned 3 tracks" in output
     assert "2 created, 1 updated" in output
     assert "1 albums, 2 artists, 1 genres" in output
+    assert "Associations: 4 created" in output
 
 
 def test_import_command_rejects_missing_directory(tmp_path):
