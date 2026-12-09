@@ -93,8 +93,10 @@ async def stream_track(track_id: UUID, service: ServiceDep):
 async def list_tracks(
     service: ServiceDep,
     params: Annotated[TrackQueryParams, Query()],
+    response: Response,
 ):
-    tracks, _ = await service.list_filtered(**params.model_dump())
+    tracks, total = await service.list_filtered(**params.model_dump())
+    response.headers["X-Total-Count"] = str(total)
     return [_to_read(t) for t in tracks]
 
 

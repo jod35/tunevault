@@ -258,3 +258,26 @@ async def test_list_endpoints_reject_invalid_pagination(client, path, params):
     response = await client.get(path, params=params)
 
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_list_endpoints_expose_total_count(client):
+    for i in range(3):
+        assert (
+            await client.post(
+                "/tracks", json={"title": f"T{i}", "file_path": f"/m/{i}.mp3"}
+            )
+        ).status_code == 201
+        assert (
+            await client.post("/albums", json={"title": f"A{i}"})
+        ).status_code == 201
+        assert (
+            await client.post("/artists", json={"name": f"N{i}"})
+        ).status_code == 201
+
+    for path in ("/tracks", "/albums", "/artists"):
+        response = await client.get(path, params={"limit": 1})
+
+        assert response.status_code == 200
+        assert response.headers["x-total-count"] == "3"
+        assert len(response.json()) == 1

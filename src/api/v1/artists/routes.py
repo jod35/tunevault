@@ -45,14 +45,16 @@ async def get_artist(artist_id: UUID, service: ServiceDep):
 async def list_artists(
     service: ServiceDep,
     params: Annotated[ArtistQueryParams, Query()],
+    response: Response,
 ):
     filters: list = []
     if params.search:
         filters.append(SearchFilter(field_name="name", value=params.search, ignore_case=True))
     filters.append(LimitOffset(limit=params.limit, offset=params.offset))
-    artists, _ = await service.get_many_and_count(
+    artists, total = await service.get_many_and_count(
         *filters, order_by=[("name", False), ("id", False)]
     )
+    response.headers["X-Total-Count"] = str(total)
     return [_to_read(a) for a in artists]
 
 

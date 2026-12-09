@@ -94,11 +94,13 @@ async def get_album_artwork(album_id: UUID, service: ServiceDep):
 async def list_albums(
     service: ServiceDep,
     params: Annotated[AlbumQueryParams, Query()],
+    response: Response,
 ):
     if params.artist:
-        albums, _ = await service.list_by_artist(
+        albums, total = await service.list_by_artist(
             params.artist, limit=params.limit, offset=params.offset
         )
+        response.headers["X-Total-Count"] = str(total)
         return [_to_read(a) for a in albums]
 
     filters: list = []
@@ -107,9 +109,10 @@ async def list_albums(
     if params.release_type:
         filters.append(CollectionFilter(field_name="release_type", values=[params.release_type]))
     filters.append(LimitOffset(limit=params.limit, offset=params.offset))
-    albums, _ = await service.get_many_and_count(
+    albums, total = await service.get_many_and_count(
         *filters, order_by=[("title", False), ("id", False)]
     )
+    response.headers["X-Total-Count"] = str(total)
     return [_to_read(a) for a in albums]
 
 
