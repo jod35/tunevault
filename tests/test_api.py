@@ -233,3 +233,17 @@ async def test_responses_do_not_expose_filesystem_paths(client):
 
     assert "artwork_path" not in album
     assert "file_path" not in track
+
+
+@pytest.mark.asyncio
+async def test_list_endpoints_are_ordered_by_name(client):
+    for title in ["Zeta", "Alpha"]:
+        assert (await client.post("/albums", json={"title": title})).status_code == 201
+    for name in ["Zeta", "Alpha"]:
+        assert (await client.post("/artists", json={"name": name})).status_code == 201
+
+    albums = (await client.get("/albums")).json()
+    artists = (await client.get("/artists")).json()
+
+    assert [a["title"] for a in albums] == ["Alpha", "Zeta"]
+    assert [a["name"] for a in artists] == ["Alpha", "Zeta"]

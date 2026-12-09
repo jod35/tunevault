@@ -59,6 +59,7 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
                 select(Track)
                 .where(*conditions)
                 .options(*_LOAD)
+                .order_by(Track.title, Track.id)
                 .offset(offset)
                 .limit(limit)
             )

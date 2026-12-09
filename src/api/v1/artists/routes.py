@@ -50,7 +50,9 @@ async def list_artists(
     if params.search:
         filters.append(SearchFilter(field_name="name", value=params.search, ignore_case=True))
     filters.append(LimitOffset(limit=params.limit, offset=params.offset))
-    artists, _ = await service.get_many_and_count(*filters)
+    artists, _ = await service.get_many_and_count(
+        *filters, order_by=[("name", False), ("id", False)]
+    )
     return [_to_read(a) for a in artists]
 
 

@@ -107,7 +107,9 @@ async def list_albums(
     if params.release_type:
         filters.append(CollectionFilter(field_name="release_type", values=[params.release_type]))
     filters.append(LimitOffset(limit=params.limit, offset=params.offset))
-    albums, _ = await service.get_many_and_count(*filters)
+    albums, _ = await service.get_many_and_count(
+        *filters, order_by=[("title", False), ("id", False)]
+    )
     return [_to_read(a) for a in albums]
 
 

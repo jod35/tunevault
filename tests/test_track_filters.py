@@ -85,3 +85,21 @@ async def test_artist_filter_does_not_duplicate_tracks(client, session):
     titles = [t["title"] for t in r.json()]
     assert len(titles) == 2
     assert set(titles) == {"Hello", "Water Under the Bridge"}
+
+
+@pytest.mark.asyncio
+async def test_track_list_is_ordered_by_title(client, session):
+    await import_metadata(
+        [
+            {"artist": "X", "title": "Zeta", "filepath": "/m/z.mp3"},
+            {"artist": "X", "title": "Alpha", "filepath": "/m/a.mp3"},
+            {"artist": "X", "title": "Mu", "filepath": "/m/m.mp3"},
+        ],
+        session,
+        commit=True,
+    )
+
+    r = await client.get("/tracks")
+
+    assert r.status_code == 200
+    assert [t["title"] for t in r.json()] == ["Alpha", "Mu", "Zeta"]

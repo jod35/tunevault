@@ -27,6 +27,7 @@ class AlbumService(SQLAlchemyAsyncRepositoryService[Album]):
             .join(Artist, Artist.id == AlbumArtist.artist_id)
             .where(Artist.name.ilike(f"%{artist}%"))
             .options(*_LOAD)
+            .order_by(Album.title, Album.id)
         )
         total = await self.repository.session.scalar(
             stmt.with_only_columns(func.count(distinct(Album.id))).order_by(None)
