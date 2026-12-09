@@ -90,3 +90,15 @@ async def test_artwork_endpoint_rejects_files_outside_artwork_dir(
     response = await client.get(f"/albums/{album_id}/artwork")
     assert response.status_code == 403
     assert response.content != PNG_BYTES
+
+
+def test_artwork_extraction_failures_are_logged(monkeypatch, caplog):
+    def boom(path):
+        raise OSError("corrupt file")
+
+    monkeypatch.setattr(importer_module.mutagen, "File", boom)
+
+    with caplog.at_level("WARNING"):
+        assert importer_module._extract_embedded_art("/m/bad.mp3") is None
+
+    assert "Could not extract artwork from /m/bad.mp3" in caplog.text

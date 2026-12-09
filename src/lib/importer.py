@@ -11,6 +11,7 @@ wrapped in one transaction, so a failure rolls back everything.
 
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from dataclasses import dataclass
@@ -26,6 +27,8 @@ from src.api.v1 import Album, AlbumArtist, Artist, Genre, Track, TrackArtist, Tr
 from src.config import settings
 from src.db.setup import sqlal_config
 from src.lib.scanner import iter_scanned_tracks
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -245,7 +248,8 @@ def _extract_embedded_art(filepath: str) -> tuple[bytes, str] | None:
         data = apic.data if hasattr(apic, "data") else apic
         mime = getattr(apic, "mime", None) or "image/jpeg"
         return data, mime
-    except Exception:  # noqa: BLE001
+    except Exception:
+        logger.warning("Could not extract artwork from %s", filepath, exc_info=True)
         return None
 
 
