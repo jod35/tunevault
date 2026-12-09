@@ -1,8 +1,8 @@
-"""Import scanned music metadata into PostgreSQL.
+"""Import scanned music metadata into SQLite.
 
 The importer is the final stage of the pipeline::
 
-    Music directory -> Scanner -> Metadata extraction -> Importer -> PostgreSQL
+    Music directory -> Scanner -> Metadata extraction -> Importer -> SQLite
 
 It is idempotent: running it multiple times over the same collection never
 creates duplicate artists, albums, tracks or associations. A single import is
