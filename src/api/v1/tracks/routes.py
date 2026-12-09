@@ -1,12 +1,13 @@
 import logging
-from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
+from src.config import settings
 from src.db.setup import alchemy
+from src.lib.paths import resolve_inside
 
 MEDIA_TYPES = {
     ".mp3": "audio/mpeg",
@@ -75,11 +76,16 @@ async def stream_track(track_id: UUID, service: ServiceDep):
     """Stream a track's audio file (supports HTTP Range requests for seeking)."""
     track = await service.get(track_id)
 
-    logger.info("Loading %s", track.file_path)
-    path = Path(track.file_path)
+    path = resolve_inside(track.file_path, settings.MUSIC_DIR)
+    if path is None:
+        logger.warning("Refusing to stream track %s outside MUSIC_DIR", track.id)
+        raise HTTPException(
+            status_code=403, detail="Track file is outside the music directory"
+        )
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Audio file not found")
 
+    logger.info("Streaming track %s", track.id)
     media_type = MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
     return FileResponse(str(path), media_type=media_type)
 
