@@ -143,21 +143,23 @@ async def _load_existing(
         tracks_by_path = {t.file_path: t for t in result.scalars()}
 
     # Index albums by (title, primary album-artist name). Album titles are not
-    # globally unique, so the album artist disambiguates them.
-    result = await session.execute(
-        select(Album).options(
-            selectinload(Album.tracks),
-            selectinload(Album.artist_credits).selectinload(AlbumArtist.artist),
-        )
-    )
+    # globally unique, so the album artist disambiguates them. Only albums with
+    # a title from this batch are loaded.
+    titles = {t["album"] for t in tracks if t.get("album")}
     albums_by_key: dict[tuple[str, str], Album] = {}
-    for album in result.scalars():
-        primary = next(
-            (c.artist.name for c in album.artist_credits if c.role == "primary"),
-            None,
+    if titles:
+        result = await session.execute(
+            select(Album)
+            .where(Album.title.in_(titles))
+            .options(selectinload(Album.artist_credits).selectinload(AlbumArtist.artist))
         )
-        if primary:
-            albums_by_key[(album.title, primary)] = album
+        for album in result.scalars():
+            primary = next(
+                (c.artist.name for c in album.artist_credits if c.role == "primary"),
+                None,
+            )
+            if primary:
+                albums_by_key[(album.title, primary)] = album
 
     return artists, tracks_by_path, albums_by_key, genres_by_name
 
