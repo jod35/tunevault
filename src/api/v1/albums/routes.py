@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
@@ -6,7 +5,9 @@ from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
+from src.config import settings
 from src.db.setup import alchemy
+from src.lib.paths import resolve_inside
 
 from .schemas import (
     AlbumCreate,
@@ -80,7 +81,11 @@ async def get_album_artwork(album_id: UUID, service: ServiceDep):
     album = await service.get(album_id)
     if not album.artwork_path:
         raise HTTPException(status_code=404, detail="Artwork not found")
-    path = Path(album.artwork_path)
+    path = resolve_inside(album.artwork_path, settings.ARTWORK_DIR)
+    if path is None:
+        raise HTTPException(
+            status_code=403, detail="Artwork is outside the artwork directory"
+        )
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Artwork not found")
     return FileResponse(str(path))

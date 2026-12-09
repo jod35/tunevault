@@ -69,3 +69,24 @@ async def test_artwork_endpoint_404_when_none(client, session, tmp_path, monkeyp
     assert album.artwork_path is None
     response = await client.get(f"/albums/{album.id}/artwork")
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_artwork_endpoint_rejects_files_outside_artwork_dir(
+    client, tmp_path, monkeypatch
+):
+    from src.config import settings
+
+    monkeypatch.setattr(settings, "ARTWORK_DIR", str(tmp_path / "artwork"))
+    secret = tmp_path / "secret.png"
+    secret.write_bytes(PNG_BYTES)
+
+    response = await client.post(
+        "/albums", json={"title": "Leak", "artwork_path": str(secret)}
+    )
+    assert response.status_code == 201
+    album_id = response.json()["id"]
+
+    response = await client.get(f"/albums/{album_id}/artwork")
+    assert response.status_code == 403
+    assert response.content != PNG_BYTES
