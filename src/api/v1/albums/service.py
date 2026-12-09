@@ -1,5 +1,5 @@
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
-from sqlalchemy import distinct, func, select, update
+from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import selectinload
 
 from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist
@@ -36,10 +36,3 @@ class AlbumService(SQLAlchemyAsyncRepositoryService[Album]):
             await self.repository.session.execute(stmt.offset(offset).limit(limit))
         ).scalars().unique().all()
         return list(rows), total or 0
-
-    async def delete(self, item_id, *, auto_commit: bool = True):
-        # Detach tracks so album_id is cleared regardless of FK enforcement.
-        await self.repository.session.execute(
-            update(Track).where(Track.album_id == item_id).values(album_id=None)
-        )
-        return await super().delete(item_id, auto_commit=auto_commit)

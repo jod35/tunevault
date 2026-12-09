@@ -42,6 +42,7 @@ class Album(UUIDAuditBase):
 
     tracks: Mapped[list[Track]] = relationship(
         back_populates="album",
+        passive_deletes=True,
     )
 
     artist_credits: Mapped[list[AlbumArtist]] = relationship(
