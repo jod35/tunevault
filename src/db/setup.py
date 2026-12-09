@@ -5,6 +5,7 @@ from advanced_alchemy.extensions.fastapi import (
 )
 
 from src.config import settings
+from src.db import sqlite as _sqlite  # noqa: F401
 
 session_config = AsyncSessionConfig(
     expire_on_commit=False,

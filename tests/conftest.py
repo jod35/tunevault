@@ -7,6 +7,7 @@ from advanced_alchemy.extensions.fastapi import (
 
 # Import the models so their metadata is registered with advanced_alchemy.
 from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist  # noqa: F401
+from src.db import sqlite as _sqlite  # noqa: F401
 
 
 @pytest.fixture
