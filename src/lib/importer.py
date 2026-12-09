@@ -284,7 +284,7 @@ async def _import_track(
     new_albums: list[Album],
     result: ImportResult,
 ) -> None:
-    artist_name = meta.get("artist")
+    artist_name = meta.get("artist") or meta.get("albumartist")
     album_artist_name = meta.get("albumartist") or artist_name
     album_title = meta.get("album")
     genre_name = meta.get("genre")

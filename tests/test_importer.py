@@ -227,6 +227,26 @@ async def test_compilation_tracks_share_one_album(session):
 
 
 @pytest.mark.asyncio
+async def test_track_artist_falls_back_to_album_artist(session):
+    collection = [
+        {
+            "albumartist": "Adele",
+            "album": "25",
+            "title": "Hello",
+            "filepath": "/m/hello.mp3",
+        }
+    ]
+
+    result = await import_metadata(collection, session, commit=True)
+
+    assert result.artists_created == 1
+    track = (await session.execute(
+        select(Track).options(selectinload(Track.artist_credits))
+    )).scalar_one()
+    assert [c.artist.name for c in track.artist_credits] == ["Adele"]
+
+
+@pytest.mark.asyncio
 async def test_reimport_keeps_compilation_grouped(session):
     compilation = [
         {
