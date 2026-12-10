@@ -384,6 +384,36 @@ body {
 
 .now-playing { color: var(--accent); display: inline-flex; align-items: center; }
 
+/* ---------- Enqueue ---------- */
+.track-actions { width: 44px; text-align: right; }
+
+.enqueue-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.enqueue-btn:hover:not(:disabled) {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.enqueue-btn.queued {
+    color: var(--accent);
+    border-color: var(--accent);
+    cursor: default;
+}
+
+.enqueue-btn:disabled { cursor: default; }
+
 .lucide {
     flex: none;
     vertical-align: -0.125em;

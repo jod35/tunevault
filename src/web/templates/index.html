@@ -59,7 +59,7 @@
 
             <table v-if="views.tracks.items.length" class="grid">
                 <thead>
-                    <tr><th>#</th><th>Title</th><th>Artists</th><th>Album</th></tr>
+                    <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr
@@ -69,15 +69,6 @@
                         :class="{ active: currentTrack && currentTrack.id === t.id }"
                         @click="playTrack(t, views.tracks.items)"
                     >
-                        <td>
-                            <span
-                                v-if="currentTrack && currentTrack.id === t.id"
-                                class="now-playing"
-                                role="img"
-                                aria-label="Now playing"
-                            ><lucide-icon name="play" :size="14"></lucide-icon></span>
-                            <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
-                        </td>
                         <td>
                             <div class="track-title">
                                 <span class="track-cover">
@@ -89,6 +80,12 @@
                                         loading="lazy"
                                         @error="onArtworkError"
                                     >
+                                    <span
+                                        v-if="currentTrack && currentTrack.id === t.id"
+                                        class="queue-playing"
+                                        role="img"
+                                        aria-label="Now playing"
+                                    ><lucide-icon name="play" :size="14"></lucide-icon></span>
                                 </span>
                                 <span>[[ t.title ]]</span>
                             </div>
@@ -107,6 +104,18 @@
                             <span v-else>—</span>
                         </td>
                         <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                        <td class="track-actions">
+                            <button
+                                class="enqueue-btn"
+                                :class="{ queued: isQueued(t) }"
+                                :disabled="isQueued(t)"
+                                :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                @click.stop="enqueue(t)"
+                            >
+                                <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                            </button>
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -272,7 +281,7 @@
                 </p>
                 <table v-else class="grid">
                     <thead>
-                        <tr><th>#</th><th>Title</th><th>Album</th><th>Time</th></tr>
+                        <tr><th>Title</th><th>Album</th><th>Time</th><th></th></tr>
                     </thead>
                     <tbody>
                         <tr
@@ -282,15 +291,6 @@
                             :class="{ active: currentTrack && currentTrack.id === t.id }"
                             @click="playTrack(t, artistDetail.tracks)"
                         >
-                            <td>
-                                <span
-                                    v-if="currentTrack && currentTrack.id === t.id"
-                                    class="now-playing"
-                                    role="img"
-                                    aria-label="Now playing"
-                                ><lucide-icon name="play" :size="14"></lucide-icon></span>
-                                <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
-                            </td>
                             <td>
                                 <div class="track-title">
                                     <span class="track-cover">
@@ -302,6 +302,12 @@
                                             loading="lazy"
                                             @error="onArtworkError"
                                         >
+                                        <span
+                                            v-if="currentTrack && currentTrack.id === t.id"
+                                            class="queue-playing"
+                                            role="img"
+                                            aria-label="Now playing"
+                                        ><lucide-icon name="play" :size="14"></lucide-icon></span>
                                     </span>
                                     <span>[[ t.title ]]</span>
                                 </div>
@@ -316,6 +322,18 @@
                                 <span v-else>—</span>
                             </td>
                             <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
+                            <td class="track-actions">
+                                <button
+                                    class="enqueue-btn"
+                                    :class="{ queued: isQueued(t) }"
+                                    :disabled="isQueued(t)"
+                                    :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    @click.stop="enqueue(t)"
+                                >
+                                    <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                </button>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -363,7 +381,7 @@
 
                 <table class="grid">
                     <thead>
-                        <tr><th>#</th><th>Title</th><th>Artists</th></tr>
+                        <tr><th>#</th><th>Title</th><th>Artists</th><th></th></tr>
                     </thead>
                     <tbody>
                         <tr
@@ -409,6 +427,18 @@
                                     </template>
                                 </template>
                                 <span v-else>—</span>
+                            </td>
+                            <td class="track-actions">
+                                <button
+                                    class="enqueue-btn"
+                                    :class="{ queued: isQueued(t) }"
+                                    :disabled="isQueued(t)"
+                                    :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    @click.stop="enqueue(t)"
+                                >
+                                    <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                </button>
                             </td>
                         </tr>
                     </tbody>
@@ -456,7 +486,7 @@
 
             <table v-if="genreView.items.length" class="grid">
                 <thead>
-                    <tr><th>#</th><th>Title</th><th>Artists</th><th>Album</th></tr>
+                    <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr
@@ -466,15 +496,6 @@
                         :class="{ active: currentTrack && currentTrack.id === t.id }"
                         @click="playTrack(t, genreView.items)"
                     >
-                        <td>
-                            <span
-                                v-if="currentTrack && currentTrack.id === t.id"
-                                class="now-playing"
-                                role="img"
-                                aria-label="Now playing"
-                            ><lucide-icon name="play" :size="14"></lucide-icon></span>
-                            <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
-                        </td>
                         <td>
                             <div class="track-title">
                                 <span class="track-cover">
@@ -486,6 +507,12 @@
                                         loading="lazy"
                                         @error="onArtworkError"
                                     >
+                                    <span
+                                        v-if="currentTrack && currentTrack.id === t.id"
+                                        class="queue-playing"
+                                        role="img"
+                                        aria-label="Now playing"
+                                    ><lucide-icon name="play" :size="14"></lucide-icon></span>
                                 </span>
                                 <span>[[ t.title ]]</span>
                             </div>
@@ -504,6 +531,18 @@
                             <span v-else>—</span>
                         </td>
                         <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                        <td class="track-actions">
+                            <button
+                                class="enqueue-btn"
+                                :class="{ queued: isQueued(t) }"
+                                :disabled="isQueued(t)"
+                                :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                @click.stop="enqueue(t)"
+                            >
+                                <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                            </button>
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -530,13 +569,13 @@
 
     <aside class="queue">
         <h2>Queue</h2>
-        <p v-if="!currentTrack" class="muted">Nothing playing yet.</p>
+        <p v-if="!playedList.length" class="muted">Nothing in queue yet.</p>
         <ul v-else class="queue-list">
             <li
-                v-for="t in playedList"
+                v-for="t in queueTracks"
                 :key="t.id"
                 class="queue-item"
-                :class="{ active: currentTrack.id === t.id }"
+                :class="{ active: currentTrack && currentTrack.id === t.id }"
                 @click="playTrack(t, playedList)"
             >
                 <span class="queue-cover">
@@ -549,7 +588,7 @@
                         @error="onArtworkError"
                     >
                     <span
-                        v-if="currentTrack.id === t.id"
+                        v-if="currentTrack && currentTrack.id === t.id"
                         class="queue-playing"
                         role="img"
                         aria-label="Now playing"
