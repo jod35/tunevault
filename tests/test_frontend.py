@@ -46,6 +46,13 @@ async def test_home_renders_template(client):
     assert 'class="artist-grid"' in response.text
     assert 'class="artist-head"' in response.text
     assert response.text.count('class="artist-link"') == 4
+    # Track numbers appear only in the album detail table.
+    assert response.text.count("<th>#</th>") == 1
+    # Enqueue controls are present on every track row.
+    assert response.text.count('class="enqueue-btn"') == 4
+    assert "enqueue(t)" in response.text
+    # Queue reflects the shuffled order.
+    assert "queueTracks" in response.text
 
 
 @pytest.mark.asyncio
@@ -59,6 +66,11 @@ async def test_app_js_has_artwork_helpers(client):
     assert "track.album_id || (track.album && track.album.id)" in body
     # Album detail tracks get album metadata for covers and the queue.
     assert "album_id: album.id" in body
+    # Shuffle keeps the current track first; queue tracks the shuffled order.
+    assert "shuffleAround" in body
+    assert "queueTracks" in body
+    assert "isQueued" in body
+    assert "enqueue(track) {" in body
 
 
 @pytest.mark.asyncio
@@ -73,6 +85,7 @@ async def test_app_js_has_artist_helpers(client):
     assert "sortReleases" in body
     assert "releaseLabel(album) {" in body
     assert "countLabel(count, singular) {" in body
+    assert "feat. ${featuredText}" in body  # role-aware artist formatting
 
 
 @pytest.mark.asyncio

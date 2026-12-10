@@ -40,6 +40,10 @@ def _print_result(result: ImportResult) -> None:
         f"Created: {result.albums_created} albums, "
         f"{result.artists_created} artists, {result.genres_created} genres"
     )
+    if result.albums_deleted:
+        print(f"Cleaned up {result.albums_deleted} empty albums")
+    if result.artists_deleted:
+        print(f"Cleaned up {result.artists_deleted} orphaned artists")
     print(f"Associations: {result.associations_created} created")
 
 
