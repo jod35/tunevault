@@ -24,6 +24,7 @@ class AlbumUpdate(BaseModel):
 
 class AlbumQueryParams(BaseModel):
     search: str | None = None
+    letter: str | None = Field(default=None, pattern=r"^[A-Za-z]$")
     release_type: ReleaseType | None = None
     artist: str | None = None
     offset: int = Field(default=0, ge=0)

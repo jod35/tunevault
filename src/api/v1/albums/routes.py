@@ -5,6 +5,7 @@ from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
+from src.api.v1 import Album
 from src.config import settings
 from src.db.setup import alchemy
 from src.lib.paths import resolve_inside
@@ -111,6 +112,8 @@ async def list_albums(
             ignore_case=True,
             escape_wildcards=True,
         ))
+    if params.letter:
+        filters.append(Album.title.ilike(f"{params.letter}%"))
     if params.release_type:
         filters.append(CollectionFilter(field_name="release_type", values=[params.release_type]))
     filters.append(LimitOffset(limit=params.limit, offset=params.offset))
