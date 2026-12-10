@@ -58,6 +58,12 @@ async def test_home_renders_template(client):
     # Page-size selector appears in every paginated list (tracks, albums, artists, genre).
     assert response.text.count('class="page-size"') == 4
     assert "setPageSize($event.target.value)" in response.text
+    # Alphabet filter menu sits on the tracks, albums, and artists pages.
+    assert response.text.count('class="alphabet-filter"') == 3
+    assert response.text.count('class="alpha-btn"') >= 3
+    assert "setLetter('tracks'," in response.text
+    assert "setLetter('albums'," in response.text
+    assert "setLetter('artists'," in response.text
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
     # Enqueue controls are present on every track row.
@@ -108,6 +114,11 @@ async def test_app_js_has_artist_helpers(client):
     assert "PAGE_SIZES" in body
     assert 'PAGE_SIZE_KEY = "tunevault.pageSize"' in body
     assert "loadPageSize()" in body
+    # Alphabet filter helpers.
+    assert "ALPHABET" in body
+    assert "setLetter(kind, letter) {" in body
+    assert "letter: view.letter" in body
+    assert 'letter: null' in body
 
 
 @pytest.mark.asyncio

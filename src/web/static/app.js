@@ -60,6 +60,9 @@ const PAGE_SIZES = [25, 50, 100];
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_KEY = "tunevault.pageSize";
 
+// English alphabet used by the artist A–Z filter.
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
 function loadPageSize() {
     const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
     return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
@@ -79,6 +82,7 @@ function initialView() {
     return {
         items: [],
         search: "",
+        letter: null,
         offset: 0,
         total: 0,
         loading: false,
@@ -164,6 +168,7 @@ createApp({
             },
             pageSize: loadPageSize(),
             pageSizeOptions: PAGE_SIZES,
+            alphabet: ALPHABET,
             genres: [],
             genresLoading: false,
             genresError: null,
@@ -300,7 +305,12 @@ createApp({
             view.error = null;
             try {
                 const res = await fetch(
-                    buildUrl(kind, { search: view.search, offset: view.offset, limit: this.pageSize })
+                    buildUrl(kind, {
+                        search: view.search,
+                        letter: view.letter,
+                        offset: view.offset,
+                        limit: this.pageSize,
+                    })
                 );
                 if (!res.ok) {
                     throw new Error(`request failed (${res.status})`);
@@ -314,6 +324,11 @@ createApp({
             }
         },
         search(kind) {
+            this.views[kind].offset = 0;
+            this.load(kind);
+        },
+        setLetter(kind, letter) {
+            this.views[kind].letter = letter || null;
             this.views[kind].offset = 0;
             this.load(kind);
         },

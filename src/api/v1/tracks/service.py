@@ -26,6 +26,7 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
         self,
         *,
         search: str | None = None,
+        letter: str | None = None,
         artist: str | None = None,
         genre: str | None = None,
         album_id: uuid.UUID | None = None,
@@ -36,6 +37,8 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
         conditions = []
         if search:
             conditions.append(Track.title.ilike(f"%{_escape_like(search)}%", escape="\\"))
+        if letter:
+            conditions.append(Track.title.ilike(f"{_escape_like(letter)}%", escape="\\"))
         if album_id is not None:
             conditions.append(Track.album_id == album_id)
         if artist:

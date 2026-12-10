@@ -53,6 +53,27 @@
                 >
             </div>
 
+            <div class="alphabet-filter" role="group" aria-label="Filter tracks by first letter">
+                <button
+                    class="alpha-btn"
+                    :class="{ active: !views.tracks.letter }"
+                    :aria-pressed="!views.tracks.letter"
+                    @click="setLetter('tracks', null)"
+                >
+                    All
+                </button>
+                <button
+                    v-for="l in alphabet"
+                    :key="l"
+                    class="alpha-btn"
+                    :class="{ active: views.tracks.letter === l }"
+                    :aria-pressed="views.tracks.letter === l"
+                    @click="setLetter('tracks', l)"
+                >
+                    [[ l ]]
+                </button>
+            </div>
+
             <p v-if="views.tracks.loading" class="muted">Loading…</p>
             <p v-else-if="views.tracks.error" class="error">Error: [[ views.tracks.error ]]</p>
             <p v-else-if="!views.tracks.items.length" class="muted">No tracks found.</p>
@@ -158,6 +179,27 @@
                 >
             </div>
 
+            <div class="alphabet-filter" role="group" aria-label="Filter albums by first letter">
+                <button
+                    class="alpha-btn"
+                    :class="{ active: !views.albums.letter }"
+                    :aria-pressed="!views.albums.letter"
+                    @click="setLetter('albums', null)"
+                >
+                    All
+                </button>
+                <button
+                    v-for="l in alphabet"
+                    :key="l"
+                    class="alpha-btn"
+                    :class="{ active: views.albums.letter === l }"
+                    :aria-pressed="views.albums.letter === l"
+                    @click="setLetter('albums', l)"
+                >
+                    [[ l ]]
+                </button>
+            </div>
+
             <p v-if="views.albums.loading" class="muted">Loading…</p>
             <p v-else-if="views.albums.error" class="error">Error: [[ views.albums.error ]]</p>
             <p v-else-if="!views.albums.items.length" class="muted">No albums found.</p>
@@ -211,6 +253,27 @@
                     placeholder="Search artists…"
                     @input="search('artists')"
                 >
+            </div>
+
+            <div class="alphabet-filter" role="group" aria-label="Filter artists by first letter">
+                <button
+                    class="alpha-btn"
+                    :class="{ active: !views.artists.letter }"
+                    :aria-pressed="!views.artists.letter"
+                    @click="setLetter('artists', null)"
+                >
+                    All
+                </button>
+                <button
+                    v-for="l in alphabet"
+                    :key="l"
+                    class="alpha-btn"
+                    :class="{ active: views.artists.letter === l }"
+                    :aria-pressed="views.artists.letter === l"
+                    @click="setLetter('artists', l)"
+                >
+                    [[ l ]]
+                </button>
             </div>
 
             <p v-if="views.artists.loading" class="muted">Loading…</p>

@@ -52,6 +52,82 @@ async def test_artist_list_search_and_pagination(client):
 
 
 @pytest.mark.asyncio
+async def test_artist_list_filter_by_letter(client):
+    for name in ["Adele", "Alicia Keys", "Beyonce", "Zeta"]:
+        assert (await client.post("/artists", json={"name": name})).status_code == 201
+
+    # Prefix match is case-insensitive and combined with the total count.
+    r = await client.get("/artists", params={"letter": "A"})
+    assert r.status_code == 200
+    names = [a["name"] for a in r.json()]
+    assert names == ["Adele", "Alicia Keys"]
+    assert r.headers["x-total-count"] == "2"
+
+    r = await client.get("/artists", params={"letter": "z"})
+    assert r.status_code == 200
+    assert [a["name"] for a in r.json()] == ["Zeta"]
+    assert r.headers["x-total-count"] == "1"
+
+    r = await client.get("/artists", params={"letter": "a", "search": "alicia"})
+    assert r.status_code == 200
+    assert [a["name"] for a in r.json()] == ["Alicia Keys"]
+
+
+@pytest.mark.asyncio
+async def test_album_list_filter_by_letter(client):
+    for title in ["Abbey Road", "After Hours", "Ziggy Stardust"]:
+        assert (await client.post("/albums", json={"title": title})).status_code == 201
+
+    r = await client.get("/albums", params={"letter": "A"})
+    assert r.status_code == 200
+    assert [a["title"] for a in r.json()] == ["Abbey Road", "After Hours"]
+    assert r.headers["x-total-count"] == "2"
+
+    r = await client.get("/albums", params={"letter": "z"})
+    assert r.status_code == 200
+    assert [a["title"] for a in r.json()] == ["Ziggy Stardust"]
+    assert r.headers["x-total-count"] == "1"
+
+    r = await client.get("/albums", params={"letter": "a", "search": "abbey"})
+    assert r.status_code == 200
+    assert [a["title"] for a in r.json()] == ["Abbey Road"]
+
+
+@pytest.mark.asyncio
+async def test_track_list_filter_by_letter(client):
+    for title, path in [
+        ("Hello", "/m/hello.mp3"),
+        ("Halo", "/m/halo.mp3"),
+        ("Water Under the Bridge", "/m/water.mp3"),
+    ]:
+        assert (
+            await client.post("/tracks", json={"title": title, "file_path": path})
+        ).status_code == 201
+
+    r = await client.get("/tracks", params={"letter": "H"})
+    assert r.status_code == 200
+    assert [t["title"] for t in r.json()] == ["Halo", "Hello"]
+    assert r.headers["x-total-count"] == "2"
+
+    r = await client.get("/tracks", params={"letter": "w"})
+    assert r.status_code == 200
+    assert [t["title"] for t in r.json()] == ["Water Under the Bridge"]
+    assert r.headers["x-total-count"] == "1"
+
+    r = await client.get("/tracks", params={"letter": "h", "search": "hal"})
+    assert r.status_code == 200
+    assert [t["title"] for t in r.json()] == ["Halo"]
+
+
+@pytest.mark.parametrize("path", ["/artists", "/albums", "/tracks"])
+@pytest.mark.asyncio
+async def test_list_endpoints_reject_invalid_letter(client, path):
+    for letter in ["AB", "1", "%", "ä", "A1"]:
+        response = await client.get(path, params={"letter": letter})
+        assert response.status_code == 422, f"{path}?letter={letter}"
+
+
+@pytest.mark.asyncio
 async def test_artist_detail_includes_albums_and_tracks(client, session):
     artist = Artist(name="Adele")
     album = Album(title="25", release_type="album")

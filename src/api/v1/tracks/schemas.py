@@ -29,6 +29,7 @@ class TrackUpdate(BaseModel):
 
 class TrackQueryParams(BaseModel):
     search: str | None = None
+    letter: str | None = Field(default=None, pattern=r"^[A-Za-z]$")
     album_id: UUID | None = None
     artist: str | None = None
     genre: str | None = None

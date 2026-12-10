@@ -183,6 +183,38 @@ body {
 
 .album-head h2 { margin: 0 0 0.3rem; }
 
+/* ---------- Alphabet filter (artists) ---------- */
+.alphabet-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+}
+
+.alpha-btn {
+    min-width: 2rem;
+    padding: 0.35rem 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.alpha-btn:hover { border-color: var(--accent); }
+
+.alpha-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--surface);
+}
+
 /* ---------- Artists ---------- */
 .artist-grid {
     display: grid;
