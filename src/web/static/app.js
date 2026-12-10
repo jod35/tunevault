@@ -133,6 +133,14 @@ function shuffle(array) {
     return arr;
 }
 
+// Build a shuffled order that keeps the currently playing track first, then
+// shuffles the remaining tracks so the queue reads naturally from the current
+// song.
+function shuffleAround(array, firstId) {
+    const rest = array.filter((t) => t.id !== firstId);
+    return [array.find((t) => t.id === firstId), ...shuffle(rest)].filter(Boolean);
+}
+
 createApp({
     // Use [[ ]] so Jinja2 (server-side) and Vue don't clash on {{ }}.
     delimiters: ["[[", "]]"],
@@ -167,6 +175,17 @@ createApp({
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
         this.applyRoute();
+    },
+    computed: {
+        queueTracks() {
+            if (this.isShuffled && this.shuffleOrder.length) {
+                return this.shuffleOrder;
+            }
+            return this.playedList;
+        },
+        isQueued() {
+            return (track) => this.playedList.some((t) => t.id === track.id);
+        },
     },
     methods: {
         // ---------- routing ----------
@@ -418,7 +437,9 @@ createApp({
             // Keep the current shuffle order when stepping through the queue;
             // rebuild it only when playback starts from a different list.
             if (!sameQueue || !this.shuffleOrder.length) {
-                this.shuffleOrder = this.isShuffled ? shuffle(this.playedList) : [];
+                this.shuffleOrder = this.isShuffled
+                    ? shuffleAround(this.playedList, track.id)
+                    : [];
             }
             const audio = this.$refs.audio;
             audio.src = `/tracks/${track.id}/stream`;
@@ -435,9 +456,21 @@ createApp({
         toggleShuffle() {
             this.isShuffled = !this.isShuffled;
             if (this.isShuffled) {
-                this.shuffleOrder = shuffle(this.playedList);
+                this.shuffleOrder = shuffleAround(
+                    this.playedList,
+                    this.currentTrack && this.currentTrack.id
+                );
             } else {
                 this.shuffleOrder = [];
+            }
+        },
+        enqueue(track) {
+            if (this.isQueued(track)) {
+                return;
+            }
+            this.playedList.push(track);
+            if (this.isShuffled) {
+                this.shuffleOrder.push(track);
             }
         },
         togglePlay() {
