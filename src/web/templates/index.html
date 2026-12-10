@@ -103,7 +103,15 @@
                             </template>
                             <span v-else>—</span>
                         </td>
-                        <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                        <td class="muted">
+                            <a
+                                v-if="t.album"
+                                class="text-link"
+                                href="#"
+                                @click.prevent.stop="openAlbum(t.album.id)"
+                            >[[ t.album.title ]]</a>
+                            <span v-else>—</span>
+                        </td>
                         <td class="track-actions">
                             <button
                                 class="enqueue-btn"
@@ -530,7 +538,15 @@
                             </template>
                             <span v-else>—</span>
                         </td>
-                        <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                        <td class="muted">
+                            <a
+                                v-if="t.album"
+                                class="text-link"
+                                href="#"
+                                @click.prevent.stop="openAlbum(t.album.id)"
+                            >[[ t.album.title ]]</a>
+                            <span v-else>—</span>
+                        </td>
                         <td class="track-actions">
                             <button
                                 class="enqueue-btn"
@@ -614,19 +630,27 @@
 
     <footer class="player">
         <template v-if="currentTrack">
-            <span class="player-cover">
-                <lucide-icon name="disc-3" :size="22"></lucide-icon>
-                <img
-                    v-if="albumArtwork(currentTrack)"
-                    :src="albumArtwork(currentTrack)"
-                    alt=""
-                    @error="onArtworkError"
-                >
-            </span>
-            <div class="p-info">
-                <strong>[[ currentTrack.title ]]</strong>
-                <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
-            </div>
+            <button
+                type="button"
+                class="p-now"
+                @click="openLyrics()"
+                title="Show lyrics"
+                aria-label="Show lyrics"
+            >
+                <span class="player-cover">
+                    <lucide-icon name="disc-3" :size="22"></lucide-icon>
+                    <img
+                        v-if="albumArtwork(currentTrack)"
+                        :src="albumArtwork(currentTrack)"
+                        alt=""
+                        @error="onArtworkError"
+                    >
+                </span>
+                <span class="p-info">
+                    <strong>[[ currentTrack.title ]]</strong>
+                    <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
+                </span>
+            </button>
             <div class="p-controls">
                 <button
                     @click="toggleShuffle()"
@@ -678,5 +702,51 @@
             <span class="muted">Nothing playing — select a track</span>
         </template>
     </footer>
+
+    <div
+        v-if="lyricsOpen"
+        class="lyrics-backdrop"
+        @click.self="closeLyrics()"
+    >
+        <div
+            class="lyrics-modal"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="currentTrack ? `Lyrics — ${currentTrack.title}` : 'Lyrics'"
+        >
+            <button
+                type="button"
+                class="lyrics-close"
+                @click="closeLyrics()"
+                aria-label="Close lyrics"
+                title="Close lyrics"
+            >
+                <lucide-icon name="x"></lucide-icon>
+            </button>
+            <div v-if="currentTrack" class="lyrics-head">
+                <img
+                    v-if="albumArtwork(currentTrack)"
+                    class="lyrics-cover"
+                    :src="albumArtwork(currentTrack)"
+                    alt=""
+                    @error="onArtworkError"
+                >
+                <div class="lyrics-meta">
+                    <strong>[[ currentTrack.title ]]</strong>
+                    <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
+                </div>
+            </div>
+            <div v-if="lyricsLoading" class="lyrics-body">
+                <p class="muted">Loading lyrics…</p>
+            </div>
+            <div v-else-if="lyricsError" class="lyrics-body">
+                <p class="muted">[[ lyricsError ]]</p>
+            </div>
+            <pre v-else-if="lyricsText" class="lyrics-text">[[ lyricsText ]]</pre>
+            <div v-else class="lyrics-body">
+                <p class="muted">No lyrics available for this track.</p>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}

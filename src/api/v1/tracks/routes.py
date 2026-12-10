@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 
 from src.config import settings
 from src.db.setup import alchemy
+from src.lib.lyrics import extract_lyrics
 from src.lib.paths import resolve_inside
 
 MEDIA_TYPES = {
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 from .schemas import (
     ArtistBrief,
     GenreBrief,
+    LyricsRead,
     TrackCreate,
     TrackQueryParams,
     TrackRead,
@@ -87,6 +89,25 @@ async def stream_track(track_id: UUID, service: ServiceDep):
     logger.info("Streaming track %s", track.id)
     media_type = MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
     return FileResponse(str(path), media_type=media_type)
+
+
+@router.get("/{track_id}/lyrics", response_model=LyricsRead)
+async def get_track_lyrics(track_id: UUID, service: ServiceDep):
+    """Return a track's embedded lyrics (extracted on demand)."""
+    track = await service.get(track_id)
+
+    path = resolve_inside(track.file_path, settings.MUSIC_DIR)
+    if path is None:
+        logger.warning("Refusing to read lyrics for track %s outside MUSIC_DIR", track.id)
+        raise HTTPException(status_code=403, detail="Track file is outside the music directory")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Audio file not found")
+
+    lyrics, synced = extract_lyrics(path)
+    if not lyrics:
+        raise HTTPException(status_code=404, detail="No lyrics available for this track")
+
+    return LyricsRead(lyrics=lyrics, synced=synced)
 
 
 @router.get("", response_model=list[TrackRead])

@@ -32,6 +32,11 @@ cp .env.example .env
 
 Supported audio formats are MP3, FLAC, and Ogg.
 
+Click the currently playing song in the player to open a lyrics modal. Lyrics are
+read on demand from the audio file's embedded tags (ID3 `USLT`/`SYLT` frames for
+MP3, and `lyrics`/`unsyncedlyrics` for FLAC/Ogg), so no separate data entry is
+needed — tracks without embedded lyrics show a "No lyrics available" state.
+
 The importer automatically splits combined artist tags (e.g. "Artist A feat.
 Artist B" or "Artist A & Artist B") into separate artists with their own
 pages, groups albums by the primary album artist, and cleans up merged/duplicate

@@ -60,6 +60,13 @@ class GenreBrief(BaseModel):
     name: str
 
 
+class LyricsRead(BaseModel):
+    """Embedded lyrics for a track."""
+
+    lyrics: str
+    synced: bool = False
+
+
 class TrackRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

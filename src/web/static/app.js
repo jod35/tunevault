@@ -170,10 +170,20 @@ createApp({
             currentTime: 0,
             duration: 0,
             volume: 0.8,
+            lyricsOpen: false,
+            lyricsLoading: false,
+            lyricsText: null,
+            lyricsError: null,
+            lyricsCache: {},
         };
     },
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && this.lyricsOpen) {
+                this.closeLyrics();
+            }
+        });
         this.applyRoute();
     },
     computed: {
@@ -185,6 +195,13 @@ createApp({
         },
         isQueued() {
             return (track) => this.playedList.some((t) => t.id === track.id);
+        },
+    },
+    watch: {
+        "currentTrack.id"() {
+            if (this.lyricsOpen && this.currentTrack) {
+                this.loadLyrics(this.currentTrack);
+            }
         },
     },
     methods: {
@@ -427,6 +444,51 @@ createApp({
         },
         onArtworkError(event) {
             event.target.src = FALLBACK_ARTWORK;
+        },
+
+        // ---------- lyrics ----------
+        openLyrics() {
+            if (!this.currentTrack) {
+                return;
+            }
+            this.lyricsOpen = true;
+            this.loadLyrics(this.currentTrack);
+        },
+        closeLyrics() {
+            this.lyricsOpen = false;
+        },
+        async loadLyrics(track) {
+            if (!track) {
+                return;
+            }
+            const cached = this.lyricsCache[track.id];
+            if (cached) {
+                this.lyricsText = cached.text;
+                this.lyricsError = cached.error;
+                this.lyricsLoading = false;
+                return;
+            }
+            this.lyricsLoading = true;
+            this.lyricsText = null;
+            this.lyricsError = null;
+            try {
+                const res = await fetch(`/tracks/${track.id}/lyrics`);
+                if (!res.ok) {
+                    throw new Error(
+                        res.status === 404
+                            ? "No lyrics available for this track."
+                            : "Could not load lyrics."
+                    );
+                }
+                const data = await res.json();
+                this.lyricsText = data.lyrics;
+                this.lyricsCache[track.id] = { text: data.lyrics, error: null };
+            } catch (err) {
+                this.lyricsError = err.message;
+                this.lyricsCache[track.id] = { text: null, error: err.message };
+            } finally {
+                this.lyricsLoading = false;
+            }
         },
 
         // ---------- playback ----------
