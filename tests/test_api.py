@@ -96,6 +96,12 @@ async def test_artist_detail_includes_albums_and_tracks(client, session):
         str(album.id),
         str(single.id),
     }
+    # Track briefs also expose an album brief for titles/artwork on the page.
+    assert all(track["album"]["id"] == track["album_id"] for track in body["tracks"])
+    assert {track["album"]["title"] for track in body["tracks"]} == {
+        "25",
+        "Easy On Me",
+    }
 
 
 @pytest.mark.asyncio

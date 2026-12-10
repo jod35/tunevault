@@ -54,15 +54,16 @@ async def test_import_collection(session):
     result = await import_metadata(COLLECTION, session, commit=True)
 
     assert result.tracks_scanned == 4
-    assert result.artists_created == 2
+    assert result.artists_created == 3  # Adele, Drake, Future
     assert result.albums_created == 2
     assert result.tracks_created == 4
-    assert result.associations_created == 5  # 2 album-artist + 3 track-artist
+    # 4 track-artist credits (Adele x2, Drake+Future) + 2 album-artist credits.
+    assert result.associations_created == 6
 
-    assert await _count(session, Artist) == 2
+    assert await _count(session, Artist) == 3
     assert await _count(session, Album) == 2
     assert await _count(session, Track) == 4
-    assert await _count(session, TrackArtist) == 3
+    assert await _count(session, TrackArtist) == 4
     assert await _count(session, AlbumArtist) == 2
 
 
@@ -77,10 +78,10 @@ async def test_reimport_is_idempotent(session):
     assert result.associations_created == 0
     assert result.tracks_updated == 4
 
-    assert await _count(session, Artist) == 2
+    assert await _count(session, Artist) == 3
     assert await _count(session, Album) == 2
     assert await _count(session, Track) == 4
-    assert await _count(session, TrackArtist) == 3
+    assert await _count(session, TrackArtist) == 4
     assert await _count(session, AlbumArtist) == 2
 
 
@@ -298,3 +299,191 @@ async def test_failed_import_rolls_back(session, monkeypatch):
     assert await _count(session, Track) == 0
     assert await _count(session, TrackArtist) == 0
     assert await _count(session, AlbumArtist) == 0
+
+
+@pytest.mark.asyncio
+async def test_import_splits_featured_artists_with_roles(session):
+    collection = [
+        {
+            "artist": "Drake feat Future",
+            "album": "What a Time to Be Alive",
+            "title": "Jumpman",
+            "filepath": "/m/jumpman.mp3",
+        }
+    ]
+
+    result = await import_metadata(collection, session, commit=True)
+
+    assert result.artists_created == 2
+    artists = {a.name: a for a in (await session.scalars(select(Artist))).all()}
+    assert set(artists) == {"Drake", "Future"}
+
+    track = (
+        await session.execute(select(Track).options(selectinload(Track.artist_credits)))
+    ).scalars().one()
+    credits = sorted(
+        ((c.artist.name, c.role, c.position) for c in track.artist_credits),
+        key=lambda x: x[2],
+    )
+    assert credits == [
+        ("Drake", "primary", 1),
+        ("Future", "featured", 2),
+    ]
+
+    album = (await session.scalars(select(Album))).one()
+    album_credits = sorted(
+        ((c.artist.name, c.role, c.position) for c in album.artist_credits),
+        key=lambda x: x[2],
+    )
+    assert album_credits == [("Drake", "primary", 1)]
+
+
+@pytest.mark.asyncio
+async def test_album_grouping_uses_primary_artist(session):
+    collection = [
+        {
+            "artist": "Kendrick Lamar",
+            "albumartist": "Kendrick Lamar",
+            "album": "DAMN.",
+            "title": "BLOOD.",
+            "filepath": "/m/blood.mp3",
+        },
+        {
+            "artist": "Kendrick Lamar ft. Rihanna",
+            "albumartist": "Kendrick Lamar ft. Rihanna",
+            "album": "DAMN.",
+            "title": "LOYALTY.",
+            "filepath": "/m/loyalty.mp3",
+        },
+        {
+            "artist": "Kendrick Lamar ft. U2",
+            "albumartist": "Kendrick Lamar ft. U2",
+            "album": "DAMN.",
+            "title": "XXX.",
+            "filepath": "/m/xxx.mp3",
+        },
+    ]
+
+    result = await import_metadata(collection, session, commit=True)
+
+    # One album, grouped under the true primary artist (Kendrick Lamar).
+    assert result.albums_created == 1
+    assert result.artists_created == 3
+    albums = (
+        await session.execute(
+            select(Album).options(
+                selectinload(Album.tracks),
+                selectinload(Album.artist_credits).selectinload(AlbumArtist.artist),
+            )
+        )
+    ).scalars().all()
+    assert len(albums) == 1
+    assert len(albums[0].tracks) == 3
+    assert [c.artist.name for c in albums[0].artist_credits] == ["Kendrick Lamar"]
+
+    tracks = await _tracks_by_path(session)
+    assert [c.artist.name for c in tracks["/m/blood.mp3"].artist_credits] == [
+        "Kendrick Lamar"
+    ]
+    assert [c.artist.name for c in tracks["/m/loyalty.mp3"].artist_credits] == [
+        "Kendrick Lamar",
+        "Rihanna",
+    ]
+    assert [c.artist.name for c in tracks["/m/xxx.mp3"].artist_credits] == [
+        "Kendrick Lamar",
+        "U2",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_reimport_cleans_legacy_combined_artists(session):
+    # Simulate data created before splitting: one combined artist credited on
+    # both the track and the album.
+    legacy_artist = Artist(name="Kendrick Lamar ft. Rihanna")
+    album = Album(title="DAMN.", release_type="album")
+    session.add_all([legacy_artist, album])
+    await session.flush()
+    session.add(
+        AlbumArtist(
+            album_id=album.id,
+            artist_id=legacy_artist.id,
+            role="primary",
+            position=1,
+        )
+    )
+    track = Track(title="LOYALTY.", file_path="/m/loyalty.mp3", album=album)
+    session.add(track)
+    await session.flush()
+    session.add(
+        TrackArtist(
+            track_id=track.id,
+            artist_id=legacy_artist.id,
+            role="primary",
+            position=1,
+        )
+    )
+    await session.commit()
+
+    result = await import_metadata(
+        [
+            {
+                "artist": "Kendrick Lamar ft. Rihanna",
+                "album": "DAMN.",
+                "title": "LOYALTY.",
+                "filepath": "/m/loyalty.mp3",
+            }
+        ],
+        session,
+        commit=True,
+    )
+
+    assert result.albums_deleted == 1
+    assert result.artists_deleted == 1
+
+    artists = {a.name for a in (await session.scalars(select(Artist))).all()}
+    assert artists == {"Kendrick Lamar", "Rihanna"}
+    assert len((await session.scalars(select(Album))).all()) == 1
+    albums = (
+        await session.execute(
+            select(Album).options(
+                selectinload(Album.artist_credits).selectinload(AlbumArtist.artist)
+            )
+        )
+    ).scalars().all()
+    assert [c.artist.name for c in albums[0].artist_credits] == ["Kendrick Lamar"]
+
+
+@pytest.mark.asyncio
+async def test_reimport_merges_duplicate_albums(session):
+    # Three separate albums each with the same title but a different combined
+    # album artist (a common state before splitting).
+    for i, albumartist in enumerate(
+        ["Kendrick Lamar", "Kendrick Lamar ft. Rihanna", "Kendrick Lamar ft. U2"]
+    ):
+        album = Album(title="DAMN.", release_type="album")
+        session.add(album)
+        await session.flush()
+        artist = Artist(name=albumartist)
+        session.add(artist)
+        await session.flush()
+        session.add(AlbumArtist(album_id=album.id, artist_id=artist.id, role="primary", position=1))
+        track = Track(
+            title=f"Track {i}",
+            file_path=f"/m/track{i}.mp3",
+            album=album,
+        )
+        session.add(track)
+        await session.flush()
+        session.add(TrackArtist(track_id=track.id, artist_id=artist.id, role="primary", position=1))
+    await session.commit()
+
+    collection = [
+        {"artist": albumartist, "album": "DAMN.", "title": f"Track {i}", "filepath": f"/m/track{i}.mp3"}
+        for i, albumartist in enumerate(
+            ["Kendrick Lamar", "Kendrick Lamar ft. Rihanna", "Kendrick Lamar ft. U2"]
+        )
+    ]
+    result = await import_metadata(collection, session, commit=True)
+
+    assert result.albums_deleted == 2
+    assert len((await session.scalars(select(Album))).all()) == 1

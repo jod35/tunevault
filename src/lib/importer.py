@@ -24,8 +24,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.api.v1 import Album, AlbumArtist, Artist, Genre, Track, TrackArtist, TrackGenre
-from src.config import settings
+from src.config import protected_artist_groups, settings
 from src.db.setup import sqlal_config
+from src.lib.artist_credit import parse_artist_credits
 from src.lib.scanner import iter_scanned_tracks
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,8 @@ class ImportResult:
     tracks_created: int = 0
     tracks_updated: int = 0
     associations_created: int = 0
+    albums_deleted: int = 0
+    artists_deleted: int = 0
 
 
 def _parse_release_date(value: object) -> date | None:
@@ -108,15 +111,15 @@ def _normalize_track(meta: dict) -> dict:
 
 
 async def _load_existing(
-    session: AsyncSession, tracks: list[dict]
+    session: AsyncSession, tracks: list[dict], protected: frozenset[str]
 ) -> tuple[dict, dict, dict, dict]:
     """Preload existing artists/tracks/genres and index albums for cheap matching."""
-    names = {
-        name
-        for t in tracks
-        for name in (t.get("artist"), t.get("albumartist"))
-        if name
-    }
+    names: set[str] = set()
+    for t in tracks:
+        for c in parse_artist_credits(t.get("artist") or t.get("albumartist"), protected):
+            names.add(c.name)
+        for c in parse_artist_credits(t.get("albumartist") or t.get("artist"), protected):
+            names.add(c.name)
     paths = [t["file_path"] for t in tracks if t.get("file_path")]
     genre_names = {t["genre"] for t in tracks if t.get("genre")}
 
@@ -154,8 +157,11 @@ async def _load_existing(
             .options(selectinload(Album.artist_credits).selectinload(AlbumArtist.artist))
         )
         for album in result.scalars():
+            primary_credits = sorted(
+                album.artist_credits, key=lambda c: (c.position, c.artist.name)
+            )
             primary = next(
-                (c.artist.name for c in album.artist_credits if c.role == "primary"),
+                (c.artist.name for c in primary_credits if c.role == "primary"),
                 None,
             )
             if primary:
@@ -182,27 +188,70 @@ async def _find_or_create_artist(
 
 
 async def _ensure_album_artist(
-    session: AsyncSession, album: Album, artist: Artist, result: ImportResult
+    session: AsyncSession,
+    album: Album,
+    artist: Artist,
+    role: str = "primary",
+    position: int = 1,
+    result: ImportResult | None = None,
 ) -> None:
-    if any(c.artist_id == artist.id for c in album.artist_credits):
+    existing = {c.artist: c for c in album.artist_credits}
+    credit = existing.get(artist)
+    if credit is not None:
+        if credit.role != role or credit.position != position:
+            credit.role = role
+            credit.position = position
         return
-    credit = AlbumArtist(role="primary", position=1)
+    credit = AlbumArtist(role=role, position=position)
     credit.album = album
     credit.artist = artist
     session.add(credit)
-    result.associations_created += 1
+    if result is not None:
+        result.associations_created += 1
 
 
-async def _ensure_track_artist(
-    session: AsyncSession, track: Track, artist: Artist, result: ImportResult
+async def _reconcile_track_artists(
+    session: AsyncSession,
+    track: Track,
+    desired: list[tuple[Artist, str, int]],
+    result: ImportResult,
+    stale_artist_ids: set,
 ) -> None:
-    if any(c.artist_id == artist.id for c in track.artist_credits):
-        return
-    credit = TrackArtist(role="primary", position=1)
-    credit.track = track
-    credit.artist = artist
-    session.add(credit)
-    result.associations_created += 1
+    """Make a track's artist credits exactly match ``desired``.
+
+    ``desired`` is a list of ``(artist, role, position)``. Credits that are no
+    longer present are removed (and their artists recorded as candidates for
+    cleanup), while missing credits are added. New artists are keyed by object
+    identity rather than ``id`` because UUIDs are assigned only on flush.
+    """
+    desired_existing_ids = {
+        artist.id for artist, _, _ in desired if artist.id is not None
+    }
+
+    existing = list(track.artist_credits or [])
+
+    # Remove credits that are no longer desired, or refresh their role/position.
+    for credit in existing:
+        if credit.artist_id not in desired_existing_ids:
+            track.artist_credits.remove(credit)
+            stale_artist_ids.add(credit.artist_id)
+        else:
+            for artist, role, position in desired:
+                if artist.id == credit.artist_id:
+                    if credit.role != role or credit.position != position:
+                        credit.role = role
+                        credit.position = position
+                    break
+
+    # Add credits that are missing.
+    existing_ids = {c.artist_id for c in track.artist_credits}
+    for artist, role, position in desired:
+        if artist.id is None or artist.id not in existing_ids:
+            credit = TrackArtist(role=role, position=position)
+            credit.track = track
+            credit.artist = artist
+            session.add(credit)
+            result.associations_created += 1
 
 
 async def _ensure_track_genre(
@@ -285,23 +334,41 @@ async def _import_track(
     genres_by_name: dict[str, Genre],
     new_albums: list[Album],
     result: ImportResult,
+    protected: frozenset[str],
+    orphaned_album_ids: set,
+    stale_artist_ids: set,
 ) -> None:
-    artist_name = meta.get("artist") or meta.get("albumartist")
-    album_artist_name = meta.get("albumartist") or artist_name
     album_title = meta.get("album")
     genre_name = meta.get("genre")
     file_path = meta["file_path"]
 
-    # --- Artist (find or create) ---
-    artist = await _find_or_create_artist(session, artists, artist_name, result)
-    album_artist = await _find_or_create_artist(
-        session, artists, album_artist_name, result
+    track_credits = parse_artist_credits(
+        meta.get("artist") or meta.get("albumartist"), protected
     )
+    album_credits = parse_artist_credits(
+        meta.get("albumartist") or meta.get("artist"), protected
+    )
+    primary_album_credits = [c for c in album_credits if c.role == "primary"]
+
+    # --- Artists (find or create) ---
+    track_artists: list[tuple[Artist, str, int]] = []
+    for credit in track_credits:
+        artist = await _find_or_create_artist(session, artists, credit.name, result)
+        if artist is not None:
+            track_artists.append((artist, credit.role, credit.position))
+
+    album_artists: list[tuple[Artist, str, int]] = []
+    for credit in primary_album_credits:
+        artist = await _find_or_create_artist(session, artists, credit.name, result)
+        if artist is not None:
+            album_artists.append((artist, "primary", credit.position))
 
     # --- Album (find or create) ---
     album = None
     album_key = (
-        (album_title, album_artist_name) if album_title and album_artist_name else None
+        (album_title, album_artists[0][0].name)
+        if album_title and album_artists
+        else None
     )
     if album_key:
         album = albums_by_key.get(album_key)
@@ -311,8 +378,8 @@ async def _import_track(
             albums_by_key[album_key] = album
             new_albums.append(album)
             result.albums_created += 1
-            if album_artist is not None:
-                await _ensure_album_artist(session, album, album_artist, result)
+        for artist, role, position in album_artists:
+            await _ensure_album_artist(session, album, artist, role, position, result)
 
     # --- Track (find by file_path or create) ---
     track = tracks_by_path.get(file_path)
@@ -341,14 +408,18 @@ async def _import_track(
         track.disc_number = meta.get("disc_number") or track.disc_number
         result.tracks_updated += 1
         if album is not None and track.album_id != album.id:
+            old_album_id = track.album_id
             track.album = album
+            if old_album_id is not None:
+                orphaned_album_ids.add(old_album_id)
 
     if album is not None:
         album.release_date = album.release_date or meta.get("release_date")
         await _ensure_album_art(session, album, meta)
 
-    if artist is not None:
-        await _ensure_track_artist(session, track, artist, result)
+    await _reconcile_track_artists(
+        session, track, track_artists, result, stale_artist_ids
+    )
 
     if genre_name:
         genre = genres_by_name.get(genre_name)
@@ -358,6 +429,58 @@ async def _import_track(
             genres_by_name[genre_name] = genre
             result.genres_created += 1
         await _ensure_track_genre(session, track, genre, result)
+
+
+async def _cleanup_orphaned(
+    session: AsyncSession,
+    orphaned_album_ids: set,
+    stale_artist_ids: set,
+    result: ImportResult,
+) -> None:
+    """Delete albums left empty and artists left without credits after reconciling."""
+    if not orphaned_album_ids and not stale_artist_ids:
+        return
+    await session.flush()
+
+    if orphaned_album_ids:
+        remaining_ids = set(
+            await session.scalars(
+                select(Track.album_id).where(Track.album_id.in_(orphaned_album_ids))
+            )
+        )
+        empty_album_ids = orphaned_album_ids - remaining_ids
+        if empty_album_ids:
+            album_credit_artist_ids = set(
+                await session.scalars(
+                    select(AlbumArtist.artist_id).where(
+                        AlbumArtist.album_id.in_(empty_album_ids)
+                    )
+                )
+            )
+            stale_artist_ids |= album_credit_artist_ids
+            albums = await session.scalars(
+                select(Album).where(Album.id.in_(empty_album_ids))
+            )
+            for album in albums:
+                await session.delete(album)
+            result.albums_deleted += len(empty_album_ids)
+            # Persist the album deletions so cascade-removed album credits are
+            # gone before we test for orphaned artists below.
+            await session.flush()
+
+    if stale_artist_ids:
+        orphan_artists = await session.scalars(
+            select(Artist).where(
+                Artist.id.in_(stale_artist_ids),
+                ~Artist.track_credits.any(),
+                ~Artist.album_credits.any(),
+            )
+        )
+        deleted = 0
+        for artist in orphan_artists:
+            await session.delete(artist)
+            deleted += 1
+        result.artists_deleted += deleted
 
 
 async def import_metadata(
@@ -371,6 +494,7 @@ async def import_metadata(
     committed.
     """
     result = ImportResult()
+    protected = protected_artist_groups()
 
     # Materialise only the metadata we actually need, once.
     normalized = []
@@ -382,9 +506,11 @@ async def import_metadata(
 
     try:
         artists, tracks_by_path, albums_by_key, genres_by_name = await _load_existing(
-            session, normalized
+            session, normalized, protected
         )
         new_albums: list[Album] = []
+        orphaned_album_ids: set = set()
+        stale_artist_ids: set = set()
         for meta in normalized:
             await _import_track(
                 session,
@@ -395,9 +521,15 @@ async def import_metadata(
                 genres_by_name,
                 new_albums,
                 result,
+                protected,
+                orphaned_album_ids,
+                stale_artist_ids,
             )
         for album in new_albums:
             _reconcile_release_type(album)
+        await _cleanup_orphaned(
+            session, orphaned_album_ids, stale_artist_ids, result
+        )
         if commit:
             await session.commit()
         return result

@@ -43,6 +43,7 @@ class TrackBrief(BaseModel):
     duration: Decimal | None = None
     track_number: int | None = None
     disc_number: int | None = None
+    album: AlbumBrief | None = None
 
 
 class ArtistRead(BaseModel):

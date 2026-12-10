@@ -26,8 +26,16 @@ cp .env.example .env
   `sqlite+aiosqlite:///project.db`)
 - `MUSIC_DIR` — required folder containing your audio files
 - `ARTWORK_DIR` — optional folder for extracted album artwork (default `artwork`)
+- `ARTIST_GROUPS` — optional semicolon-separated artist names that should never
+  be split into separate artists (e.g. bands whose name contains "&"):
+  `ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"`
 
 Supported audio formats are MP3, FLAC, and Ogg.
+
+The importer automatically splits combined artist tags (e.g. "Artist A feat.
+Artist B" or "Artist A & Artist B") into separate artists with their own
+pages, groups albums by the primary album artist, and cleans up merged/duplicate
+artists and albums on re-import.
 
 ## Import your library
 

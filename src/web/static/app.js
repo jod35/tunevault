@@ -398,7 +398,7 @@ createApp({
                 artist.tracks = sortArtistTracks(
                     (artist.tracks || []).map((track) => ({
                         ...track,
-                        album: albumsById[track.album_id] || null,
+                        album: track.album || albumsById[track.album_id] || null,
                         artists: [artistBrief],
                     }))
                 );
@@ -534,7 +534,19 @@ createApp({
             }
         },
         artistsOf(track) {
-            return ((track && track.artists) || []).map((a) => a.name).join(", ");
+            const artists = (track && track.artists) || [];
+            const primary = artists
+                .filter((a) => (a.role || "primary") === "primary")
+                .map((a) => a.name);
+            const featured = artists
+                .filter((a) => a.role === "featured")
+                .map((a) => a.name);
+            const primaryText = primary.join(", ");
+            const featuredText = featured.join(", ");
+            if (primaryText && featuredText) {
+                return `${primaryText} feat. ${featuredText}`;
+            }
+            return primaryText || featuredText;
         },
         formatTime,
     },

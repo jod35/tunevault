@@ -85,6 +85,7 @@ async def test_app_js_has_artist_helpers(client):
     assert "sortReleases" in body
     assert "releaseLabel(album) {" in body
     assert "countLabel(count, singular) {" in body
+    assert "feat. ${featuredText}" in body  # role-aware artist formatting
 
 
 @pytest.mark.asyncio
