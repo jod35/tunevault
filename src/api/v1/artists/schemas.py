@@ -19,6 +19,7 @@ class ArtistUpdate(BaseModel):
 
 class ArtistQueryParams(BaseModel):
     search: str | None = None
+    letter: str | None = Field(default=None, pattern=r"^[A-Za-z]$")
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=20, ge=1, le=100)
 

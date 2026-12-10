@@ -55,6 +55,19 @@ const API = {
     genres: "/genres",
 };
 
+// Page-size choices for paginated lists; 100 is the API's maximum limit.
+const PAGE_SIZES = [25, 50, 100];
+const DEFAULT_PAGE_SIZE = 25;
+const PAGE_SIZE_KEY = "tunevault.pageSize";
+
+// English alphabet used by the artist A–Z filter.
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+function loadPageSize() {
+    const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
+    return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
+}
+
 function buildUrl(kind, params) {
     const url = new URL(API[kind], window.location.origin);
     for (const [key, value] of Object.entries(params)) {
@@ -69,8 +82,8 @@ function initialView() {
     return {
         items: [],
         search: "",
+        letter: null,
         offset: 0,
-        limit: 20,
         total: 0,
         loading: false,
         error: null,
@@ -153,6 +166,9 @@ createApp({
                 artists: initialView(),
                 tracks: initialView(),
             },
+            pageSize: loadPageSize(),
+            pageSizeOptions: PAGE_SIZES,
+            alphabet: ALPHABET,
             genres: [],
             genresLoading: false,
             genresError: null,
@@ -170,10 +186,20 @@ createApp({
             currentTime: 0,
             duration: 0,
             volume: 0.8,
+            lyricsOpen: false,
+            lyricsLoading: false,
+            lyricsText: null,
+            lyricsError: null,
+            lyricsCache: {},
         };
     },
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && this.lyricsOpen) {
+                this.closeLyrics();
+            }
+        });
         this.applyRoute();
     },
     computed: {
@@ -185,6 +211,13 @@ createApp({
         },
         isQueued() {
             return (track) => this.playedList.some((t) => t.id === track.id);
+        },
+    },
+    watch: {
+        "currentTrack.id"() {
+            if (this.lyricsOpen && this.currentTrack) {
+                this.loadLyrics(this.currentTrack);
+            }
         },
     },
     methods: {
@@ -272,7 +305,12 @@ createApp({
             view.error = null;
             try {
                 const res = await fetch(
-                    buildUrl(kind, { search: view.search, offset: view.offset, limit: view.limit })
+                    buildUrl(kind, {
+                        search: view.search,
+                        letter: view.letter,
+                        offset: view.offset,
+                        limit: this.pageSize,
+                    })
                 );
                 if (!res.ok) {
                     throw new Error(`request failed (${res.status})`);
@@ -289,10 +327,40 @@ createApp({
             this.views[kind].offset = 0;
             this.load(kind);
         },
+        setLetter(kind, letter) {
+            this.views[kind].letter = letter || null;
+            this.views[kind].offset = 0;
+            this.load(kind);
+        },
         page(kind, direction) {
             const view = this.views[kind];
-            view.offset = Math.max(0, view.offset + direction * view.limit);
+            view.offset = Math.max(0, view.offset + direction * this.pageSize);
             this.load(kind);
+        },
+        setPageSize(value) {
+            const size = Number(value);
+            if (!PAGE_SIZES.includes(size)) {
+                return;
+            }
+            this.pageSize = size;
+            window.localStorage.setItem(PAGE_SIZE_KEY, String(size));
+            // Reset every list to the first page and clear cached items so they
+            // refetch at the new size when next visited.
+            for (const kind of Object.keys(this.views)) {
+                this.views[kind].items = [];
+                this.views[kind].offset = 0;
+            }
+            this.genreView.items = [];
+            this.genreView.offset = 0;
+            if (this.view.kind === "home") {
+                this.load("tracks");
+            } else if (this.view.kind === "albums") {
+                this.load("albums");
+            } else if (this.view.kind === "artists") {
+                this.load("artists");
+            } else if (this.view.kind === "genre") {
+                this.loadGenreTracks(this.activeGenreName);
+            }
         },
         async ensureGenres() {
             if (!this.genres.length && !this.genresLoading) {
@@ -325,7 +393,7 @@ createApp({
                         genre: name,
                         search: view.search,
                         offset: view.offset,
-                        limit: view.limit,
+                        limit: this.pageSize,
                     })
                 );
                 if (!res.ok) {
@@ -345,7 +413,7 @@ createApp({
         },
         genrePage(direction) {
             const view = this.genreView;
-            view.offset = Math.max(0, view.offset + direction * view.limit);
+            view.offset = Math.max(0, view.offset + direction * this.pageSize);
             this.loadGenreTracks(this.activeGenreName);
         },
         async loadAlbumDetail(id) {
@@ -427,6 +495,51 @@ createApp({
         },
         onArtworkError(event) {
             event.target.src = FALLBACK_ARTWORK;
+        },
+
+        // ---------- lyrics ----------
+        openLyrics() {
+            if (!this.currentTrack) {
+                return;
+            }
+            this.lyricsOpen = true;
+            this.loadLyrics(this.currentTrack);
+        },
+        closeLyrics() {
+            this.lyricsOpen = false;
+        },
+        async loadLyrics(track) {
+            if (!track) {
+                return;
+            }
+            const cached = this.lyricsCache[track.id];
+            if (cached) {
+                this.lyricsText = cached.text;
+                this.lyricsError = cached.error;
+                this.lyricsLoading = false;
+                return;
+            }
+            this.lyricsLoading = true;
+            this.lyricsText = null;
+            this.lyricsError = null;
+            try {
+                const res = await fetch(`/tracks/${track.id}/lyrics`);
+                if (!res.ok) {
+                    throw new Error(
+                        res.status === 404
+                            ? "No lyrics available for this track."
+                            : "Could not load lyrics."
+                    );
+                }
+                const data = await res.json();
+                this.lyricsText = data.lyrics;
+                this.lyricsCache[track.id] = { text: data.lyrics, error: null };
+            } catch (err) {
+                this.lyricsError = err.message;
+                this.lyricsCache[track.id] = { text: null, error: err.message };
+            } finally {
+                this.lyricsLoading = false;
+            }
         },
 
         // ---------- playback ----------

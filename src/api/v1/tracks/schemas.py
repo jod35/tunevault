@@ -29,6 +29,7 @@ class TrackUpdate(BaseModel):
 
 class TrackQueryParams(BaseModel):
     search: str | None = None
+    letter: str | None = Field(default=None, pattern=r"^[A-Za-z]$")
     album_id: UUID | None = None
     artist: str | None = None
     genre: str | None = None
@@ -58,6 +59,13 @@ class GenreBrief(BaseModel):
 
     id: UUID
     name: str
+
+
+class LyricsRead(BaseModel):
+    """Embedded lyrics for a track."""
+
+    lyrics: str
+    synced: bool = False
 
 
 class TrackRead(BaseModel):

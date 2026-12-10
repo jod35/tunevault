@@ -53,6 +53,27 @@
                 >
             </div>
 
+            <div class="alphabet-filter" role="group" aria-label="Filter tracks by first letter">
+                <button
+                    class="alpha-btn"
+                    :class="{ active: !views.tracks.letter }"
+                    :aria-pressed="!views.tracks.letter"
+                    @click="setLetter('tracks', null)"
+                >
+                    All
+                </button>
+                <button
+                    v-for="l in alphabet"
+                    :key="l"
+                    class="alpha-btn"
+                    :class="{ active: views.tracks.letter === l }"
+                    :aria-pressed="views.tracks.letter === l"
+                    @click="setLetter('tracks', l)"
+                >
+                    [[ l ]]
+                </button>
+            </div>
+
             <p v-if="views.tracks.loading" class="muted">Loading…</p>
             <p v-else-if="views.tracks.error" class="error">Error: [[ views.tracks.error ]]</p>
             <p v-else-if="!views.tracks.items.length" class="muted">No tracks found.</p>
@@ -103,7 +124,15 @@
                             </template>
                             <span v-else>—</span>
                         </td>
-                        <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                        <td class="muted">
+                            <a
+                                v-if="t.album"
+                                class="text-link"
+                                href="#"
+                                @click.prevent.stop="openAlbum(t.album.id)"
+                            >[[ t.album.title ]]</a>
+                            <span v-else>—</span>
+                        </td>
                         <td class="track-actions">
                             <button
                                 class="enqueue-btn"
@@ -121,12 +150,19 @@
             </table>
 
             <div v-if="views.tracks.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ views.tracks.items.length ]] shown</span>
                 <button @click="page('tracks', -1)" :disabled="views.tracks.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('tracks', 1)" :disabled="views.tracks.offset + views.tracks.limit >= views.tracks.total">
+                <button @click="page('tracks', 1)" :disabled="views.tracks.offset + pageSize >= views.tracks.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -141,6 +177,27 @@
                     placeholder="Search albums…"
                     @input="search('albums')"
                 >
+            </div>
+
+            <div class="alphabet-filter" role="group" aria-label="Filter albums by first letter">
+                <button
+                    class="alpha-btn"
+                    :class="{ active: !views.albums.letter }"
+                    :aria-pressed="!views.albums.letter"
+                    @click="setLetter('albums', null)"
+                >
+                    All
+                </button>
+                <button
+                    v-for="l in alphabet"
+                    :key="l"
+                    class="alpha-btn"
+                    :class="{ active: views.albums.letter === l }"
+                    :aria-pressed="views.albums.letter === l"
+                    @click="setLetter('albums', l)"
+                >
+                    [[ l ]]
+                </button>
             </div>
 
             <p v-if="views.albums.loading" class="muted">Loading…</p>
@@ -169,12 +226,19 @@
             </div>
 
             <div v-if="views.albums.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ views.albums.items.length ]] shown</span>
                 <button @click="page('albums', -1)" :disabled="views.albums.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('albums', 1)" :disabled="views.albums.offset + views.albums.limit >= views.albums.total">
+                <button @click="page('albums', 1)" :disabled="views.albums.offset + pageSize >= views.albums.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -191,6 +255,27 @@
                 >
             </div>
 
+            <div class="alphabet-filter" role="group" aria-label="Filter artists by first letter">
+                <button
+                    class="alpha-btn"
+                    :class="{ active: !views.artists.letter }"
+                    :aria-pressed="!views.artists.letter"
+                    @click="setLetter('artists', null)"
+                >
+                    All
+                </button>
+                <button
+                    v-for="l in alphabet"
+                    :key="l"
+                    class="alpha-btn"
+                    :class="{ active: views.artists.letter === l }"
+                    :aria-pressed="views.artists.letter === l"
+                    @click="setLetter('artists', l)"
+                >
+                    [[ l ]]
+                </button>
+            </div>
+
             <p v-if="views.artists.loading" class="muted">Loading…</p>
             <p v-else-if="views.artists.error" class="error">Error: [[ views.artists.error ]]</p>
             <p v-else-if="!views.artists.items.length" class="muted">No artists found.</p>
@@ -203,7 +288,7 @@
                     @click="openArtist(a.id)"
                 >
                     <span class="artist-avatar" aria-hidden="true">
-                        <lucide-icon name="user-round" :size="22"></lucide-icon>
+                        <lucide-icon name="user-round" :size="28"></lucide-icon>
                     </span>
                     <span class="artist-meta">
                         <strong>[[ a.name ]]</strong>
@@ -213,12 +298,19 @@
             </div>
 
             <div v-if="views.artists.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ views.artists.items.length ]] shown</span>
                 <button @click="page('artists', -1)" :disabled="views.artists.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('artists', 1)" :disabled="views.artists.offset + views.artists.limit >= views.artists.total">
+                <button @click="page('artists', 1)" :disabled="views.artists.offset + pageSize >= views.artists.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -530,7 +622,15 @@
                             </template>
                             <span v-else>—</span>
                         </td>
-                        <td>[[ (t.album && t.album.title) || '—' ]]</td>
+                        <td class="muted">
+                            <a
+                                v-if="t.album"
+                                class="text-link"
+                                href="#"
+                                @click.prevent.stop="openAlbum(t.album.id)"
+                            >[[ t.album.title ]]</a>
+                            <span v-else>—</span>
+                        </td>
                         <td class="track-actions">
                             <button
                                 class="enqueue-btn"
@@ -548,12 +648,19 @@
             </table>
 
             <div v-if="genreView.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ genreView.items.length ]] shown</span>
                 <button @click="genrePage(-1)" :disabled="genreView.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="genrePage(1)" :disabled="genreView.offset + genreView.limit >= genreView.total">
+                <button @click="genrePage(1)" :disabled="genreView.offset + pageSize >= genreView.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -614,19 +721,27 @@
 
     <footer class="player">
         <template v-if="currentTrack">
-            <span class="player-cover">
-                <lucide-icon name="disc-3" :size="22"></lucide-icon>
-                <img
-                    v-if="albumArtwork(currentTrack)"
-                    :src="albumArtwork(currentTrack)"
-                    alt=""
-                    @error="onArtworkError"
-                >
-            </span>
-            <div class="p-info">
-                <strong>[[ currentTrack.title ]]</strong>
-                <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
-            </div>
+            <button
+                type="button"
+                class="p-now"
+                @click="openLyrics()"
+                title="Show lyrics"
+                aria-label="Show lyrics"
+            >
+                <span class="player-cover">
+                    <lucide-icon name="disc-3" :size="22"></lucide-icon>
+                    <img
+                        v-if="albumArtwork(currentTrack)"
+                        :src="albumArtwork(currentTrack)"
+                        alt=""
+                        @error="onArtworkError"
+                    >
+                </span>
+                <span class="p-info">
+                    <strong>[[ currentTrack.title ]]</strong>
+                    <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
+                </span>
+            </button>
             <div class="p-controls">
                 <button
                     @click="toggleShuffle()"
@@ -678,5 +793,51 @@
             <span class="muted">Nothing playing — select a track</span>
         </template>
     </footer>
+
+    <div
+        v-if="lyricsOpen"
+        class="lyrics-backdrop"
+        @click.self="closeLyrics()"
+    >
+        <div
+            class="lyrics-modal"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="currentTrack ? `Lyrics — ${currentTrack.title}` : 'Lyrics'"
+        >
+            <button
+                type="button"
+                class="lyrics-close"
+                @click="closeLyrics()"
+                aria-label="Close lyrics"
+                title="Close lyrics"
+            >
+                <lucide-icon name="x"></lucide-icon>
+            </button>
+            <div v-if="currentTrack" class="lyrics-head">
+                <img
+                    v-if="albumArtwork(currentTrack)"
+                    class="lyrics-cover"
+                    :src="albumArtwork(currentTrack)"
+                    alt=""
+                    @error="onArtworkError"
+                >
+                <div class="lyrics-meta">
+                    <strong>[[ currentTrack.title ]]</strong>
+                    <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
+                </div>
+            </div>
+            <div v-if="lyricsLoading" class="lyrics-body">
+                <p class="muted">Loading lyrics…</p>
+            </div>
+            <div v-else-if="lyricsError" class="lyrics-body">
+                <p class="muted">[[ lyricsError ]]</p>
+            </div>
+            <pre v-else-if="lyricsText" class="lyrics-text">[[ lyricsText ]]</pre>
+            <div v-else class="lyrics-body">
+                <p class="muted">No lyrics available for this track.</p>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
