@@ -55,6 +55,16 @@ const API = {
     genres: "/genres",
 };
 
+// Page-size choices for paginated lists; 100 is the API's maximum limit.
+const PAGE_SIZES = [25, 50, 100];
+const DEFAULT_PAGE_SIZE = 25;
+const PAGE_SIZE_KEY = "tunevault.pageSize";
+
+function loadPageSize() {
+    const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
+    return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
+}
+
 function buildUrl(kind, params) {
     const url = new URL(API[kind], window.location.origin);
     for (const [key, value] of Object.entries(params)) {
@@ -70,7 +80,6 @@ function initialView() {
         items: [],
         search: "",
         offset: 0,
-        limit: 20,
         total: 0,
         loading: false,
         error: null,
@@ -153,6 +162,8 @@ createApp({
                 artists: initialView(),
                 tracks: initialView(),
             },
+            pageSize: loadPageSize(),
+            pageSizeOptions: PAGE_SIZES,
             genres: [],
             genresLoading: false,
             genresError: null,
@@ -289,7 +300,7 @@ createApp({
             view.error = null;
             try {
                 const res = await fetch(
-                    buildUrl(kind, { search: view.search, offset: view.offset, limit: view.limit })
+                    buildUrl(kind, { search: view.search, offset: view.offset, limit: this.pageSize })
                 );
                 if (!res.ok) {
                     throw new Error(`request failed (${res.status})`);
@@ -308,8 +319,33 @@ createApp({
         },
         page(kind, direction) {
             const view = this.views[kind];
-            view.offset = Math.max(0, view.offset + direction * view.limit);
+            view.offset = Math.max(0, view.offset + direction * this.pageSize);
             this.load(kind);
+        },
+        setPageSize(value) {
+            const size = Number(value);
+            if (!PAGE_SIZES.includes(size)) {
+                return;
+            }
+            this.pageSize = size;
+            window.localStorage.setItem(PAGE_SIZE_KEY, String(size));
+            // Reset every list to the first page and clear cached items so they
+            // refetch at the new size when next visited.
+            for (const kind of Object.keys(this.views)) {
+                this.views[kind].items = [];
+                this.views[kind].offset = 0;
+            }
+            this.genreView.items = [];
+            this.genreView.offset = 0;
+            if (this.view.kind === "home") {
+                this.load("tracks");
+            } else if (this.view.kind === "albums") {
+                this.load("albums");
+            } else if (this.view.kind === "artists") {
+                this.load("artists");
+            } else if (this.view.kind === "genre") {
+                this.loadGenreTracks(this.activeGenreName);
+            }
         },
         async ensureGenres() {
             if (!this.genres.length && !this.genresLoading) {
@@ -342,7 +378,7 @@ createApp({
                         genre: name,
                         search: view.search,
                         offset: view.offset,
-                        limit: view.limit,
+                        limit: this.pageSize,
                     })
                 );
                 if (!res.ok) {
@@ -362,7 +398,7 @@ createApp({
         },
         genrePage(direction) {
             const view = this.genreView;
-            view.offset = Math.max(0, view.offset + direction * view.limit);
+            view.offset = Math.max(0, view.offset + direction * this.pageSize);
             this.loadGenreTracks(this.activeGenreName);
         },
         async loadAlbumDetail(id) {

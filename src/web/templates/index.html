@@ -129,12 +129,19 @@
             </table>
 
             <div v-if="views.tracks.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ views.tracks.items.length ]] shown</span>
                 <button @click="page('tracks', -1)" :disabled="views.tracks.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('tracks', 1)" :disabled="views.tracks.offset + views.tracks.limit >= views.tracks.total">
+                <button @click="page('tracks', 1)" :disabled="views.tracks.offset + pageSize >= views.tracks.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -177,12 +184,19 @@
             </div>
 
             <div v-if="views.albums.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ views.albums.items.length ]] shown</span>
                 <button @click="page('albums', -1)" :disabled="views.albums.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('albums', 1)" :disabled="views.albums.offset + views.albums.limit >= views.albums.total">
+                <button @click="page('albums', 1)" :disabled="views.albums.offset + pageSize >= views.albums.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -211,7 +225,7 @@
                     @click="openArtist(a.id)"
                 >
                     <span class="artist-avatar" aria-hidden="true">
-                        <lucide-icon name="user-round" :size="22"></lucide-icon>
+                        <lucide-icon name="user-round" :size="28"></lucide-icon>
                     </span>
                     <span class="artist-meta">
                         <strong>[[ a.name ]]</strong>
@@ -221,12 +235,19 @@
             </div>
 
             <div v-if="views.artists.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ views.artists.items.length ]] shown</span>
                 <button @click="page('artists', -1)" :disabled="views.artists.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="page('artists', 1)" :disabled="views.artists.offset + views.artists.limit >= views.artists.total">
+                <button @click="page('artists', 1)" :disabled="views.artists.offset + pageSize >= views.artists.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>
@@ -564,12 +585,19 @@
             </table>
 
             <div v-if="genreView.items.length" class="pagination">
+                <label class="page-size">
+                    Show
+                    <select :value="pageSize" @change="setPageSize($event.target.value)">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">[[ size ]]</option>
+                    </select>
+                    per page
+                </label>
                 <span class="count">[[ genreView.items.length ]] shown</span>
                 <button @click="genrePage(-1)" :disabled="genreView.offset === 0">
                     <lucide-icon name="chevron-left" :size="16"></lucide-icon>
                     prev
                 </button>
-                <button @click="genrePage(1)" :disabled="genreView.offset + genreView.limit >= genreView.total">
+                <button @click="genrePage(1)" :disabled="genreView.offset + pageSize >= genreView.total">
                     next
                     <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                 </button>

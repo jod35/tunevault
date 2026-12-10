@@ -55,6 +55,9 @@ async def test_home_renders_template(client):
     assert response.text.count('class="artist-link"') == 4
     # Album names are links in the artist detail, Home, and Genre track tables.
     assert response.text.count('@click.prevent.stop="openAlbum(t.album.id)"') == 3
+    # Page-size selector appears in every paginated list (tracks, albums, artists, genre).
+    assert response.text.count('class="page-size"') == 4
+    assert "setPageSize($event.target.value)" in response.text
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
     # Enqueue controls are present on every track row.
@@ -100,6 +103,11 @@ async def test_app_js_has_artist_helpers(client):
     assert "closeLyrics() {" in body
     assert "loadLyrics(track) {" in body
     assert "lyricsCache" in body
+    # Page-size selector helpers.
+    assert "setPageSize(value) {" in body
+    assert "PAGE_SIZES" in body
+    assert 'PAGE_SIZE_KEY = "tunevault.pageSize"' in body
+    assert "loadPageSize()" in body
 
 
 @pytest.mark.asyncio
