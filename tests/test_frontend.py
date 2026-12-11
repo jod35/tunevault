@@ -54,8 +54,8 @@ async def test_home_renders_template(client):
     assert 'class="artist-grid"' in response.text
     assert 'class="artist-head"' in response.text
     assert response.text.count('class="artist-link"') == 5
-    # Album names are links in the artist detail, Home, and Genre track tables.
-    assert response.text.count('@click.prevent.stop="openAlbum(t.album.id)"') == 3
+    # Album names are links in the artist detail, Home, Genre, and Playlist track tables.
+    assert response.text.count('@click.prevent.stop="openAlbum(t.album.id)"') == 4
     # Page-size selector appears in every paginated list (tracks, albums, artists, genre).
     assert response.text.count('class="page-size"') == 4
     assert "setPageSize($event.target.value)" in response.text
@@ -65,8 +65,8 @@ async def test_home_renders_template(client):
     assert "setLetter('tracks'," in response.text
     assert "setLetter('albums'," in response.text
     assert "setLetter('artists'," in response.text
-    # Track numbers appear in the album and playlist detail tables.
-    assert response.text.count("<th>#</th>") == 2
+    # Track numbers appear only in the album detail table.
+    assert response.text.count("<th>#</th>") == 1
     # Enqueue controls are present on every track row.
     assert response.text.count('class="enqueue-btn"') == 5
     assert "enqueue(t)" in response.text

@@ -739,7 +739,7 @@
 
                 <table v-else class="grid">
                     <thead>
-                        <tr><th>#</th><th>Title</th><th>Artists</th><th></th></tr>
+                        <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                     </thead>
                     <tbody>
                         <tr
@@ -749,15 +749,6 @@
                             :class="{ active: currentTrack && currentTrack.id === t.id }"
                             @click="playTrack(t, playlistDetail.tracks)"
                         >
-                            <td>
-                                <span
-                                    v-if="currentTrack && currentTrack.id === t.id"
-                                    class="now-playing"
-                                    role="img"
-                                    aria-label="Now playing"
-                                ><lucide-icon name="play" :size="14"></lucide-icon></span>
-                                <span v-else class="muted">[[ ti + 1 ]]</span>
-                            </td>
                             <td>
                                 <div class="track-title">
                                     <span class="track-cover">
@@ -769,6 +760,12 @@
                                             loading="lazy"
                                             @error="onArtworkError"
                                         >
+                                        <span
+                                            v-if="currentTrack && currentTrack.id === t.id"
+                                            class="queue-playing"
+                                            role="img"
+                                            aria-label="Now playing"
+                                        ><lucide-icon name="play" :size="14"></lucide-icon></span>
                                     </span>
                                     <span>[[ t.title ]]</span>
                                 </div>
@@ -784,6 +781,15 @@
                                         >[[ a.name ]]</a>
                                     </template>
                                 </template>
+                                <span v-else>—</span>
+                            </td>
+                            <td class="muted">
+                                <a
+                                    v-if="t.album"
+                                    class="text-link"
+                                    href="#"
+                                    @click.prevent.stop="openAlbum(t.album.id)"
+                                >[[ t.album.title ]]</a>
                                 <span v-else>—</span>
                             </td>
                             <td class="playlist-track-actions">
