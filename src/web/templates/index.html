@@ -443,7 +443,10 @@
             <p v-else-if="!albumDetail" class="muted">Loading album…</p>
 
             <template v-else>
-                <header class="album-head">
+                <header
+                    class="album-head"
+                    :style="{ '--album-art': `url(/albums/${albumDetail.id}/artwork)` }"
+                >
                     <img
                         class="album-cover large"
                         :src="`/albums/${albumDetail.id}/artwork`"
