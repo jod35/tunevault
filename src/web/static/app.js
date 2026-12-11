@@ -53,6 +53,7 @@ const API = {
     artists: "/artists",
     tracks: "/tracks",
     genres: "/genres",
+    playlists: "/playlists",
 };
 
 // Page-size choices for paginated lists; 100 is the API's maximum limit.
@@ -154,7 +155,7 @@ function shuffleAround(array, firstId) {
     return [array.find((t) => t.id === firstId), ...shuffle(rest)].filter(Boolean);
 }
 
-createApp({
+const app = createApp({
     // Use [[ ]] so Jinja2 (server-side) and Vue don't clash on {{ }}.
     delimiters: ["[[", "]]"],
     components: { LucideIcon },
@@ -178,6 +179,19 @@ createApp({
             albumError: null,
             artistDetail: null,
             artistError: null,
+            playlists: [],
+            playlistsLoading: false,
+            playlistsError: null,
+            playlistDetail: null,
+            playlistError: null,
+            playlistNotice: null,
+            playlistModalOpen: false,
+            playlistModalMode: "create",
+            playlistModalPlaylistId: null,
+            playlistModalName: "",
+            playlistModalDescription: "",
+            playlistModalError: null,
+            playlistModalSaving: false,
             currentTrack: null,
             playedList: [],
             isShuffled: false,
@@ -196,7 +210,12 @@ createApp({
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
         window.addEventListener("keydown", (e) => {
-            if (e.key === "Escape" && this.lyricsOpen) {
+            if (e.key !== "Escape") {
+                return;
+            }
+            if (this.playlistModalOpen) {
+                this.closePlaylistModal();
+            } else if (this.lyricsOpen) {
                 this.closeLyrics();
             }
         });
@@ -211,6 +230,30 @@ createApp({
         },
         isQueued() {
             return (track) => this.playedList.some((t) => t.id === track.id);
+        },
+        playlistModalTitle() {
+            if (this.playlistModalMode === "save-queue") {
+                return "Save current queue";
+            }
+            if (this.playlistModalMode === "edit") {
+                return "Rename playlist";
+            }
+            if (this.playlistModalMode === "delete") {
+                return "Delete playlist";
+            }
+            return "New playlist";
+        },
+        playlistModalSubmitLabel() {
+            if (this.playlistModalMode === "delete") {
+                return "Delete";
+            }
+            if (
+                this.playlistModalMode === "edit" ||
+                this.playlistModalMode === "save-queue"
+            ) {
+                return "Save";
+            }
+            return "Create";
         },
     },
     watch: {
@@ -244,12 +287,18 @@ createApp({
             if (hash.startsWith("#/artists")) {
                 return { kind: "artists", id: null };
             }
+            if ((match = hash.match(/^#\/playlists\/([0-9a-f-]+)$/i))) {
+                return { kind: "playlist", id: match[1] };
+            }
             if (hash.startsWith("#/playlists")) {
                 return { kind: "playlists", id: null };
             }
             return { kind: "home", id: null };
         },
         async applyRoute() {
+            if (this.playlistModalOpen) {
+                this.closePlaylistModal();
+            }
             this.view = this.parseHash();
             if (this.view.kind === "home") {
                 await this.ensureList("tracks");
@@ -265,6 +314,10 @@ createApp({
                 await this.ensureGenres();
             } else if (this.view.kind === "genre") {
                 await this.loadGenreTracks(this.view.id);
+            } else if (this.view.kind === "playlists") {
+                await this.ensurePlaylists();
+            } else if (this.view.kind === "playlist") {
+                await this.loadPlaylistDetail(this.view.id);
             }
         },
         goHome() {
@@ -475,6 +528,289 @@ createApp({
                 this.artistError = err.message;
             }
         },
+        // ---------- playlists ----------
+        async ensurePlaylists() {
+            if (!this.playlists.length && !this.playlistsLoading) {
+                await this.loadPlaylists();
+            }
+        },
+        async loadPlaylists() {
+            this.playlistsLoading = true;
+            this.playlistsError = null;
+            try {
+                const res = await fetch(API.playlists);
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                this.playlists = await res.json();
+            } catch (err) {
+                this.playlistsError = err.message;
+            } finally {
+                this.playlistsLoading = false;
+            }
+        },
+        async loadPlaylistDetail(id) {
+            this.playlistDetail = null;
+            this.playlistError = null;
+            this.playlistNotice = null;
+            try {
+                const res = await fetch(`${API.playlists}/${id}`);
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                this.playlistDetail = await res.json();
+            } catch (err) {
+                this.playlistError = err.message;
+            }
+        },
+        openPlaylist(id) {
+            window.location.hash = `#/playlists/${id}`;
+        },
+        playlistArtwork(playlist) {
+            const tracks = (playlist && playlist.tracks) || [];
+            const track = tracks.length ? tracks[0] : null;
+            return this.albumArtwork(track);
+        },
+        playlistBannerStyle(playlist) {
+            const artwork = this.playlistArtwork(playlist);
+            if (!artwork) {
+                return {};
+            }
+            return { "--album-art": `url(${artwork})` };
+        },
+        openCreatePlaylist() {
+            this.playlistModalMode = "create";
+            this.playlistModalPlaylistId = null;
+            this.playlistModalName = "";
+            this.playlistModalDescription = "";
+            this.playlistModalError = null;
+            this.playlistModalOpen = true;
+        },
+        openEditPlaylist(playlist) {
+            this.playlistModalMode = "edit";
+            this.playlistModalPlaylistId = playlist.id;
+            this.playlistModalName = playlist.name;
+            this.playlistModalDescription = playlist.description || "";
+            this.playlistModalError = null;
+            this.playlistModalOpen = true;
+        },
+        openDeletePlaylist(playlist) {
+            this.playlistModalMode = "delete";
+            this.playlistModalPlaylistId = playlist.id;
+            this.playlistModalName = playlist.name;
+            this.playlistModalDescription = "";
+            this.playlistModalError = null;
+            this.playlistModalOpen = true;
+        },
+        closePlaylistModal() {
+            this.playlistModalOpen = false;
+        },
+        async submitPlaylistModal() {
+            if (this.playlistModalSaving) {
+                return;
+            }
+            if (this.playlistModalMode === "save-queue") {
+                return this.submitSaveQueue();
+            }
+            if (this.playlistModalMode === "delete") {
+                return this.deletePlaylist({ id: this.playlistModalPlaylistId });
+            }
+            const name = this.playlistModalName.trim();
+            if (!name) {
+                this.playlistModalError = "Name is required.";
+                return;
+            }
+            this.playlistModalSaving = true;
+            this.playlistModalError = null;
+            try {
+                if (this.playlistModalMode === "edit") {
+                    const res = await fetch(
+                        `${API.playlists}/${this.playlistModalPlaylistId}`,
+                        {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                name,
+                                description: this.playlistModalDescription,
+                            }),
+                        }
+                    );
+                    if (!res.ok) {
+                        throw new Error(`request failed (${res.status})`);
+                    }
+                    await this.loadPlaylists();
+                    await this.loadPlaylistDetail(this.playlistModalPlaylistId);
+                } else {
+                    const res = await fetch(API.playlists, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            name,
+                            description: this.playlistModalDescription,
+                            track_ids: [],
+                        }),
+                    });
+                    if (!res.ok) {
+                        throw new Error(`request failed (${res.status})`);
+                    }
+                    const created = await res.json();
+                    await this.loadPlaylists();
+                    this.closePlaylistModal();
+                    this.openPlaylist(created.id);
+                    return;
+                }
+                this.closePlaylistModal();
+            } catch (err) {
+                this.playlistModalError = err.message;
+            } finally {
+                this.playlistModalSaving = false;
+            }
+        },
+        saveCurrentQueue() {
+            if (!this.queueTracks.length) {
+                return;
+            }
+            this.playlistModalMode = "save-queue";
+            this.playlistModalName = "";
+            this.playlistModalDescription = "";
+            this.playlistModalError = null;
+            this.playlistModalOpen = true;
+        },
+        async submitSaveQueue() {
+            const name = this.playlistModalName.trim();
+            if (!name) {
+                this.playlistModalError = "Name is required.";
+                return;
+            }
+            this.playlistModalSaving = true;
+            this.playlistModalError = null;
+            try {
+                const res = await fetch(API.playlists, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        name,
+                        description: this.playlistModalDescription,
+                        track_ids: this.queueTracks.map((t) => t.id),
+                    }),
+                });
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                const created = await res.json();
+                await this.loadPlaylists();
+                this.closePlaylistModal();
+                this.openPlaylist(created.id);
+            } catch (err) {
+                this.playlistModalError = err.message;
+            } finally {
+                this.playlistModalSaving = false;
+            }
+        },
+        addQueueToCurrentPlaylist() {
+            if (!this.queueTracks.length || !this.playlistDetail) {
+                return;
+            }
+            this.postPlaylistTracks(
+                this.playlistDetail.id,
+                this.queueTracks.map((t) => t.id)
+            );
+        },
+        async postPlaylistTracks(id, trackIds) {
+            const before = this.playlistDetail ? this.playlistDetail.track_count : 0;
+            try {
+                const res = await fetch(`${API.playlists}/${id}/tracks`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ track_ids: trackIds }),
+                });
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                const updated = await res.json();
+                await this.loadPlaylistDetail(id);
+                await this.loadPlaylists();
+                const added = Math.max(0, updated.track_count - before);
+                this.playlistNotice = added
+                    ? `${this.countLabel(added, "track")} added to the playlist.`
+                    : "Those tracks are already in this playlist.";
+            } catch (err) {
+                this.playlistError = err.message;
+            }
+        },
+        async removeTrackFromPlaylist(track) {
+            if (!this.playlistDetail) {
+                return;
+            }
+            try {
+                const res = await fetch(
+                    `${API.playlists}/${this.playlistDetail.id}/tracks/${track.id}`,
+                    { method: "DELETE" }
+                );
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                await this.loadPlaylistDetail(this.playlistDetail.id);
+                await this.loadPlaylists();
+            } catch (err) {
+                this.playlistError = err.message;
+            }
+        },
+        async moveTrackInPlaylist(track, direction) {
+            if (!this.playlistDetail) {
+                return;
+            }
+            const tracks = this.playlistDetail.tracks;
+            const index = tracks.findIndex((t) => t.id === track.id);
+            const swapWith = index + direction;
+            if (index < 0 || swapWith < 0 || swapWith >= tracks.length) {
+                return;
+            }
+            const ids = tracks.map((t) => t.id);
+            [ids[index], ids[swapWith]] = [ids[swapWith], ids[index]];
+            try {
+                const res = await fetch(
+                    `${API.playlists}/${this.playlistDetail.id}/tracks`,
+                    {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ track_ids: ids }),
+                    }
+                );
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                await this.loadPlaylistDetail(this.playlistDetail.id);
+            } catch (err) {
+                this.playlistError = err.message;
+            }
+        },
+        async deletePlaylist(playlist) {
+            const id =
+                (playlist && playlist.id) ||
+                (this.playlistDetail && this.playlistDetail.id);
+            if (!id) {
+                return;
+            }
+            this.playlistModalSaving = true;
+            this.playlistModalError = null;
+            try {
+                const res = await fetch(`${API.playlists}/${id}`, {
+                    method: "DELETE",
+                });
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                await this.loadPlaylists();
+                this.closePlaylistModal();
+                this.goPlaylists();
+            } catch (err) {
+                this.playlistModalError = err.message;
+            } finally {
+                this.playlistModalSaving = false;
+            }
+        },
+
         releaseLabel(album) {
             const type = (album && album.release_type) || "album";
             return type === "ep"
@@ -663,4 +999,16 @@ createApp({
         },
         formatTime,
     },
-}).mount("#app");
+});
+
+// Surface runtime errors so the UI never fails silently (e.g. as a blank
+// screen). Swapping the serve-mismatch of a stale cached app.js, log and
+// continue instead of crashing the whole app.
+app.config.errorHandler = (err, _instance, info) => {
+    console.error("[TuneVault] Vue error:", err, info);
+};
+window.addEventListener("error", (e) => {
+    console.error("[TuneVault] Uncaught error:", e.message, e.error);
+});
+
+app.mount("#app");
