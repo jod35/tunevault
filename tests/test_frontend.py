@@ -35,9 +35,10 @@ async def test_home_renders_template(client):
     assert "toggleShuffle()" in response.text
     assert 'class="shuffle"' in response.text
     # Album artwork thumbnails in every track list, the queue, and player.
-    # (5 track lists: Home, Artist detail, Album detail, Genre, Playlist detail)
-    assert response.text.count('class="track-title"') == 5
-    assert response.text.count('class="track-cover"') == 5
+    # (6 track lists: Home, Artist detail, Album detail, Genre, Playlist list,
+    #  Playlist detail)
+    assert response.text.count('class="track-title"') == 6
+    assert response.text.count('class="track-cover"') == 6
     assert 'class="queue-cover"' in response.text
     assert 'class="queue-playing"' in response.text
     assert 'class="player-cover"' in response.text
@@ -71,12 +72,16 @@ async def test_home_renders_template(client):
     assert response.text.count('class="enqueue-btn"') == 5
     assert "enqueue(t)" in response.text
     # Playlist views, queue save, and modal are present.
-    assert 'class="playlist-grid"' in response.text
+    assert "<th>Description</th>" in response.text
     assert 'class="playlist-head"' in response.text
     assert "openCreatePlaylist()" in response.text
     assert "saveCurrentQueue()" in response.text
     assert 'class="queue-save"' in response.text
     assert 'class="playlist-modal"' in response.text
+    # Playlists list is a track-style table, not cards.
+    assert 'class="playlist-grid"' not in response.text
+    assert 'class="playlist-card"' not in response.text
+    assert "openPlaylist(pl.id)" in response.text
     # Queue reflects the shuffled order.
     assert "queueTracks" in response.text
 

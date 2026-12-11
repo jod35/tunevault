@@ -902,58 +902,6 @@ body {
     font-size: 0.9rem;
 }
 
-.playlist-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 1rem;
-}
-.playlist-card {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    width: 100%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 1rem;
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: transform 0.15s ease, border-color 0.15s ease;
-}
-.playlist-card:hover { transform: translateY(-2px); border-color: var(--accent); }
-.playlist-card-icon {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
-    background: rgba(124, 92, 240, 0.15);
-    color: var(--accent);
-}
-.playlist-card-meta {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 0.2rem;
-    min-width: 0;
-}
-.playlist-card-meta strong,
-.playlist-card-meta .muted {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.playlist-card-arrow {
-    flex: none;
-    display: inline-flex;
-    color: var(--muted);
-}
-.playlist-card:hover .playlist-card-arrow { color: var(--accent); }
-
 .empty-state {
     display: flex;
     flex-direction: column;

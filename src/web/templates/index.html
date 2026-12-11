@@ -853,27 +853,30 @@
                 <p class="muted">Create one, or save your current queue as a playlist.</p>
             </div>
 
-            <div v-else class="playlist-grid">
-                <button
-                    v-for="pl in playlists"
-                    :key="pl.id"
-                    type="button"
-                    class="playlist-card"
-                    @click="openPlaylist(pl.id)"
-                >
-                    <span class="playlist-card-icon" aria-hidden="true">
-                        <lucide-icon name="list-music" :size="24"></lucide-icon>
-                    </span>
-                    <span class="playlist-card-meta">
-                        <strong>[[ pl.name ]]</strong>
-                        <span v-if="pl.description" class="muted">[[ pl.description ]]</span>
-                        <span class="muted">[[ countLabel(pl.track_count, 'track') ]]</span>
-                    </span>
-                    <span class="playlist-card-arrow" aria-hidden="true">
-                        <lucide-icon name="chevron-right" :size="18"></lucide-icon>
-                    </span>
-                </button>
-            </div>
+            <table v-else class="grid">
+                <thead>
+                    <tr><th>Name</th><th>Description</th><th>Tracks</th></tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="pl in playlists"
+                        :key="pl.id"
+                        class="track-row"
+                        @click="openPlaylist(pl.id)"
+                    >
+                        <td>
+                            <div class="track-title">
+                                <span class="track-cover">
+                                    <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                </span>
+                                <span>[[ pl.name ]]</span>
+                            </div>
+                        </td>
+                        <td class="muted">[[ pl.description || '—' ]]</td>
+                        <td class="muted">[[ countLabel(pl.track_count, 'track') ]]</td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
         <!-- PLAYLIST MODAL -->
