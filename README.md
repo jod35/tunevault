@@ -42,6 +42,12 @@ Artist B" or "Artist A & Artist B") into separate artists with their own
 pages, groups albums by the primary album artist, and cleans up merged/duplicate
 artists and albums on re-import.
 
+Playlists let you save queues of tracks for later. Create empty playlists, save
+the current playback queue as a playlist (use the "+" button in the Queue
+panel), add the queue to an existing playlist, reorder or remove tracks, and
+rename or delete playlists. Playlists are persistent and stored in the database;
+they are only removed when you delete them.
+
 ## Import your library
 
 Scanning and importing is an explicit step:

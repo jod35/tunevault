@@ -1,6 +1,7 @@
 from .albums.models import Album, AlbumArtist
 from .artists.models import Artist
 from .genres.models import Genre, TrackGenre
+from .playlists.models import Playlist, PlaylistTrack
 from .tracks.models import Track, TrackArtist
 
 __all__ = [
@@ -8,6 +9,8 @@ __all__ = [
     "AlbumArtist",
     "Artist",
     "Genre",
+    "Playlist",
+    "PlaylistTrack",
     "Track",
     "TrackArtist",
     "TrackGenre",

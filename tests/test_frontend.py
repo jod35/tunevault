@@ -35,13 +35,15 @@ async def test_home_renders_template(client):
     assert "toggleShuffle()" in response.text
     assert 'class="shuffle"' in response.text
     # Album artwork thumbnails in every track list, the queue, and player.
-    assert response.text.count('class="track-title"') == 4
-    assert response.text.count('class="track-cover"') == 4
+    # (6 track lists: Home, Artist detail, Album detail, Genre, Playlist list,
+    #  Playlist detail)
+    assert response.text.count('class="track-title"') == 6
+    assert response.text.count('class="track-cover"') == 6
     assert 'class="queue-cover"' in response.text
     assert 'class="queue-playing"' in response.text
     assert 'class="player-cover"' in response.text
-    # Lyric modal (cover image) + player + queue + 4 track lists.
-    assert response.text.count('@error="onArtworkError"') == 7
+    # Lyric modal + player + queue + 5 track lists + playlist header cover.
+    assert response.text.count('@error="onArtworkError"') == 9
     # Clickable player opens the lyric modal.
     assert 'class="p-now"' in response.text
     assert "openLyrics()" in response.text
@@ -52,9 +54,9 @@ async def test_home_renders_template(client):
     assert "goArtists()" in response.text
     assert 'class="artist-grid"' in response.text
     assert 'class="artist-head"' in response.text
-    assert response.text.count('class="artist-link"') == 4
-    # Album names are links in the artist detail, Home, and Genre track tables.
-    assert response.text.count('@click.prevent.stop="openAlbum(t.album.id)"') == 3
+    assert response.text.count('class="artist-link"') == 5
+    # Album names are links in the artist detail, Home, Genre, and Playlist track tables.
+    assert response.text.count('@click.prevent.stop="openAlbum(t.album.id)"') == 4
     # Page-size selector appears in every paginated list (tracks, albums, artists, genre).
     assert response.text.count('class="page-size"') == 4
     assert "setPageSize($event.target.value)" in response.text
@@ -67,8 +69,19 @@ async def test_home_renders_template(client):
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
     # Enqueue controls are present on every track row.
-    assert response.text.count('class="enqueue-btn"') == 4
+    assert response.text.count('class="enqueue-btn"') == 5
     assert "enqueue(t)" in response.text
+    # Playlist views, queue save, and modal are present.
+    assert "<th>Description</th>" in response.text
+    assert 'class="playlist-head"' in response.text
+    assert "openCreatePlaylist()" in response.text
+    assert "saveCurrentQueue()" in response.text
+    assert 'class="queue-save"' in response.text
+    assert 'class="playlist-modal"' in response.text
+    # Playlists list is a track-style table, not cards.
+    assert 'class="playlist-grid"' not in response.text
+    assert 'class="playlist-card"' not in response.text
+    assert "openPlaylist(pl.id)" in response.text
     # Queue reflects the shuffled order.
     assert "queueTracks" in response.text
 
@@ -89,6 +102,19 @@ async def test_app_js_has_artwork_helpers(client):
     assert "queueTracks" in body
     assert "isQueued" in body
     assert "enqueue(track) {" in body
+    # Playlist helpers.
+    assert 'playlists: "/playlists"' in body
+    assert "loadPlaylistDetail(id) {" in body
+    assert "openPlaylist(id) {" in body
+    assert "saveCurrentQueue() {" in body
+    assert "submitSaveQueue() {" in body
+    assert "addQueueToCurrentPlaylist() {" in body
+    assert "removeTrackFromPlaylist(track) {" in body
+    assert "moveTrackInPlaylist(track, direction) {" in body
+    assert "openDeletePlaylist(playlist) {" in body
+    assert "deletePlaylist(playlist) {" in body
+    assert "playlistBannerStyle(playlist) {" in body
+    assert "playlistModalTitle() {" in body
 
 
 @pytest.mark.asyncio

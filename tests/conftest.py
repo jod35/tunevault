@@ -6,7 +6,15 @@ from advanced_alchemy.extensions.fastapi import (
 )
 
 # Import the models so their metadata is registered with advanced_alchemy.
-from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist  # noqa: F401
+from src.api.v1 import (  # noqa: F401
+    Album,
+    AlbumArtist,
+    Artist,
+    Playlist,
+    PlaylistTrack,
+    Track,
+    TrackArtist,
+)
 from src.db import sqlite as _sqlite  # noqa: F401
 
 
@@ -49,6 +57,9 @@ async def client(session_factory):
     from src.api.v1.artists.service import ArtistService
     from src.api.v1.genres.routes import genre_service as genre_service_dep
     from src.api.v1.genres.service import GenreService
+    from src.api.v1.playlists.routes import playlist_service as playlist_service_dep
+    from src.api.v1.playlists.service import _LOAD as PLAYLIST_LOAD
+    from src.api.v1.playlists.service import PlaylistService
     from src.api.v1.tracks.routes import track_service as track_service_dep
     from src.api.v1.tracks.service import _LOAD as TRACK_LOAD
     from src.api.v1.tracks.service import TrackService
@@ -80,6 +91,9 @@ async def client(session_factory):
     )
     app.dependency_overrides[genre_service_dep] = await make_service_override(
         GenreService, []
+    )
+    app.dependency_overrides[playlist_service_dep] = await make_service_override(
+        PlaylistService, PLAYLIST_LOAD
     )
 
     transport = ASGITransport(app=app)
