@@ -2,7 +2,7 @@ from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from src.api.v1 import Playlist, PlaylistTrack, Track, TrackArtist
+from src.api.v1 import Playlist, PlaylistTrack, Track, TrackArtist, TrackGenre
 
 from .repository import PlaylistRepository
 
@@ -17,7 +17,8 @@ _LOAD = (
     .selectinload(TrackArtist.artist),
     selectinload(Playlist.entries)
     .selectinload(PlaylistTrack.track)
-    .selectinload(Track.track_genres),
+    .selectinload(Track.track_genres)
+    .selectinload(TrackGenre.genre),
 )
 
 
@@ -33,7 +34,7 @@ class PlaylistService(SQLAlchemyAsyncRepositoryService[Playlist]):
             .options(
                 selectinload(Track.album),
                 selectinload(Track.artist_credits).selectinload(TrackArtist.artist),
-                selectinload(Track.track_genres),
+                selectinload(Track.track_genres).selectinload(TrackGenre.genre),
             )
             .order_by(PlaylistTrack.position, Track.id)
         )

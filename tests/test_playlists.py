@@ -129,6 +129,39 @@ async def test_deleting_track_cleans_playlist(client, session, session_factory):
 
 
 @pytest.mark.asyncio
+async def test_playlist_detail_serializes_tracks_with_genres(client, session):
+    """Tracks with genres must serialize without lazy-load errors (greenlet)."""
+    from src.lib.importer import import_metadata
+
+    await import_metadata(
+        [
+            {
+                "artist": "Adele",
+                "album": "25",
+                "title": "Hello",
+                "filepath": "/m/h.mp3",
+                "genre": "Pop",
+            }
+        ],
+        session,
+        commit=True,
+    )
+    track = (
+        await client.get("/tracks", params={"search": "Hello"})
+    ).json()[0]
+
+    r = await client.post(
+        "/playlists", json={"name": "Mix", "track_ids": [track["id"]]}
+    )
+    assert r.status_code == 201
+
+    detail = (await client.get(f"/playlists/{r.json()['id']}")).json()
+    assert detail["track_count"] == 1
+    assert detail["tracks"][0]["title"] == "Hello"
+    assert [g["name"] for g in detail["tracks"][0]["genres"]] == ["Pop"]
+
+
+@pytest.mark.asyncio
 async def test_playlist_not_found(client):
     missing = str(uuid.uuid4())
     assert (await client.get(f"/playlists/{missing}")).status_code == 404
