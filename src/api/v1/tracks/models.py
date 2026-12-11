@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from ..albums.models import Album
     from ..artists.models import Artist
     from ..genres.models import TrackGenre
+    from ..playlists.models import PlaylistTrack
 
 
 class Track(UUIDAuditBase):
@@ -51,6 +52,11 @@ class Track(UUIDAuditBase):
         "TrackGenre",
         back_populates="track",
         cascade="all, delete-orphan",
+    )
+
+    playlist_entries: Mapped[list[PlaylistTrack]] = relationship(
+        back_populates="track",
+        passive_deletes=True,
     )
 
 

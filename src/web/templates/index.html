@@ -33,7 +33,7 @@
                 Genres
             </button>
             <button
-                :class="{ active: view.kind === 'playlists' }"
+                :class="{ active: view.kind === 'playlists' || view.kind === 'playlist' }"
                 @click="goPlaylists()"
             >
                 <lucide-icon name="list-music"></lucide-icon>
@@ -670,15 +670,292 @@
             </div>
         </section>
 
-        <!-- PLAYLISTS PLACEHOLDER -->
-        <section v-else-if="view.kind === 'playlists'">
-            <h2><lucide-icon name="list-music"></lucide-icon> Playlists</h2>
-            <p class="muted">Playlists are coming soon.</p>
+        <!-- PLAYLIST DETAIL -->
+        <section v-else-if="view.kind === 'playlist'">
+            <button class="back" @click="goPlaylists()">
+                <lucide-icon name="arrow-left" :size="16"></lucide-icon>
+                All playlists
+            </button>
+
+            <p v-if="playlistError" class="error">Error: [[ playlistError ]]</p>
+            <p v-else-if="!playlistDetail" class="muted">Loading playlist…</p>
+
+            <template v-else>
+                <header
+                    class="playlist-head"
+                    :style="playlistBannerStyle(playlistDetail)"
+                >
+                    <span class="playlist-cover large" aria-hidden="true">
+                        <lucide-icon name="list-music" :size="34"></lucide-icon>
+                        <img
+                            v-if="playlistArtwork(playlistDetail)"
+                            :src="playlistArtwork(playlistDetail)"
+                            alt=""
+                            @error="onArtworkError"
+                        >
+                    </span>
+                    <div>
+                        <h2>[[ playlistDetail.name ]]</h2>
+                        <p v-if="playlistDetail.description" class="muted">
+                            [[ playlistDetail.description ]]
+                        </p>
+                        <p class="muted">
+                            [[ countLabel(playlistDetail.track_count, 'track') ]]
+                        </p>
+                    </div>
+                </header>
+
+                <div class="playlist-actions">
+                    <button
+                        class="primary-btn"
+                        :disabled="!playlistDetail.tracks.length"
+                        @click="playTrack(playlistDetail.tracks[0], playlistDetail.tracks)"
+                    >
+                        <lucide-icon name="play" :size="16"></lucide-icon>
+                        Play
+                    </button>
+                    <button
+                        :disabled="!queueTracks.length"
+                        @click="addQueueToCurrentPlaylist()"
+                    >
+                        <lucide-icon name="plus" :size="16"></lucide-icon>
+                        Add current queue
+                    </button>
+                    <button @click="openEditPlaylist(playlistDetail)">
+                        <lucide-icon name="pen-line" :size="16"></lucide-icon>
+                        Rename
+                    </button>
+                    <button class="danger-btn" @click="openDeletePlaylist(playlistDetail)">
+                        <lucide-icon name="trash-2" :size="16"></lucide-icon>
+                        Delete
+                    </button>
+                </div>
+
+                <p v-if="playlistNotice" class="playlist-notice">[[ playlistNotice ]]</p>
+
+                <p v-if="!playlistDetail.tracks.length" class="muted">
+                    This playlist is empty — add the current queue to get started.
+                </p>
+
+                <table v-else class="grid">
+                    <thead>
+                        <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="(t, ti) in playlistDetail.tracks"
+                            :key="t.id"
+                            class="track-row"
+                            :class="{ active: currentTrack && currentTrack.id === t.id }"
+                            @click="playTrack(t, playlistDetail.tracks)"
+                        >
+                            <td>
+                                <div class="track-title">
+                                    <span class="track-cover">
+                                        <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                                        <img
+                                            v-if="albumArtwork(t)"
+                                            :src="albumArtwork(t)"
+                                            alt=""
+                                            loading="lazy"
+                                            @error="onArtworkError"
+                                        >
+                                        <span
+                                            v-if="currentTrack && currentTrack.id === t.id"
+                                            class="queue-playing"
+                                            role="img"
+                                            aria-label="Now playing"
+                                        ><lucide-icon name="play" :size="14"></lucide-icon></span>
+                                    </span>
+                                    <span>[[ t.title ]]</span>
+                                </div>
+                            </td>
+                            <td class="muted">
+                                <template v-if="(t.artists || []).length">
+                                    <template v-for="(a, index) in t.artists" :key="a.id">
+                                        <span v-if="index">, </span>
+                                        <a
+                                            class="artist-link"
+                                            href="#"
+                                            @click.prevent.stop="openArtist(a.id)"
+                                        >[[ a.name ]]</a>
+                                    </template>
+                                </template>
+                                <span v-else>—</span>
+                            </td>
+                            <td class="muted">
+                                <a
+                                    v-if="t.album"
+                                    class="text-link"
+                                    href="#"
+                                    @click.prevent.stop="openAlbum(t.album.id)"
+                                >[[ t.album.title ]]</a>
+                                <span v-else>—</span>
+                            </td>
+                            <td class="playlist-track-actions">
+                                <div class="row-actions">
+                                    <button
+                                        class="move-btn"
+                                        :disabled="ti === 0"
+                                        @click.stop="moveTrackInPlaylist(t, -1)"
+                                        title="Move up"
+                                        aria-label="Move up"
+                                    ><lucide-icon name="chevron-up" :size="16"></lucide-icon></button>
+                                    <button
+                                        class="move-btn"
+                                        :disabled="ti === playlistDetail.tracks.length - 1"
+                                        @click.stop="moveTrackInPlaylist(t, 1)"
+                                        title="Move down"
+                                        aria-label="Move down"
+                                    ><lucide-icon name="chevron-down" :size="16"></lucide-icon></button>
+                                    <button
+                                        class="enqueue-btn"
+                                        :class="{ queued: isQueued(t) }"
+                                        :disabled="isQueued(t)"
+                                        :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                        :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                        @click.stop="enqueue(t)"
+                                    >
+                                        <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                    </button>
+                                    <button
+                                        class="remove-btn"
+                                        @click.stop="removeTrackFromPlaylist(t)"
+                                        title="Remove from playlist"
+                                        aria-label="Remove from playlist"
+                                    ><lucide-icon name="x" :size="16"></lucide-icon></button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </template>
         </section>
+
+        <!-- PLAYLISTS LIST -->
+        <section v-else-if="view.kind === 'playlists'">
+            <div class="page-head">
+                <h2>Playlists</h2>
+                <button class="primary-btn" @click="openCreatePlaylist()">
+                    <lucide-icon name="plus" :size="16"></lucide-icon>
+                    New playlist
+                </button>
+            </div>
+
+            <p v-if="playlistsLoading" class="muted">Loading…</p>
+            <p v-else-if="playlistsError" class="error">Error: [[ playlistsError ]]</p>
+
+            <div v-else-if="!playlists.length" class="empty-state">
+                <span class="empty-state-icon" aria-hidden="true">
+                    <lucide-icon name="list-music" :size="30"></lucide-icon>
+                </span>
+                <p>No playlists yet</p>
+                <p class="muted">Create one, or save your current queue as a playlist.</p>
+            </div>
+
+            <table v-else class="grid">
+                <thead>
+                    <tr><th>Name</th><th>Description</th><th>Tracks</th></tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="pl in playlists"
+                        :key="pl.id"
+                        class="track-row"
+                        @click="openPlaylist(pl.id)"
+                    >
+                        <td>
+                            <div class="track-title">
+                                <span class="track-cover">
+                                    <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                </span>
+                                <span>[[ pl.name ]]</span>
+                            </div>
+                        </td>
+                        <td class="muted">[[ pl.description || '—' ]]</td>
+                        <td class="muted">[[ countLabel(pl.track_count, 'track') ]]</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- PLAYLIST MODAL -->
+        <div
+            v-if="playlistModalOpen"
+            class="playlist-backdrop"
+            @click.self="closePlaylistModal()"
+        >
+            <div
+                class="playlist-modal"
+                role="dialog"
+                aria-modal="true"
+                :aria-label="playlistModalTitle"
+            >
+                <button
+                    type="button"
+                    class="lyrics-close"
+                    @click="closePlaylistModal()"
+                    aria-label="Close"
+                    title="Close"
+                >
+                    <lucide-icon name="x"></lucide-icon>
+                </button>
+                <h3>[[ playlistModalTitle ]]</h3>
+                <p v-if="playlistModalMode === 'save-queue'" class="muted">
+                    Save the current queue order as a playlist.
+                </p>
+                <p v-if="playlistModalMode === 'delete'" class="muted">
+                    Delete “[[ playlistModalName ]]”? Tracks stay in your library.
+                </p>
+                <template v-if="playlistModalMode !== 'delete'">
+                    <label class="modal-field">
+                        <span>Name</span>
+                        <input
+                            v-model="playlistModalName"
+                            type="text"
+                            maxlength="255"
+                            placeholder="Playlist name"
+                            @keyup.enter="submitPlaylistModal()"
+                        >
+                    </label>
+                    <label class="modal-field">
+                        <span>Description (optional)</span>
+                        <textarea
+                            v-model="playlistModalDescription"
+                            rows="2"
+                            placeholder="What is this playlist for?"
+                        ></textarea>
+                    </label>
+                </template>
+                <p v-if="playlistModalError" class="error">[[ playlistModalError ]]</p>
+                <div class="modal-actions">
+                    <button @click="closePlaylistModal()">Cancel</button>
+                    <button
+                        :class="playlistModalMode === 'delete' ? 'danger-btn' : 'primary-btn'"
+                        :disabled="playlistModalSaving"
+                        @click="submitPlaylistModal()"
+                    >
+                        [[ playlistModalSaving ? (playlistModalMode === 'delete' ? 'Deleting…' : 'Saving…') : playlistModalSubmitLabel ]]
+                    </button>
+                </div>
+            </div>
+        </div>
     </main>
 
     <aside class="queue">
-        <h2>Queue</h2>
+        <div class="queue-head">
+            <h2>Queue</h2>
+            <button
+                class="queue-save"
+                :disabled="!playedList.length"
+                @click="saveCurrentQueue()"
+                title="Save queue as playlist"
+                aria-label="Save queue as playlist"
+            >
+                <lucide-icon name="bookmark-plus" :size="15"></lucide-icon>
+                Save
+            </button>
+        </div>
         <p v-if="!playedList.length" class="muted">Nothing in queue yet.</p>
         <ul v-else class="queue-list">
             <li

@@ -19,14 +19,13 @@ MEDIA_TYPES = {
 logger = logging.getLogger(__name__)
 
 from .schemas import (
-    ArtistBrief,
-    GenreBrief,
     LyricsRead,
     TrackCreate,
     TrackQueryParams,
     TrackRead,
     TrackUpdate,
 )
+from .serializers import track_to_read
 from .service import _LOAD, TrackService
 
 track_service = alchemy.provide_service(TrackService, load=list(_LOAD))
@@ -35,29 +34,7 @@ router = APIRouter(prefix="/tracks", tags=["tracks"])
 
 ServiceDep = Annotated[TrackService, Depends(track_service)]
 
-
-def _to_read(track) -> TrackRead:
-    return TrackRead(
-        id=track.id,
-        album_id=track.album_id,
-        title=track.title,
-        format=track.format,
-        duration=track.duration,
-        file_size=track.file_size,
-        track_number=track.track_number,
-        disc_number=track.disc_number,
-        created_at=track.created_at,
-        updated_at=track.updated_at,
-        album=track.album,
-        artists=[
-            ArtistBrief(id=c.artist_id, name=c.artist.name, role=c.role, position=c.position)
-            for c in track.artist_credits
-        ],
-        genres=[
-            GenreBrief(id=c.genre_id, name=c.genre.name)
-            for c in track.track_genres
-        ],
-    )
+_to_read = track_to_read
 
 
 @router.post("", response_model=TrackRead, status_code=status.HTTP_201_CREATED)
