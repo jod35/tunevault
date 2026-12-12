@@ -64,10 +64,42 @@ const PAGE_SIZE_KEY = "tunevault.pageSize";
 // English alphabet used by the artist A–Z filter.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
+// Theme families; each has a dark and light daisyUI theme. Keep the inline
+// pre-paint map in base.html in sync with these IDs.
+const THEMES = [
+    { id: "catppuccin", label: "Catppuccin", dark: "catppuccin-dark", light: "catppuccin-light" },
+    { id: "tokyonight", label: "Tokyo Night", dark: "tokyonight-dark", light: "tokyonight-light" },
+    { id: "dracula", label: "Dracula", dark: "dracula-dark", light: "dracula-light" },
+];
+const THEME_KEY = "tunevault.theme";
+const THEME_MODE_KEY = "tunevault.mode";
+const DEFAULT_THEME = "catppuccin";
+const DEFAULT_THEME_MODE = "dark";
+
 function loadPageSize() {
     const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
     return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
 }
+
+function loadThemeSelection() {
+    let family = DEFAULT_THEME;
+    let mode = DEFAULT_THEME_MODE;
+    try {
+        const storedFamily = window.localStorage.getItem(THEME_KEY);
+        const storedMode = window.localStorage.getItem(THEME_MODE_KEY);
+        if (THEMES.some((theme) => theme.id === storedFamily)) {
+            family = storedFamily;
+        }
+        if (storedMode === "dark" || storedMode === "light") {
+            mode = storedMode;
+        }
+    } catch (err) {
+        // Keep defaults when storage is unavailable.
+    }
+    return { family, mode };
+}
+
+const initialTheme = loadThemeSelection();
 
 function buildUrl(kind, params) {
     const url = new URL(API[kind], window.location.origin);
@@ -170,6 +202,9 @@ const app = createApp({
             pageSize: loadPageSize(),
             pageSizeOptions: PAGE_SIZES,
             alphabet: ALPHABET,
+            themes: THEMES,
+            theme: initialTheme.family,
+            themeMode: initialTheme.mode,
             genres: [],
             genresLoading: false,
             genresError: null,
@@ -206,6 +241,9 @@ const app = createApp({
             lyricsError: null,
             lyricsCache: {},
         };
+    },
+    created() {
+        this.applyTheme();
     },
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
@@ -264,6 +302,33 @@ const app = createApp({
         },
     },
     methods: {
+        // ---------- theme ----------
+        applyTheme() {
+            const family = THEMES.find((theme) => theme.id === this.theme) || THEMES[0];
+            const themeId = family[this.themeMode] || family.dark;
+            document.documentElement.dataset.theme = themeId;
+            try {
+                window.localStorage.setItem(THEME_KEY, family.id);
+                window.localStorage.setItem(THEME_MODE_KEY, this.themeMode);
+            } catch (err) {
+                // Persisting the selection is best-effort.
+            }
+        },
+        setTheme(familyId) {
+            if (!THEMES.some((theme) => theme.id === familyId)) {
+                return;
+            }
+            this.theme = familyId;
+            this.applyTheme();
+        },
+        setThemeMode(mode) {
+            if (mode !== "dark" && mode !== "light") {
+                return;
+            }
+            this.themeMode = mode;
+            this.applyTheme();
+        },
+
         // ---------- routing ----------
         parseHash() {
             const hash = window.location.hash || "#/";

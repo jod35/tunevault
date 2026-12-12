@@ -1,15 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="catppuccin-dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TuneVault</title>
-    <link rel="stylesheet" href="/static/styles.css?v=2">
+    <script>
+        // Apply the saved theme before the stylesheet paints so there is no
+        // flash of the default palette. Keep this map in sync with THEMES in
+        // app.js (invalid or missing values fall back to Catppuccin dark).
+        (function () {
+            try {
+                var families = {
+                    catppuccin: { dark: "catppuccin-dark", light: "catppuccin-light" },
+                    tokyonight: { dark: "tokyonight-dark", light: "tokyonight-light" },
+                    dracula: { dark: "dracula-dark", light: "dracula-light" }
+                };
+                var family = localStorage.getItem("tunevault.theme");
+                var mode = localStorage.getItem("tunevault.mode");
+                if (families[family] && (mode === "dark" || mode === "light")) {
+                    document.documentElement.dataset.theme = families[family][mode];
+                }
+            } catch (error) {
+                // localStorage can be unavailable; the markup default applies.
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/styles.css?v=3">
 </head>
 <body>
 {% block content %}{% endblock %}
-<script src="/static/vue.global.prod.js?v=2"></script>
-<script src="/static/lucide.min.js?v=2"></script>
-<script src="/static/app.js?v=2"></script>
+<script src="/static/vue.global.prod.js?v=3"></script>
+<script src="/static/lucide.min.js?v=3"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>
