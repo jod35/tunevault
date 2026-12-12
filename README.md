@@ -7,6 +7,7 @@ stream the collection through a FastAPI + Vue web UI.
 
 - Python 3.14+
 - [uv](https://docs.astral.sh/uv/)
+- Node.js 20+ (only for rebuilding the frontend stylesheet)
 
 ## Setup
 
@@ -64,6 +65,42 @@ uv run python -m src.cli import --directory /path/to/music
 
 The import is idempotent: run it again after adding or retagging music and it
 will update existing tracks instead of creating duplicates.
+
+## Themes
+
+The web UI ships with three theme families, each with a dark and light variant:
+
+- Catppuccin — Mocha / Latte (default: Mocha)
+- Tokyo Night — Night / Day
+- Dracula — Dracula / Alucard
+
+Use the theme picker at the bottom of the sidebar to choose a family and toggle
+between dark and light. The selection is stored in `localStorage` and applied
+before the page paints, so reloads don't flash the default palette.
+
+Themes are defined in `src/web/styles/tailwind.css` with daisyUI's
+`@plugin "daisyui/theme"` blocks. To add another theme:
+
+1. Add a theme block (or a dark/light pair) in `tailwind.css`.
+2. Add the theme IDs to `THEMES` in `src/web/static/app.js`.
+3. Add the IDs to the pre-paint map in `src/web/templates/base.html`.
+4. Run `npm run build:css` and commit the generated stylesheet.
+
+## Frontend styles
+
+The UI uses [Tailwind CSS](https://tailwindcss.com/) v4 and
+[daisyUI](https://daisyui.com/) v5. The compiled stylesheet is committed at
+`src/web/static/styles.css`, so running the app only requires Python. Node is
+needed only when changing styles:
+
+```bash
+npm install
+npm run dev:css    # rebuild on change
+npm run build:css  # one-off minified build
+```
+
+The source lives in `src/web/styles/tailwind.css`. Compiled CSS must be
+committed alongside source changes.
 
 ## Run the app
 

@@ -1,0 +1,1348 @@
+/*
+ * TuneVault stylesheet source.
+ *
+ * Build:  npm run build:css
+ * Watch:  npm run dev:css
+ *
+ * The compiled file is committed at src/web/static/styles.css so the app can be
+ * served with Python only. Tailwind v4 + daisyUI 5 provide the design tokens;
+ * component classes below use @apply so templates stay semantic.
+ */
+
+/* Only scan the UI sources; the rest of the repo is Python and tests. */
+@import "tailwindcss" source(none);
+
+@source "../templates/**/*.html";
+@source "../static/app.js";
+
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* ---------- Themes ----------
+ * Three families, each with a dark and light variant. The UI selects a family
+ * and a colour mode; see THEMES in src/web/static/app.js.
+ */
+
+@plugin "daisyui/theme" {
+  name: "catppuccin-dark";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+  themecontroller: false;
+
+  --color-base-100: #11111b;
+  --color-base-200: #1e1e2e;
+  --color-base-300: #313244;
+  --color-base-content: #cdd6f4;
+  --color-primary: #cba6f7;
+  --color-primary-content: #11111b;
+  --color-secondary: #89b4fa;
+  --color-secondary-content: #11111b;
+  --color-accent: #f5c2e7;
+  --color-accent-content: #11111b;
+  --color-neutral: #313244;
+  --color-neutral-content: #cdd6f4;
+  --color-info: #89b4fa;
+  --color-info-content: #11111b;
+  --color-success: #a6e3a1;
+  --color-success-content: #11111b;
+  --color-warning: #f9e2af;
+  --color-warning-content: #11111b;
+  --color-error: #f38ba8;
+  --color-error-content: #11111b;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "catppuccin-light";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  themecontroller: false;
+
+  --color-base-100: #eff1f5;
+  --color-base-200: #e6e9ef;
+  --color-base-300: #ccd0da;
+  --color-base-content: #4c4f69;
+  --color-primary: #8839ef;
+  --color-primary-content: #eff1f5;
+  --color-secondary: #1e66f5;
+  --color-secondary-content: #eff1f5;
+  --color-accent: #ea76cb;
+  --color-accent-content: #eff1f5;
+  --color-neutral: #ccd0da;
+  --color-neutral-content: #4c4f69;
+  --color-info: #1e66f5;
+  --color-info-content: #eff1f5;
+  --color-success: #40a02b;
+  --color-success-content: #eff1f5;
+  --color-warning: #df8e1d;
+  --color-warning-content: #4c4f69;
+  --color-error: #d20f39;
+  --color-error-content: #eff1f5;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "tokyonight-dark";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+  themecontroller: false;
+
+  --color-base-100: #1a1b26;
+  --color-base-200: #24283b;
+  --color-base-300: #414868;
+  --color-base-content: #c0caf5;
+  --color-primary: #7aa2f7;
+  --color-primary-content: #1a1b26;
+  --color-secondary: #bb9af7;
+  --color-secondary-content: #1a1b26;
+  --color-accent: #7dcfff;
+  --color-accent-content: #1a1b26;
+  --color-neutral: #414868;
+  --color-neutral-content: #c0caf5;
+  --color-info: #7dcfff;
+  --color-info-content: #1a1b26;
+  --color-success: #9ece6a;
+  --color-success-content: #1a1b26;
+  --color-warning: #e0af68;
+  --color-warning-content: #1a1b26;
+  --color-error: #f7768e;
+  --color-error-content: #1a1b26;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "tokyonight-light";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  themecontroller: false;
+
+  --color-base-100: #e1e2e7;
+  --color-base-200: #d0d5e3;
+  --color-base-300: #b7c1e3;
+  --color-base-content: #3760bf;
+  /* Canonical day blue (#2e7de9) fails AA as a small-text background anchor;
+     this slightly darker tone keeps the palette readable. */
+  --color-primary: #2e5fbe;
+  --color-primary-content: #ffffff;
+  --color-secondary: #9854f1;
+  --color-secondary-content: #ffffff;
+  --color-accent: #007197;
+  --color-accent-content: #ffffff;
+  --color-neutral: #b7c1e3;
+  --color-neutral-content: #1a1b26;
+  --color-info: #007197;
+  --color-info-content: #ffffff;
+  --color-success: #587539;
+  --color-success-content: #ffffff;
+  --color-warning: #8c6c3e;
+  --color-warning-content: #ffffff;
+  --color-error: #f52a65;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "dracula-dark";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+  themecontroller: false;
+
+  --color-base-100: #282a36;
+  --color-base-200: #21222c;
+  --color-base-300: #44475a;
+  --color-base-content: #f8f8f2;
+  --color-primary: #bd93f9;
+  --color-primary-content: #282a36;
+  --color-secondary: #8be9fd;
+  --color-secondary-content: #282a36;
+  --color-accent: #ff79c6;
+  --color-accent-content: #282a36;
+  --color-neutral: #44475a;
+  --color-neutral-content: #f8f8f2;
+  --color-info: #8be9fd;
+  --color-info-content: #282a36;
+  --color-success: #50fa7b;
+  --color-success-content: #282a36;
+  --color-warning: #f1fa8c;
+  --color-warning-content: #282a36;
+  --color-error: #ff5555;
+  --color-error-content: #282a36;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "dracula-light";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  themecontroller: false;
+
+  --color-base-100: #fffbeb;
+  --color-base-200: #f4efdc;
+  --color-base-300: #d7d2c3;
+  --color-base-content: #1f1f1f;
+  --color-primary: #644ac9;
+  --color-primary-content: #fffbeb;
+  --color-secondary: #036a96;
+  --color-secondary-content: #fffbeb;
+  --color-accent: #a3144d;
+  --color-accent-content: #fffbeb;
+  --color-neutral: #d7d2c3;
+  --color-neutral-content: #1f1f1f;
+  --color-info: #036a96;
+  --color-info-content: #fffbeb;
+  --color-success: #14710a;
+  --color-success-content: #fffbeb;
+  --color-warning: #846e15;
+  --color-warning-content: #fffbeb;
+  --color-error: #cb3a2a;
+  --color-error-content: #fffbeb;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* daisyUI has no "muted" role, and opacity-based muted text is unreadable on
+ * light themes, so each theme carries an explicit secondary text colour. */
+[data-theme="catppuccin-dark"] { --tv-muted: #a6adc8; }
+[data-theme="catppuccin-light"] { --tv-muted: #5c5f77; }
+[data-theme="tokyonight-dark"] { --tv-muted: #a9b1d6; }
+[data-theme="tokyonight-light"] { --tv-muted: #4f5877; }
+[data-theme="dracula-dark"] { --tv-muted: #a4a9c4; }
+[data-theme="dracula-light"] { --tv-muted: #6c664b; }
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-base-100 font-sans text-base-content antialiased;
+    margin: 0;
+  }
+
+  input[type="range"] {
+    accent-color: var(--color-primary);
+  }
+
+  ::selection {
+    background-color: var(--color-primary);
+    color: var(--color-primary-content);
+  }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-primary) 75%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* ---------- Layout ---------- */
+  #app {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr) 300px;
+    min-height: 100vh;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    @apply border-r border-base-300 bg-base-200;
+    /* Keep the theme picker above the fixed player. */
+    padding: 1.25rem 1rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .sidebar h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .sidebar h1 .lucide {
+    @apply text-primary;
+  }
+
+  .sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .sidebar nav button {
+    @apply flex items-center gap-[0.6rem] rounded-lg border border-transparent bg-transparent text-left;
+    color: var(--tv-muted);
+    padding: 0.55rem 0.75rem;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+
+  .sidebar nav button:hover {
+    @apply bg-base-content/5 text-base-content;
+  }
+
+  .sidebar nav button.active {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
+  /* ---------- Content ---------- */
+  .content {
+    padding: 1.5rem;
+    padding-bottom: 7rem;
+    min-width: 0;
+  }
+
+  .back {
+    @apply mb-4 inline-flex cursor-pointer items-center gap-[0.4rem] rounded-lg border border-base-300 bg-base-200 text-base-content;
+    padding: 0.4rem 0.8rem;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .toolbar input {
+    @apply min-w-[160px] flex-1 rounded-lg border border-base-300 bg-base-200 text-base-content;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .toolbar button {
+    @apply cursor-pointer rounded-lg border border-base-300 bg-base-200 text-base-content;
+    padding: 0.4rem 0.8rem;
+  }
+
+  .toolbar button:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  .count {
+    color: var(--tv-muted);
+    font-size: 0.85rem;
+  }
+
+  /* Named .data-grid rather than .grid: Tailwind ships a .grid utility that
+   * would override a component class with the same name and make tables
+   * lay out as grids. */
+  .data-grid {
+    @apply w-full overflow-hidden rounded-[10px] border-collapse bg-base-200;
+  }
+
+  .data-grid th,
+  .data-grid td {
+    @apply border-b border-base-300;
+    text-align: left;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.92rem;
+  }
+
+  .data-grid th {
+    color: var(--tv-muted);
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* ---------- Album grid / cards ---------- */
+  .album-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+  }
+
+  .album-card {
+    @apply flex cursor-pointer flex-col gap-[0.6rem] rounded-[10px] border border-base-300 bg-base-200;
+    padding: 0.9rem;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .album-card:hover {
+    @apply border-primary;
+    transform: translateY(-2px);
+  }
+
+  .album-cover {
+    @apply block rounded-lg bg-primary/15;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+  }
+
+  .album-cover.large {
+    width: 140px;
+    aspect-ratio: 1 / 1;
+  }
+
+  .album-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: 0.88rem;
+  }
+
+  .album-head {
+    @apply relative mb-6 flex items-end gap-5 overflow-hidden rounded-xl border border-base-300 bg-base-200;
+    padding: 2.5rem;
+    min-height: clamp(260px, 34vh, 380px);
+    color: #fff;
+  }
+
+  .album-head::before {
+    content: "";
+    position: absolute;
+    inset: -40px;
+    z-index: 0;
+    background-image: var(--album-art, none);
+    background-size: cover;
+    background-position: center;
+    filter: blur(10px) brightness(0.5) saturate(1.2);
+    transform: scale(1.1);
+  }
+
+  .album-head::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.85) 0%,
+      rgba(0, 0, 0, 0.55) 55%,
+      rgba(0, 0, 0, 0.35) 100%
+    );
+  }
+
+  .album-head > * {
+    position: relative;
+    z-index: 2;
+  }
+
+  .album-head .album-cover.large {
+    width: 170px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  }
+
+  .album-head h2 {
+    margin: 0 0 0.3rem;
+  }
+
+  /* Scrim headers always sit on darkened artwork, so their text stays light in
+   * every theme. */
+  .album-head .muted {
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  .album-head .album-artists .artist-link {
+    color: #fff;
+  }
+
+  .album-head .album-artists .artist-link:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+
+  /* ---------- Alphabet filter ---------- */
+  .alphabet-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+  }
+
+  .alpha-btn {
+    @apply cursor-pointer rounded-lg border border-base-300 bg-base-200 text-center text-base-content;
+    min-width: 2rem;
+    padding: 0.35rem 0.5rem;
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .alpha-btn:hover {
+    @apply border-primary;
+  }
+
+  .alpha-btn.active {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
+  /* ---------- Artists ---------- */
+  .artist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    gap: 0.9rem;
+  }
+
+  .artist-card {
+    @apply flex cursor-pointer flex-col items-center justify-center gap-[0.7rem] rounded-[10px] border border-base-300 bg-base-200 text-center text-base-content;
+    padding: 1rem;
+    aspect-ratio: 1 / 1;
+    font: inherit;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .artist-card:hover {
+    @apply border-primary;
+    transform: translateY(-2px);
+  }
+
+  .artist-avatar {
+    @apply inline-flex flex-none items-center justify-center rounded-full bg-primary/15 text-primary;
+    width: 64px;
+    height: 64px;
+  }
+
+  .artist-avatar.large {
+    width: 72px;
+    height: 72px;
+  }
+
+  .artist-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .artist-meta strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.25;
+  }
+
+  .artist-meta .muted {
+    font-size: 0.8rem;
+  }
+
+  .artist-head {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .artist-head h2 {
+    margin: 0 0 0.3rem;
+  }
+
+  .artist-head p {
+    margin: 0.2rem 0;
+  }
+
+  .section-title {
+    margin: 1.4rem 0 0.7rem;
+    font-size: 1rem;
+  }
+
+  .artist-link,
+  .text-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .artist-link:hover,
+  .text-link:hover {
+    @apply text-primary underline;
+  }
+
+  .album-artists {
+    margin: 0.2rem 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+
+  .album-artists .artist-link {
+    @apply text-primary;
+  }
+
+  /* ---------- Cover thumbnails ---------- */
+  .track-cover,
+  .queue-cover,
+  .player-cover {
+    @apply relative inline-flex flex-none items-center justify-center overflow-hidden rounded-md bg-primary/15;
+    color: var(--tv-muted);
+  }
+
+  .track-cover img,
+  .queue-cover img,
+  .player-cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .track-cover {
+    width: 30px;
+    height: 30px;
+  }
+
+  .track-title {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  .track-title > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-cover {
+    width: 30px;
+    height: 30px;
+  }
+
+  .queue-playing {
+    @apply absolute inset-0 inline-flex items-center justify-center bg-black/60 text-white;
+  }
+
+  .player-cover {
+    @apply rounded-lg;
+    width: 46px;
+    height: 46px;
+  }
+
+  /* ---------- Player ---------- */
+  .player {
+    @apply fixed bottom-0 left-0 right-0 z-10 flex flex-wrap items-center gap-4 border-t border-base-300 bg-base-200;
+    padding: 0.7rem 1.5rem;
+    min-height: 3.6rem;
+  }
+
+  .p-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 160px;
+  }
+
+  .p-info strong {
+    font-size: 0.95rem;
+  }
+
+  .p-now {
+    @apply -ml-[0.6rem] flex cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent text-left text-inherit;
+    padding: 0.35rem 0.6rem;
+    font: inherit;
+  }
+
+  .p-now:hover {
+    @apply bg-primary/10;
+  }
+
+  .p-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .p-controls button {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-full border border-base-300 bg-transparent text-base-content;
+    width: 2.3rem;
+    height: 2.3rem;
+    font-size: 1rem;
+  }
+
+  .p-controls .play {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
+  .p-controls .shuffle.on {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
+  .p-seek {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 180px;
+  }
+
+  .p-seek input[type="range"] {
+    flex: 1;
+  }
+
+  .p-vol {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .p-vol input[type="range"] {
+    width: 90px;
+  }
+
+  .time {
+    color: var(--tv-muted);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Track rows & misc ---------- */
+  .track-row {
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .track-row:hover {
+    @apply bg-base-content/5;
+  }
+
+  .track-row.active {
+    @apply bg-primary/20;
+  }
+
+  .now-playing {
+    @apply inline-flex items-center text-primary;
+  }
+
+  /* ---------- Enqueue ---------- */
+  .track-actions {
+    width: 44px;
+    text-align: right;
+  }
+
+  .enqueue-btn {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-full border border-base-300 bg-transparent;
+    width: 2rem;
+    height: 2rem;
+    color: var(--tv-muted);
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .enqueue-btn:hover:not(:disabled) {
+    @apply border-primary text-primary;
+  }
+
+  .enqueue-btn.queued {
+    @apply cursor-default border-primary text-primary;
+  }
+
+  .enqueue-btn:disabled {
+    cursor: default;
+  }
+
+  .lucide {
+    flex: none;
+    vertical-align: -0.125em;
+  }
+
+  /* ---------- Queue ---------- */
+  .queue {
+    @apply border-l border-base-300 bg-base-200;
+    /* Clear the fixed player when the queue is scrolled to the end. */
+    padding: 1.25rem 1rem 5rem;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    min-width: 0;
+  }
+
+  .queue h2 {
+    font-size: 1rem;
+    margin: 0 0 0.8rem;
+  }
+
+  .queue-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .queue-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: 8px;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .queue-item:hover {
+    @apply bg-base-content/5;
+  }
+
+  .queue-item.active {
+    @apply bg-primary/20;
+  }
+
+  .q-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .q-meta strong {
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .q-meta span {
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .muted {
+    color: var(--tv-muted);
+  }
+
+  .error {
+    @apply text-error;
+  }
+
+  /* ---------- Genres ---------- */
+  .genre-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+
+  .genre-chip {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-full border border-base-300 bg-base-200 text-base-content;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.95rem;
+    transition: border-color 0.15s ease;
+  }
+
+  .genre-chip:hover {
+    @apply border-primary;
+  }
+
+  .genre-chip .count {
+    @apply rounded-full bg-primary/15 text-base-content;
+    font-size: 0.8rem;
+    padding: 0.1rem 0.55rem;
+  }
+
+  /* ---------- Pagination ---------- */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .pagination button {
+    @apply inline-flex cursor-pointer items-center gap-1 rounded-lg border border-base-300 bg-base-200 text-base-content;
+    padding: 0.4rem 0.8rem;
+  }
+
+  .pagination button:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  .page-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-right: auto;
+    color: var(--tv-muted);
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .page-size select {
+    @apply cursor-pointer rounded-lg border border-base-300 bg-base-200 text-base-content;
+    padding: 0.35rem 0.5rem;
+    font: inherit;
+  }
+
+  .page-size select:hover {
+    @apply border-primary;
+  }
+
+  /* ---------- Lyrics modal ---------- */
+  .lyrics-backdrop {
+    @apply fixed inset-0 z-[9] flex items-center justify-center bg-black/50 p-6;
+  }
+
+  .lyrics-modal {
+    @apply relative w-[min(560px,100%)] overflow-y-auto rounded-xl border border-base-300 bg-base-200;
+    max-height: calc(100vh - 7rem);
+    padding: 1.4rem 1.6rem;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  }
+
+  .lyrics-close {
+    @apply absolute right-[0.6rem] top-[0.6rem] inline-flex cursor-pointer items-center justify-center rounded-full border border-base-300 bg-transparent text-base-content;
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+
+  .lyrics-close:hover {
+    @apply bg-primary/10;
+  }
+
+  .lyrics-head {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding-right: 2.2rem;
+    margin-bottom: 1.1rem;
+  }
+
+  .lyrics-cover {
+    @apply flex-none rounded-lg bg-primary/15;
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+  }
+
+  .lyrics-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .lyrics-meta strong {
+    font-size: 1.05rem;
+  }
+
+  .lyrics-meta .muted {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lyrics-body {
+    color: var(--tv-muted);
+    padding: 0.5rem 0;
+    text-align: center;
+  }
+
+  .lyrics-text {
+    margin: 0;
+    padding: 0.25rem 0;
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--color-base-content);
+  }
+
+  /* ---------- Playlists ---------- */
+  .primary-btn {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
+  .toolbar button.primary-btn,
+  .playlist-actions button.primary-btn,
+  .modal-actions button.primary-btn,
+  .page-head button.primary-btn {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
+  .primary-btn:hover:not(:disabled) {
+    @apply border-primary;
+  }
+
+  .primary-btn:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  .danger-btn {
+    @apply border-error/40 text-error;
+  }
+
+  .playlist-actions button.danger-btn,
+  .modal-actions button.danger-btn {
+    @apply border-error/40 text-error;
+  }
+
+  .danger-btn:hover {
+    @apply border-error;
+  }
+
+  .page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .page-head h2 {
+    margin: 0;
+  }
+
+  .page-head button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .queue-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.8rem;
+  }
+
+  .queue-head h2 {
+    margin: 0;
+  }
+
+  .queue-save {
+    @apply inline-flex cursor-pointer items-center gap-[0.3rem] rounded-lg border border-base-300 bg-transparent;
+    padding: 0.35rem 0.65rem;
+    color: var(--tv-muted);
+    font: inherit;
+    font-size: 0.82rem;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .queue-save:hover:not(:disabled) {
+    @apply border-primary text-primary;
+  }
+
+  .queue-save:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  .playlist-head {
+    @apply relative mb-4 flex flex-wrap items-end gap-5 overflow-hidden rounded-xl border border-base-300 bg-base-200;
+    padding: 2.5rem;
+    min-height: clamp(260px, 34vh, 380px);
+    color: #fff;
+  }
+
+  .playlist-head::before {
+    content: "";
+    position: absolute;
+    inset: -40px;
+    z-index: 0;
+    background-image: var(--album-art, none);
+    background-size: cover;
+    background-position: center;
+    filter: blur(10px) brightness(0.5) saturate(1.2);
+    transform: scale(1.1);
+  }
+
+  .playlist-head::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.85) 0%,
+      rgba(0, 0, 0, 0.55) 55%,
+      rgba(0, 0, 0, 0.35) 100%
+    );
+  }
+
+  .playlist-head > * {
+    position: relative;
+    z-index: 2;
+  }
+
+  .playlist-head h2 {
+    margin: 0 0 0.3rem;
+  }
+
+  .playlist-head p {
+    margin: 0.2rem 0;
+  }
+
+  .playlist-head .muted {
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  .playlist-cover {
+    @apply relative inline-flex flex-none items-center justify-center overflow-hidden rounded-[10px] bg-primary/15 text-primary;
+  }
+
+  .playlist-cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .playlist-cover.large {
+    width: 170px;
+    height: 170px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  }
+
+  .playlist-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .playlist-actions button {
+    @apply inline-flex cursor-pointer items-center gap-[0.4rem] rounded-lg border border-base-300 bg-base-200 text-base-content;
+    padding: 0.45rem 0.9rem;
+    font: inherit;
+  }
+
+  .playlist-actions button:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  .playlist-actions .primary-btn:hover:not(:disabled) {
+    @apply border-primary;
+  }
+
+  .playlist-notice {
+    @apply text-primary;
+    margin: -0.75rem 0 1rem;
+    font-size: 0.9rem;
+  }
+
+  .empty-state {
+    @apply flex flex-col items-center gap-[0.35rem] rounded-xl border border-dashed border-base-300 bg-base-200 text-center;
+    padding: 3rem 1.5rem;
+  }
+
+  .empty-state p {
+    margin: 0;
+  }
+
+  .empty-state-icon {
+    @apply mb-2 inline-flex items-center justify-center rounded-full bg-primary/15 text-primary;
+    width: 56px;
+    height: 56px;
+  }
+
+  .playlist-track-actions {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+  }
+
+  .move-btn,
+  .remove-btn {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-full border border-base-300 bg-transparent;
+    width: 2rem;
+    height: 2rem;
+    color: var(--tv-muted);
+  }
+
+  .move-btn:hover:not(:disabled) {
+    @apply border-primary text-primary;
+  }
+
+  .move-btn:disabled {
+    @apply cursor-not-allowed opacity-30;
+  }
+
+  .remove-btn:hover {
+    @apply border-error/50 text-error;
+  }
+
+  .playlist-backdrop {
+    @apply fixed inset-0 z-[9] flex items-center justify-center bg-black/50 p-6;
+  }
+
+  .playlist-modal {
+    @apply relative w-[min(440px,100%)] rounded-xl border border-base-300 bg-base-200;
+    padding: 1.4rem 1.6rem;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  }
+
+  .playlist-modal h3 {
+    margin: 0 0 0.6rem;
+  }
+
+  .playlist-modal .muted {
+    margin: 0 0 1rem;
+  }
+
+  .modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+    font-size: 0.9rem;
+    color: var(--tv-muted);
+  }
+
+  .modal-field input,
+  .modal-field textarea {
+    @apply rounded-lg border border-base-300 bg-base-100 text-base-content;
+    font: inherit;
+    padding: 0.55rem 0.75rem;
+    resize: vertical;
+  }
+
+  .modal-field input:focus,
+  .modal-field textarea:focus {
+    @apply border-primary;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .modal-actions button {
+    @apply cursor-pointer rounded-lg border border-base-300 bg-base-200 text-base-content;
+    padding: 0.45rem 1rem;
+    font: inherit;
+  }
+
+  .modal-actions .primary-btn:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  /* ---------- Theme picker ---------- */
+  .theme-picker {
+    @apply mt-auto flex flex-col gap-[0.55rem] border-t border-base-300;
+    padding-top: 1rem;
+  }
+
+  .theme-picker-title {
+    @apply inline-flex cursor-pointer items-center gap-[0.4rem];
+    color: var(--tv-muted);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .theme-picker-title .lucide {
+    @apply text-primary;
+  }
+
+  .theme-mode-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem;
+  }
+
+  .theme-mode-btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-[0.35rem] rounded-lg border border-base-300 bg-transparent;
+    padding: 0.4rem 0.5rem;
+    color: var(--tv-muted);
+    font: inherit;
+    font-size: 0.82rem;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .theme-mode-btn:hover {
+    @apply border-primary text-base-content;
+  }
+
+  .theme-mode-btn.active {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
+  .theme-select {
+    @apply w-full cursor-pointer rounded-lg border border-base-300 bg-base-100 text-base-content;
+    padding: 0.45rem 0.6rem;
+    font: inherit;
+    font-size: 0.88rem;
+  }
+
+  .theme-select:hover {
+    @apply border-primary;
+  }
+
+  .theme-select:focus {
+    @apply border-primary;
+  }
+}
