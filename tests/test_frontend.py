@@ -84,6 +84,20 @@ async def test_home_renders_template(client):
     assert "openPlaylist(pl.id)" in response.text
     # Queue reflects the shuffled order.
     assert "queueTracks" in response.text
+    # Theme picker and the pre-paint theme script are present.
+    assert 'class="theme-picker"' in response.text
+    assert 'class="theme-mode-toggle"' in response.text
+    assert 'class="theme-select"' in response.text
+    assert "setTheme($event.target.value)" in response.text
+    assert "setThemeMode('dark')" in response.text
+    assert "setThemeMode('light')" in response.text
+    assert 'data-theme="catppuccin-dark"' in response.text
+    assert "tunevault.theme" in response.text
+    assert "tunevault.mode" in response.text
+    # Tables use .data-grid, not .grid, which would collide with Tailwind's
+    # display:grid utility and break table layout.
+    assert 'class="data-grid"' in response.text
+    assert 'class="grid"' not in response.text
 
 
 @pytest.mark.asyncio
@@ -145,6 +159,23 @@ async def test_app_js_has_artist_helpers(client):
     assert "setLetter(kind, letter) {" in body
     assert "letter: view.letter" in body
     assert 'letter: null' in body
+    # Theme helpers.
+    assert "const THEMES" in body
+    assert 'THEME_KEY = "tunevault.theme"' in body
+    assert 'THEME_MODE_KEY = "tunevault.mode"' in body
+    assert "loadThemeSelection()" in body
+    assert "applyTheme() {" in body
+    assert "setTheme(familyId) {" in body
+    assert "setThemeMode(mode) {" in body
+    for theme in (
+        "catppuccin-dark",
+        "catppuccin-light",
+        "tokyonight-dark",
+        "tokyonight-light",
+        "dracula-dark",
+        "dracula-light",
+    ):
+        assert theme in body
 
 
 @pytest.mark.asyncio
@@ -158,6 +189,27 @@ async def test_static_assets_served(client):
         response = await client.get(path)
         assert response.status_code == 200, path
         assert response.content
+
+
+@pytest.mark.asyncio
+async def test_theme_styles_are_built(client):
+    response = await client.get("/static/styles.css")
+    assert response.status_code == 200
+    body = response.text
+    # Every theme variant must be present in the committed build output.
+    for theme in (
+        "catppuccin-dark",
+        "catppuccin-light",
+        "tokyonight-dark",
+        "tokyonight-light",
+        "dracula-dark",
+        "dracula-light",
+    ):
+        assert f"data-theme={theme}" in body or f'data-theme="{theme}"' in body
+    assert "--color-base-100" in body
+    assert "--tv-muted" in body
+    assert ".theme-picker" in body
+    assert ".data-grid" in body
 
 
 @pytest.mark.asyncio

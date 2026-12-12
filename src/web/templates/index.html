@@ -40,6 +40,45 @@
                 Playlists
             </button>
         </nav>
+
+        <div class="theme-picker">
+            <label class="theme-picker-title" for="theme-select">
+                <lucide-icon name="palette" :size="15"></lucide-icon>
+                Theme
+            </label>
+            <div class="theme-mode-toggle" role="group" aria-label="Color mode">
+                <button
+                    type="button"
+                    class="theme-mode-btn"
+                    :class="{ active: themeMode === 'dark' }"
+                    :aria-pressed="themeMode === 'dark'"
+                    title="Dark mode"
+                    @click="setThemeMode('dark')"
+                >
+                    <lucide-icon name="moon" :size="15"></lucide-icon>
+                    Dark
+                </button>
+                <button
+                    type="button"
+                    class="theme-mode-btn"
+                    :class="{ active: themeMode === 'light' }"
+                    :aria-pressed="themeMode === 'light'"
+                    title="Light mode"
+                    @click="setThemeMode('light')"
+                >
+                    <lucide-icon name="sun" :size="15"></lucide-icon>
+                    Light
+                </button>
+            </div>
+            <select
+                id="theme-select"
+                class="theme-select"
+                :value="theme"
+                @change="setTheme($event.target.value)"
+            >
+                <option v-for="t in themes" :key="t.id" :value="t.id">[[ t.label ]]</option>
+            </select>
+        </div>
     </aside>
 
     <main class="content">
@@ -78,7 +117,7 @@
             <p v-else-if="views.tracks.error" class="error">Error: [[ views.tracks.error ]]</p>
             <p v-else-if="!views.tracks.items.length" class="muted">No tracks found.</p>
 
-            <table v-if="views.tracks.items.length" class="grid">
+            <table v-if="views.tracks.items.length" class="data-grid">
                 <thead>
                     <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                 </thead>
@@ -371,7 +410,7 @@
                 <p v-if="!(artistDetail.tracks || []).length" class="muted">
                     No tracks found.
                 </p>
-                <table v-else class="grid">
+                <table v-else class="data-grid">
                     <thead>
                         <tr><th>Title</th><th>Album</th><th>Time</th><th></th></tr>
                     </thead>
@@ -474,7 +513,7 @@
                     </div>
                 </header>
 
-                <table class="grid">
+                <table class="data-grid">
                     <thead>
                         <tr><th>#</th><th>Title</th><th>Artists</th><th></th></tr>
                     </thead>
@@ -579,7 +618,7 @@
             <p v-else-if="genreView.error" class="error">Error: [[ genreView.error ]]</p>
             <p v-else-if="!genreView.items.length" class="muted">No tracks in this genre.</p>
 
-            <table v-if="genreView.items.length" class="grid">
+            <table v-if="genreView.items.length" class="data-grid">
                 <thead>
                     <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                 </thead>
@@ -737,7 +776,7 @@
                     This playlist is empty — add the current queue to get started.
                 </p>
 
-                <table v-else class="grid">
+                <table v-else class="data-grid">
                     <thead>
                         <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                     </thead>
@@ -853,7 +892,7 @@
                 <p class="muted">Create one, or save your current queue as a playlist.</p>
             </div>
 
-            <table v-else class="grid">
+            <table v-else class="data-grid">
                 <thead>
                     <tr><th>Name</th><th>Description</th><th>Tracks</th></tr>
                 </thead>

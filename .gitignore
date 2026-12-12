@@ -1,9 +1,12 @@
 *.pyc
 __pycache__/
 *.json
+!package.json
+!package-lock.json
 .venv/
 .env
 *.db
 artwork/
+node_modules/
 .pytest_cache/
 .ruff_cache/
