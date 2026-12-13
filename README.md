@@ -68,22 +68,32 @@ will update existing tracks instead of creating duplicates.
 
 ## Themes
 
-The web UI ships with three theme families, each with a dark and light variant:
+The web UI ships with eight theme families, each with a dark and light variant:
 
 - Catppuccin — Mocha / Latte (default: Mocha)
 - Tokyo Night — Night / Day
 - Dracula — Dracula / Alucard
+- Emerald — forest (dark) / emerald (light)
+- Sunset — sunset (dark) / autumn (light)
+- Neon — synthwave (dark) / cupcake (light)
+- Coffee — coffee (dark) / caramellatte (light)
+- Nord — night (dark) / nord (light)
 
-Use the theme picker at the bottom of the sidebar to choose a family and toggle
-between dark and light. The selection is stored in `localStorage` and applied
-before the page paints, so reloads don't flash the default palette.
+Open **Settings** at the bottom of the sidebar to choose a theme family. A
+compact dark/light toggle at the top of the sidebar switches the current
+family's variant. The selection is stored in `localStorage` and applied before
+the page paints, so reloads don't flash the default palette.
 
-Themes are defined in `src/web/styles/tailwind.css` with daisyUI's
-`@plugin "daisyui/theme"` blocks. To add another theme:
+Catppuccin, Tokyo Night, and Dracula are custom palettes defined in
+`src/web/styles/tailwind.css`. The other families pair built-in daisyUI themes
+enabled in the same file.
 
-1. Add a theme block (or a dark/light pair) in `tailwind.css`.
-2. Add the theme IDs to `THEMES` in `src/web/static/app.js`.
-3. Add the IDs to the pre-paint map in `src/web/templates/base.html`.
+To add another theme:
+
+1. For a custom palette, add `@plugin "daisyui/theme"` blocks in
+   `tailwind.css`; for built-in themes, add their IDs to the `themes:` list.
+2. Add the family to `THEMES` in `src/web/static/app.js`.
+3. Add the family to the pre-paint map in `src/web/templates/base.html`.
 4. Run `npm run build:css` and commit the generated stylesheet.
 
 ## Frontend styles
