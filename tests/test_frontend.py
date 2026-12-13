@@ -15,15 +15,21 @@ async def test_home_renders_template(client):
     )
     # Lucide icon components replace the old emoji/glyph icons.
     assert '<lucide-icon name="audio-lines"' in response.text
-    assert '<lucide-icon name="house">' in response.text
+    assert '<lucide-icon name="music">' in response.text
     for glyph in ("🎵", "🏠", "💿", "🎼", "📃", "🔀", "⏮", "⏭", "🔊", "▶", "⏸", "‹", "›", "←"):
         assert glyph not in response.text
+    # Sidebar order: Albums, Artists, Songs.
+    assert response.text.index("goAlbums()") < response.text.index("goArtists()")
+    assert response.text.index("goArtists()") < response.text.index("goHome()")
+    assert "All Tracks" not in response.text
     # Sidebar nav + always-visible player with empty state.
     assert 'class="sidebar"' in response.text
     assert 'class="player"' in response.text
     assert "Nothing playing" in response.text
-    # Album grid + queue panel present.
+    # Album grid + queue panel present. Main cards show cover, title, artist.
     assert 'class="album-grid"' in response.text
+    assert "artistsOf(al) || 'Various artists'" in response.text
+    assert 'class="album-artist"' in response.text
     assert 'class="queue"' in response.text
     # Artists column headers present in track tables.
     assert "<th>Artists</th>" in response.text
@@ -240,6 +246,8 @@ async def test_theme_styles_are_built(client):
     assert ".theme-grid" in body
     assert ".theme-card" in body
     assert ".data-grid" in body
+    # Album grid tops out at five cards per row.
+    assert "repeat(5,minmax(0,1fr))" in body
 
 
 @pytest.mark.asyncio
