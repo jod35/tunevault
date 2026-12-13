@@ -2,7 +2,33 @@
 {% block content %}
 <div id="app">
     <aside class="sidebar">
-        <h1><lucide-icon name="audio-lines" :size="20"></lucide-icon> TuneVault</h1>
+        <div class="sidebar-head">
+            <h1><lucide-icon name="audio-lines" :size="20"></lucide-icon> TuneVault</h1>
+            <div class="mode-toggle" role="group" aria-label="Color mode">
+                <button
+                    type="button"
+                    class="mode-toggle-btn"
+                    :class="{ active: themeMode === 'dark' }"
+                    :aria-pressed="themeMode === 'dark'"
+                    title="Dark mode"
+                    aria-label="Dark mode"
+                    @click="setThemeMode('dark')"
+                >
+                    <lucide-icon name="moon" :size="16"></lucide-icon>
+                </button>
+                <button
+                    type="button"
+                    class="mode-toggle-btn"
+                    :class="{ active: themeMode === 'light' }"
+                    :aria-pressed="themeMode === 'light'"
+                    title="Light mode"
+                    aria-label="Light mode"
+                    @click="setThemeMode('light')"
+                >
+                    <lucide-icon name="sun" :size="16"></lucide-icon>
+                </button>
+            </div>
+        </div>
         <nav>
             <button
                 :class="{ active: view.kind === 'home' }"
@@ -41,43 +67,14 @@
             </button>
         </nav>
 
-        <div class="theme-picker">
-            <label class="theme-picker-title" for="theme-select">
-                <lucide-icon name="palette" :size="15"></lucide-icon>
-                Theme
-            </label>
-            <div class="theme-mode-toggle" role="group" aria-label="Color mode">
-                <button
-                    type="button"
-                    class="theme-mode-btn"
-                    :class="{ active: themeMode === 'dark' }"
-                    :aria-pressed="themeMode === 'dark'"
-                    title="Dark mode"
-                    @click="setThemeMode('dark')"
-                >
-                    <lucide-icon name="moon" :size="15"></lucide-icon>
-                    Dark
-                </button>
-                <button
-                    type="button"
-                    class="theme-mode-btn"
-                    :class="{ active: themeMode === 'light' }"
-                    :aria-pressed="themeMode === 'light'"
-                    title="Light mode"
-                    @click="setThemeMode('light')"
-                >
-                    <lucide-icon name="sun" :size="15"></lucide-icon>
-                    Light
-                </button>
-            </div>
-            <select
-                id="theme-select"
-                class="theme-select"
-                :value="theme"
-                @change="setTheme($event.target.value)"
+        <div class="sidebar-footer">
+            <button
+                :class="{ active: view.kind === 'settings' }"
+                @click="goSettings()"
             >
-                <option v-for="t in themes" :key="t.id" :value="t.id">[[ t.label ]]</option>
-            </select>
+                <lucide-icon name="settings"></lucide-icon>
+                Settings
+            </button>
         </div>
     </aside>
 
@@ -916,6 +913,93 @@
                     </tr>
                 </tbody>
             </table>
+        </section>
+
+        <!-- SETTINGS -->
+        <section v-else-if="view.kind === 'settings'" class="settings-page">
+            <div class="settings-head">
+                <h2>Settings</h2>
+                <p class="muted">Customize how TuneVault looks.</p>
+            </div>
+
+            <div class="settings-card">
+                <div class="settings-section">
+                    <div class="settings-section-head">
+                        <div>
+                            <h3>Appearance</h3>
+                            <p class="muted">Choose a color mode and theme family.</p>
+                        </div>
+                        <div class="theme-mode-toggle" role="group" aria-label="Color mode">
+                            <button
+                                type="button"
+                                class="theme-mode-btn"
+                                :class="{ active: themeMode === 'dark' }"
+                                :aria-pressed="themeMode === 'dark'"
+                                @click="setThemeMode('dark')"
+                            >
+                                <lucide-icon name="moon" :size="15"></lucide-icon>
+                                Dark
+                            </button>
+                            <button
+                                type="button"
+                                class="theme-mode-btn"
+                                :class="{ active: themeMode === 'light' }"
+                                :aria-pressed="themeMode === 'light'"
+                                @click="setThemeMode('light')"
+                            >
+                                <lucide-icon name="sun" :size="15"></lucide-icon>
+                                Light
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-section">
+                    <div class="settings-section-head">
+                        <div>
+                            <h3>Theme</h3>
+                            <p class="muted">Each family includes a tuned light and dark variant.</p>
+                        </div>
+                    </div>
+                    <div class="theme-grid">
+                        <button
+                            v-for="t in themes"
+                            :key="t.id"
+                            type="button"
+                            class="theme-card"
+                            :class="{ active: theme === t.id }"
+                            :aria-pressed="theme === t.id"
+                            @click="setTheme(t.id)"
+                        >
+                            <span class="theme-preview" aria-hidden="true">
+                                <span class="theme-preview-pane" :data-theme="t.light">
+                                    <span class="theme-swatch primary"></span>
+                                    <span class="theme-swatch secondary"></span>
+                                    <span class="theme-swatch accent"></span>
+                                </span>
+                                <span class="theme-preview-pane" :data-theme="t.dark">
+                                    <span class="theme-swatch primary"></span>
+                                    <span class="theme-swatch secondary"></span>
+                                    <span class="theme-swatch accent"></span>
+                                </span>
+                            </span>
+                            <span class="theme-preview-labels" aria-hidden="true">
+                                <span>Light</span>
+                                <span>Dark</span>
+                            </span>
+                            <span class="theme-card-meta">
+                                <strong>[[ t.label ]]</strong>
+                                <span class="muted">[[ t.description ]]</span>
+                            </span>
+                            <span
+                                v-if="theme === t.id"
+                                class="theme-card-check"
+                                aria-hidden="true"
+                            ><lucide-icon name="check" :size="12"></lucide-icon></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- PLAYLIST MODAL -->

@@ -13,7 +13,12 @@
                 var families = {
                     catppuccin: { dark: "catppuccin-dark", light: "catppuccin-light" },
                     tokyonight: { dark: "tokyonight-dark", light: "tokyonight-light" },
-                    dracula: { dark: "dracula-dark", light: "dracula-light" }
+                    dracula: { dark: "dracula-dark", light: "dracula-light" },
+                    emerald: { dark: "forest", light: "emerald" },
+                    sunset: { dark: "sunset", light: "autumn" },
+                    neon: { dark: "synthwave", light: "cupcake" },
+                    coffee: { dark: "coffee", light: "caramellatte" },
+                    nord: { dark: "night", light: "nord" }
                 };
                 var family = localStorage.getItem("tunevault.theme");
                 var mode = localStorage.getItem("tunevault.mode");
@@ -25,12 +30,12 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="/static/styles.css?v=3">
+    <link rel="stylesheet" href="/static/styles.css?v=4">
 </head>
 <body>
 {% block content %}{% endblock %}
 <script src="/static/vue.global.prod.js?v=3"></script>
 <script src="/static/lucide.min.js?v=3"></script>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

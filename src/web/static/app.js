@@ -64,12 +64,66 @@ const PAGE_SIZE_KEY = "tunevault.pageSize";
 // English alphabet used by the artist A–Z filter.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
-// Theme families; each has a dark and light daisyUI theme. Keep the inline
-// pre-paint map in base.html in sync with these IDs.
+// Theme families; each has a dark and light daisyUI theme. The first three are
+// custom palettes in tailwind.css; the rest pair built-in daisyUI themes. Keep
+// the inline pre-paint map in base.html in sync with these IDs.
 const THEMES = [
-    { id: "catppuccin", label: "Catppuccin", dark: "catppuccin-dark", light: "catppuccin-light" },
-    { id: "tokyonight", label: "Tokyo Night", dark: "tokyonight-dark", light: "tokyonight-light" },
-    { id: "dracula", label: "Dracula", dark: "dracula-dark", light: "dracula-light" },
+    {
+        id: "catppuccin",
+        label: "Catppuccin",
+        description: "Soft pastel purple",
+        dark: "catppuccin-dark",
+        light: "catppuccin-light",
+    },
+    {
+        id: "tokyonight",
+        label: "Tokyo Night",
+        description: "Deep blue nightscape",
+        dark: "tokyonight-dark",
+        light: "tokyonight-light",
+    },
+    {
+        id: "dracula",
+        label: "Dracula",
+        description: "Vivid purple and pink",
+        dark: "dracula-dark",
+        light: "dracula-light",
+    },
+    {
+        id: "emerald",
+        label: "Emerald",
+        description: "Fresh green with forest depth",
+        dark: "forest",
+        light: "emerald",
+    },
+    {
+        id: "sunset",
+        label: "Sunset",
+        description: "Warm amber and burnt orange",
+        dark: "sunset",
+        light: "autumn",
+    },
+    {
+        id: "neon",
+        label: "Neon",
+        description: "Playful pink with synthwave glow",
+        dark: "synthwave",
+        light: "cupcake",
+    },
+    {
+        id: "coffee",
+        label: "Coffee",
+        description: "Creamy latte and dark roast",
+        dark: "coffee",
+        light: "caramellatte",
+    },
+    {
+        id: "nord",
+        label: "Nord",
+        description: "Cool arctic blue-gray",
+        dark: "night",
+        light: "nord",
+    },
 ];
 const THEME_KEY = "tunevault.theme";
 const THEME_MODE_KEY = "tunevault.mode";
@@ -358,6 +412,9 @@ const app = createApp({
             if (hash.startsWith("#/playlists")) {
                 return { kind: "playlists", id: null };
             }
+            if (hash.startsWith("#/settings")) {
+                return { kind: "settings", id: null };
+            }
             return { kind: "home", id: null };
         },
         async applyRoute() {
@@ -408,6 +465,9 @@ const app = createApp({
         },
         goPlaylists() {
             window.location.hash = "#/playlists";
+        },
+        goSettings() {
+            window.location.hash = "#/settings";
         },
 
         // ---------- data loading ----------
