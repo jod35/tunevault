@@ -31,11 +31,11 @@
         </div>
         <nav>
             <button
-                :class="{ active: view.kind === 'home' }"
-                @click="goHome()"
+                :class="{ active: view.kind === 'albums' }"
+                @click="goAlbums()"
             >
-                <lucide-icon name="house"></lucide-icon>
-                All Tracks
+                <lucide-icon name="disc-3"></lucide-icon>
+                Albums
             </button>
             <button
                 :class="{ active: view.kind === 'artists' || view.kind === 'artist' }"
@@ -45,11 +45,11 @@
                 Artists
             </button>
             <button
-                :class="{ active: view.kind === 'albums' }"
-                @click="goAlbums()"
+                :class="{ active: view.kind === 'home' }"
+                @click="goHome()"
             >
-                <lucide-icon name="disc-3"></lucide-icon>
-                Albums
+                <lucide-icon name="music"></lucide-icon>
+                Songs
             </button>
             <button
                 :class="{ active: view.kind === 'genres' || view.kind === 'genre' }"
@@ -79,7 +79,7 @@
     </aside>
 
     <main class="content">
-        <!-- ALL TRACKS (Home) -->
+        <!-- SONGS (Home) -->
         <section v-if="view.kind === 'home'">
             <div class="toolbar">
                 <input
@@ -251,12 +251,12 @@
                         class="album-cover"
                         :src="`/albums/${al.id}/artwork`"
                         alt=""
+                        loading="lazy"
                         @error="evt => evt.target.style.visibility = 'hidden'"
                     >
                     <div class="album-meta">
                         <strong>[[ al.title ]]</strong>
-                        <span class="muted">[[ al.release_type ]] · [[ al.release_date || '—' ]]</span>
-                        <span class="muted">[[ (al.tracks || []).length ]] tracks</span>
+                        <span class="album-artist">[[ artistsOf(al) || 'Various artists' ]]</span>
                     </div>
                 </div>
             </div>
