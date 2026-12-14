@@ -170,16 +170,26 @@
                             <span v-else>—</span>
                         </td>
                         <td class="track-actions">
-                            <button
-                                class="enqueue-btn"
-                                :class="{ queued: isQueued(t) }"
-                                :disabled="isQueued(t)"
-                                :title="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                @click.stop="enqueue(t)"
-                            >
-                                <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
-                            </button>
+                            <div class="row-actions">
+                                <button
+                                    class="playlist-add-btn"
+                                    title="Add to playlist"
+                                    aria-label="Add to playlist"
+                                    @click.stop="openAddToPlaylist(t)"
+                                >
+                                    <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                </button>
+                                <button
+                                    class="enqueue-btn"
+                                    :class="{ queued: isQueued(t) }"
+                                    :disabled="isQueued(t)"
+                                    :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    @click.stop="enqueue(t)"
+                                >
+                                    <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
@@ -451,16 +461,26 @@
                             </td>
                             <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
                             <td class="track-actions">
-                                <button
-                                    class="enqueue-btn"
-                                    :class="{ queued: isQueued(t) }"
-                                    :disabled="isQueued(t)"
-                                    :title="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                    :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                    @click.stop="enqueue(t)"
-                                >
-                                    <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
-                                </button>
+                                <div class="row-actions">
+                                    <button
+                                        class="playlist-add-btn"
+                                        title="Add to playlist"
+                                        aria-label="Add to playlist"
+                                        @click.stop="openAddToPlaylist(t)"
+                                    >
+                                        <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                    </button>
+                                    <button
+                                        class="enqueue-btn"
+                                        :class="{ queued: isQueued(t) }"
+                                        :disabled="isQueued(t)"
+                                        :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                        :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                        @click.stop="enqueue(t)"
+                                    >
+                                        <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     </tbody>
@@ -560,16 +580,26 @@
                                 <span v-else>—</span>
                             </td>
                             <td class="track-actions">
-                                <button
-                                    class="enqueue-btn"
-                                    :class="{ queued: isQueued(t) }"
-                                    :disabled="isQueued(t)"
-                                    :title="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                    :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                    @click.stop="enqueue(t)"
-                                >
-                                    <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
-                                </button>
+                                <div class="row-actions">
+                                    <button
+                                        class="playlist-add-btn"
+                                        title="Add to playlist"
+                                        aria-label="Add to playlist"
+                                        @click.stop="openAddToPlaylist(t)"
+                                    >
+                                        <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                    </button>
+                                    <button
+                                        class="enqueue-btn"
+                                        :class="{ queued: isQueued(t) }"
+                                        :disabled="isQueued(t)"
+                                        :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                        :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                        @click.stop="enqueue(t)"
+                                    >
+                                        <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     </tbody>
@@ -671,16 +701,26 @@
                             <span v-else>—</span>
                         </td>
                         <td class="track-actions">
-                            <button
-                                class="enqueue-btn"
-                                :class="{ queued: isQueued(t) }"
-                                :disabled="isQueued(t)"
-                                :title="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                @click.stop="enqueue(t)"
-                            >
-                                <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
-                            </button>
+                            <div class="row-actions">
+                                <button
+                                    class="playlist-add-btn"
+                                    title="Add to playlist"
+                                    aria-label="Add to playlist"
+                                    @click.stop="openAddToPlaylist(t)"
+                                >
+                                    <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                </button>
+                                <button
+                                    class="enqueue-btn"
+                                    :class="{ queued: isQueued(t) }"
+                                    :disabled="isQueued(t)"
+                                    :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                    @click.stop="enqueue(t)"
+                                >
+                                    <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
@@ -844,6 +884,14 @@
                                         title="Move down"
                                         aria-label="Move down"
                                     ><lucide-icon name="chevron-down" :size="16"></lucide-icon></button>
+                                    <button
+                                        class="playlist-add-btn"
+                                        title="Add to playlist"
+                                        aria-label="Add to playlist"
+                                        @click.stop="openAddToPlaylist(t)"
+                                    >
+                                        <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                    </button>
                                     <button
                                         class="enqueue-btn"
                                         :class="{ queued: isQueued(t) }"
@@ -1027,6 +1075,12 @@
                 <p v-if="playlistModalMode === 'save-queue'" class="muted">
                     Save the current queue order as a playlist.
                 </p>
+                <p
+                    v-if="playlistModalMode === 'create' && playlistModalPendingTrack"
+                    class="muted"
+                >
+                    “[[ playlistModalPendingTrack.title ]]” will be added to this playlist.
+                </p>
                 <p v-if="playlistModalMode === 'delete'" class="muted">
                     Delete “[[ playlistModalName ]]”? Tracks stay in your library.
                 </p>
@@ -1060,6 +1114,79 @@
                     >
                         [[ playlistModalSaving ? (playlistModalMode === 'delete' ? 'Deleting…' : 'Saving…') : playlistModalSubmitLabel ]]
                     </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADD TO PLAYLIST MODAL -->
+        <div
+            v-if="addToPlaylistOpen"
+            class="playlist-backdrop"
+            @click.self="closeAddToPlaylist()"
+        >
+            <div
+                class="playlist-modal add-to-playlist-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Add to playlist"
+            >
+                <button
+                    type="button"
+                    class="lyrics-close"
+                    @click="closeAddToPlaylist()"
+                    aria-label="Close"
+                    title="Close"
+                >
+                    <lucide-icon name="x"></lucide-icon>
+                </button>
+                <h3>Add to playlist</h3>
+                <p v-if="addToPlaylistTrack" class="muted add-to-playlist-track">
+                    <strong>[[ addToPlaylistTrack.title ]]</strong>
+                    <span v-if="artistsOf(addToPlaylistTrack)">
+                        · [[ artistsOf(addToPlaylistTrack) ]]
+                    </span>
+                </p>
+                <p v-if="playlistsLoading" class="muted">Loading playlists…</p>
+                <p v-else-if="playlistsError" class="error">
+                    Error: [[ playlistsError ]]
+                </p>
+                <p v-else-if="!addToPlaylistChoices.length" class="muted">
+                    <template v-if="playlists.length">
+                        This track is already in the only playlist.
+                    </template>
+                    <template v-else>
+                        No playlists yet — create one to add this track.
+                    </template>
+                </p>
+                <ul v-else class="playlist-picker">
+                    <li v-for="pl in addToPlaylistChoices" :key="pl.id">
+                        <button
+                            type="button"
+                            :disabled="!!addToPlaylistSavingId"
+                            @click="addTrackToPlaylist(pl)"
+                        >
+                            <span class="playlist-cover small" aria-hidden="true">
+                                <lucide-icon name="list-music" :size="16"></lucide-icon>
+                            </span>
+                            <span class="playlist-pick-meta">
+                                <strong>[[ pl.name ]]</strong>
+                                <span class="muted">[[ countLabel(pl.track_count, 'track') ]]</span>
+                            </span>
+                            <lucide-icon name="plus" :size="16"></lucide-icon>
+                        </button>
+                    </li>
+                </ul>
+                <p v-if="addToPlaylistError" class="error">
+                    Error: [[ addToPlaylistError ]]
+                </p>
+                <div class="modal-actions">
+                    <button
+                        class="primary-btn create-playlist-btn"
+                        @click="createPlaylistForTrack()"
+                    >
+                        New playlist
+                    </button>
+                    <button @click="closeAddToPlaylist()">Cancel</button>
                 </div>
             </div>
         </div>
@@ -1111,6 +1238,10 @@
             </li>
         </ul>
     </aside>
+
+    <div v-if="toast" class="app-toast" role="status" aria-live="polite">
+        [[ toast ]]
+    </div>
 
     <audio
         ref="audio"

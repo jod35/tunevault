@@ -45,9 +45,10 @@ artists and albums on re-import.
 
 Playlists let you save queues of tracks for later. Create empty playlists, save
 the current playback queue as a playlist (use the "+" button in the Queue
-panel), add the queue to an existing playlist, reorder or remove tracks, and
-rename or delete playlists. Playlists are persistent and stored in the database;
-they are only removed when you delete them.
+panel), add the queue to an existing playlist, add a single track from any
+track row by choosing a playlist from the picker, reorder or remove tracks, and
+rename or delete playlists. Playlists are persistent and stored in the
+database; they are only removed when you delete them.
 
 ## Import your library
 
