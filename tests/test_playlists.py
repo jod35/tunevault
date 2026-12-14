@@ -90,6 +90,30 @@ async def test_add_tracks_skips_duplicates(client, session):
 
 
 @pytest.mark.asyncio
+async def test_add_single_track_is_idempotent(client, session):
+    a = await _create_track(session, "A", "/m/a.mp3")
+    b = await _create_track(session, "B", "/m/b.mp3")
+    playlist = (
+        await client.post("/playlists", json={"name": "Mix", "track_ids": [str(a.id)]})
+    ).json()
+
+    r = await client.post(
+        f"/playlists/{playlist['id']}/tracks",
+        json={"track_ids": [str(b.id)]},
+    )
+    assert r.status_code == 200
+    assert r.json()["track_count"] == 2
+
+    # Adding the same single track again does not duplicate it.
+    r = await client.post(
+        f"/playlists/{playlist['id']}/tracks",
+        json={"track_ids": [str(b.id)]},
+    )
+    assert r.status_code == 200
+    assert r.json()["track_count"] == 2
+
+
+@pytest.mark.asyncio
 async def test_remove_track_and_reorder(client, session):
     a = await _create_track(session, "A", "/m/a.mp3")
     b = await _create_track(session, "B", "/m/b.mp3")

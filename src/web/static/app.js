@@ -281,6 +281,13 @@ const app = createApp({
             playlistModalDescription: "",
             playlistModalError: null,
             playlistModalSaving: false,
+            playlistModalPendingTrack: null,
+            addToPlaylistOpen: false,
+            addToPlaylistTrack: null,
+            addToPlaylistSavingId: null,
+            addToPlaylistError: null,
+            toast: null,
+            toastTimer: null,
             currentTrack: null,
             playedList: [],
             isShuffled: false,
@@ -305,7 +312,9 @@ const app = createApp({
             if (e.key !== "Escape") {
                 return;
             }
-            if (this.playlistModalOpen) {
+            if (this.addToPlaylistOpen) {
+                this.closeAddToPlaylist();
+            } else if (this.playlistModalOpen) {
                 this.closePlaylistModal();
             } else if (this.lyricsOpen) {
                 this.closeLyrics();
@@ -346,6 +355,11 @@ const app = createApp({
                 return "Save";
             }
             return "Create";
+        },
+        addToPlaylistChoices() {
+            const currentPlaylistId =
+                this.view.kind === "playlist" ? this.view.id : null;
+            return this.playlists.filter((pl) => pl.id !== currentPlaylistId);
         },
     },
     watch: {
@@ -418,6 +432,9 @@ const app = createApp({
             return { kind: "home", id: null };
         },
         async applyRoute() {
+            if (this.addToPlaylistOpen) {
+                this.closeAddToPlaylist();
+            }
             if (this.playlistModalOpen) {
                 this.closePlaylistModal();
             }
@@ -709,6 +726,7 @@ const app = createApp({
             this.playlistModalName = "";
             this.playlistModalDescription = "";
             this.playlistModalError = null;
+            this.playlistModalPendingTrack = null;
             this.playlistModalOpen = true;
         },
         openEditPlaylist(playlist) {
@@ -717,6 +735,7 @@ const app = createApp({
             this.playlistModalName = playlist.name;
             this.playlistModalDescription = playlist.description || "";
             this.playlistModalError = null;
+            this.playlistModalPendingTrack = null;
             this.playlistModalOpen = true;
         },
         openDeletePlaylist(playlist) {
@@ -725,10 +744,69 @@ const app = createApp({
             this.playlistModalName = playlist.name;
             this.playlistModalDescription = "";
             this.playlistModalError = null;
+            this.playlistModalPendingTrack = null;
             this.playlistModalOpen = true;
+        },
+        openAddToPlaylist(track) {
+            this.addToPlaylistTrack = track;
+            this.addToPlaylistSavingId = null;
+            this.addToPlaylistError = null;
+            this.addToPlaylistOpen = true;
+            this.loadPlaylists();
+        },
+        closeAddToPlaylist() {
+            this.addToPlaylistOpen = false;
+            this.addToPlaylistTrack = null;
+            this.addToPlaylistSavingId = null;
+            this.addToPlaylistError = null;
+        },
+        createPlaylistForTrack() {
+            const track = this.addToPlaylistTrack;
+            if (!track) {
+                return;
+            }
+            this.closeAddToPlaylist();
+            this.openCreatePlaylist();
+            this.playlistModalPendingTrack = track;
+        },
+        async addTrackToPlaylist(playlist) {
+            if (!this.addToPlaylistTrack || this.addToPlaylistSavingId) {
+                return;
+            }
+            const track = this.addToPlaylistTrack;
+            const before = playlist.track_count || 0;
+            this.addToPlaylistSavingId = playlist.id;
+            this.addToPlaylistError = null;
+            try {
+                const res = await fetch(`${API.playlists}/${playlist.id}/tracks`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ track_ids: [track.id] }),
+                });
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                const updated = await res.json();
+                const added = Math.max(0, updated.track_count - before);
+                await this.loadPlaylists();
+                if (this.playlistDetail && this.playlistDetail.id === playlist.id) {
+                    await this.loadPlaylistDetail(playlist.id);
+                }
+                this.closeAddToPlaylist();
+                this.showToast(
+                    added
+                        ? `Added “${track.title}” to “${playlist.name}”.`
+                        : `“${track.title}” is already in “${playlist.name}”.`
+                );
+            } catch (err) {
+                this.addToPlaylistError = err.message;
+            } finally {
+                this.addToPlaylistSavingId = null;
+            }
         },
         closePlaylistModal() {
             this.playlistModalOpen = false;
+            this.playlistModalPendingTrack = null;
         },
         async submitPlaylistModal() {
             if (this.playlistModalSaving) {
@@ -745,6 +823,7 @@ const app = createApp({
                 this.playlistModalError = "Name is required.";
                 return;
             }
+            const pendingTrack = this.playlistModalPendingTrack;
             this.playlistModalSaving = true;
             this.playlistModalError = null;
             try {
@@ -772,7 +851,7 @@ const app = createApp({
                         body: JSON.stringify({
                             name,
                             description: this.playlistModalDescription,
-                            track_ids: [],
+                            track_ids: pendingTrack ? [pendingTrack.id] : [],
                         }),
                     });
                     if (!res.ok) {
@@ -781,6 +860,11 @@ const app = createApp({
                     const created = await res.json();
                     await this.loadPlaylists();
                     this.closePlaylistModal();
+                    if (pendingTrack) {
+                        this.showToast(
+                            `Created “${created.name}” with “${pendingTrack.title}”.`
+                        );
+                    }
                     this.openPlaylist(created.id);
                     return;
                 }
@@ -799,6 +883,7 @@ const app = createApp({
             this.playlistModalName = "";
             this.playlistModalDescription = "";
             this.playlistModalError = null;
+            this.playlistModalPendingTrack = null;
             this.playlistModalOpen = true;
         },
         async submitSaveQueue() {
@@ -944,6 +1029,16 @@ const app = createApp({
         },
         countLabel(count, singular) {
             return `${count} ${singular}${count === 1 ? "" : "s"}`;
+        },
+        showToast(message) {
+            this.toast = message;
+            if (this.toastTimer) {
+                clearTimeout(this.toastTimer);
+            }
+            this.toastTimer = setTimeout(() => {
+                this.toast = null;
+                this.toastTimer = null;
+            }, 3500);
         },
 
         // ---------- artwork ----------

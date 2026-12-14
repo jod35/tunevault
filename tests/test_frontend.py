@@ -77,6 +77,11 @@ async def test_home_renders_template(client):
     # Enqueue controls are present on every track row.
     assert response.text.count('class="enqueue-btn"') == 5
     assert "enqueue(t)" in response.text
+    # Single-track playlist controls are present on every track row.
+    assert response.text.count('class="playlist-add-btn"') == 5
+    assert "openAddToPlaylist(t)" in response.text
+    assert "Add to playlist" in response.text
+    assert 'class="playlist-picker"' in response.text
     # Playlist views, queue save, and modal are present.
     assert "<th>Description</th>" in response.text
     assert 'class="playlist-head"' in response.text
@@ -140,6 +145,14 @@ async def test_app_js_has_artwork_helpers(client):
     assert "deletePlaylist(playlist) {" in body
     assert "playlistBannerStyle(playlist) {" in body
     assert "playlistModalTitle() {" in body
+    # Single-track playlist picker.
+    assert "openAddToPlaylist(track) {" in body
+    assert "closeAddToPlaylist() {" in body
+    assert "addTrackToPlaylist(playlist) {" in body
+    assert "createPlaylistForTrack() {" in body
+    assert "addToPlaylistChoices() {" in body
+    assert "playlistModalPendingTrack" in body
+    assert "showToast(message) {" in body
 
 
 @pytest.mark.asyncio
@@ -246,6 +259,9 @@ async def test_theme_styles_are_built(client):
     assert ".theme-grid" in body
     assert ".theme-card" in body
     assert ".data-grid" in body
+    assert ".playlist-add-btn" in body
+    assert ".playlist-picker" in body
+    assert ".app-toast" in body
     # Album grid tops out at five cards per row.
     assert "repeat(5,minmax(0,1fr))" in body
 
