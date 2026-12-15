@@ -35,6 +35,7 @@ def _to_read(playlist, count=None) -> PlaylistRead:
         created_at=playlist.created_at,
         updated_at=playlist.updated_at,
         track_count=count,
+        cover_album_id=getattr(playlist, "cover_album_id", None),
     )
 
 
@@ -46,6 +47,7 @@ def _to_detail(playlist, tracks) -> PlaylistDetail:
         created_at=playlist.created_at,
         updated_at=playlist.updated_at,
         track_count=len(tracks),
+        cover_album_id=tracks[0].album_id if tracks else None,
         tracks=[track_to_read(t) for t in tracks],
     )
 

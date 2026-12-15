@@ -7,10 +7,11 @@ from src.api.v1.tracks.service import _LOAD as TRACK_LOAD
 from src.api.v1.tracks.service import TrackService
 
 
-async def _create_track(session, title, path):
+async def _create_track(session, title, path, album_id=None):
     service = TrackService(session, load=list(TRACK_LOAD))
     track = await service.create(
-        TrackCreate(title=title, file_path=path).model_dump(), auto_commit=True
+        TrackCreate(title=title, file_path=path, album_id=album_id).model_dump(),
+        auto_commit=True,
     )
     return track
 
@@ -33,8 +34,13 @@ async def test_create_playlist_with_ordered_tracks(client, session):
 
 @pytest.mark.asyncio
 async def test_list_playlists_with_counts(client, session):
-    a = await _create_track(session, "A", "/m/a.mp3")
-    await client.post("/playlists", json={"name": "Mix", "track_ids": [str(a.id)]})
+    first_album = (await client.post("/albums", json={"title": "First"})).json()
+    second_album = (await client.post("/albums", json={"title": "Second"})).json()
+    a = await _create_track(session, "A", "/m/a.mp3", album_id=first_album["id"])
+    b = await _create_track(session, "B", "/m/b.mp3", album_id=second_album["id"])
+    await client.post(
+        "/playlists", json={"name": "Mix", "track_ids": [str(b.id), str(a.id)]}
+    )
     await client.post("/playlists", json={"name": "Empty"})
 
     r = await client.get("/playlists")
@@ -42,8 +48,11 @@ async def test_list_playlists_with_counts(client, session):
     body = r.json()
     assert [p["name"] for p in body] == ["Empty", "Mix"]
     by_name = {p["name"]: p for p in body}
-    assert by_name["Mix"]["track_count"] == 1
+    assert by_name["Mix"]["track_count"] == 2
     assert by_name["Empty"]["track_count"] == 0
+    # The first track's album supplies the playlist cover.
+    assert by_name["Mix"]["cover_album_id"] == second_album["id"]
+    assert by_name["Empty"]["cover_album_id"] is None
     assert "tracks" not in by_name["Mix"]
 
 

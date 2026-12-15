@@ -50,6 +50,10 @@ track row by choosing a playlist from the picker, reorder or remove tracks, and
 rename or delete playlists. Playlists are persistent and stored in the
 database; they are only removed when you delete them.
 
+List pages can switch between the table view and a card grid using the
+List/Cards toggle next to each list. The choice is global and remembered across
+pages and reloads.
+
 ## Import your library
 
 Scanning and importing is an explicit step:
