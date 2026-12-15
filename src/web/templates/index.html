@@ -82,11 +82,11 @@
         <!-- SONGS (Home) -->
         <section v-if="view.kind === 'home'">
             <div class="toolbar">
-                <input
+                <search-field
                     v-model="views.tracks.search"
                     placeholder="Search tracks…"
-                    @input="search('tracks')"
-                >
+                    @search="search('tracks')"
+                ></search-field>
             </div>
 
             <div class="filter-row">
@@ -242,11 +242,11 @@
         <!-- ALBUMS GRID -->
         <section v-else-if="view.kind === 'albums'">
             <div class="toolbar">
-                <input
+                <search-field
                     v-model="views.albums.search"
                     placeholder="Search albums…"
-                    @input="search('albums')"
-                >
+                    @search="search('albums')"
+                ></search-field>
             </div>
 
             <div class="alphabet-filter" role="group" aria-label="Filter albums by first letter">
@@ -318,11 +318,11 @@
         <!-- ARTISTS GRID -->
         <section v-else-if="view.kind === 'artists'">
             <div class="toolbar">
-                <input
+                <search-field
                     v-model="views.artists.search"
                     placeholder="Search artists…"
-                    @input="search('artists')"
-                >
+                    @search="search('artists')"
+                ></search-field>
             </div>
 
             <div class="alphabet-filter" role="group" aria-label="Filter artists by first letter">
@@ -702,11 +702,11 @@
             <h2>[[ activeGenreName ]]</h2>
 
             <div class="toolbar">
-                <input
+                <search-field
                     v-model="genreView.search"
                     placeholder="Search in genre…"
-                    @input="genreSearch()"
-                >
+                    @search="genreSearch()"
+                ></search-field>
                 <view-toggle
                     v-if="genreView.items.length"
                     v-model="layoutModel"

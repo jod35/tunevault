@@ -445,6 +445,42 @@
     @apply cursor-not-allowed opacity-40;
   }
 
+  /* Search field with an inline clear button pinned to the right edge. */
+  .search-field {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 160px;
+  }
+
+  .search-field input {
+    width: 100%;
+    padding-right: 2.2rem;
+  }
+
+  .search-field .search-clear {
+    position: absolute;
+    top: 50%;
+    right: 0.4rem;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--tv-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .search-field .search-clear:hover {
+    @apply bg-base-300 text-base-content;
+  }
+
   /* ---------- List / card layout toggle ---------- */
   .view-toggle {
     @apply inline-flex flex-none items-center gap-[0.2rem] rounded-lg border border-base-300 bg-base-200;
