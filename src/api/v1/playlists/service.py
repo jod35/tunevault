@@ -63,14 +63,29 @@ class PlaylistService(SQLAlchemyAsyncRepositoryService[Playlist]):
             .correlate(Playlist)
             .scalar_subquery()
         )
+        # Artwork for list cards comes from the album of the first track.
+        cover_album_id = (
+            select(Track.album_id)
+            .join(PlaylistTrack, PlaylistTrack.track_id == Track.id)
+            .where(PlaylistTrack.playlist_id == Playlist.id)
+            .order_by(PlaylistTrack.position, Track.id)
+            .limit(1)
+            .correlate(Playlist)
+            .scalar_subquery()
+        )
         stmt = (
-            select(Playlist, func.coalesce(track_count, 0).label("track_count"))
+            select(
+                Playlist,
+                func.coalesce(track_count, 0).label("track_count"),
+                cover_album_id.label("cover_album_id"),
+            )
             .order_by(Playlist.name)
         )
         rows = (await self.repository.session.execute(stmt)).all()
         playlists = []
-        for playlist, count in rows:
+        for playlist, count, cover in rows:
             playlist.track_count = count
+            playlist.cover_album_id = cover
             playlists.append(playlist)
         return playlists
 

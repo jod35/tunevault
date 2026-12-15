@@ -27,6 +27,8 @@ class PlaylistRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     track_count: int = 0
+    # Album to use for playlist artwork; the first track's album, when present.
+    cover_album_id: UUID | None = None
 
 
 class PlaylistDetail(PlaylistRead):
