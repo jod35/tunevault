@@ -48,8 +48,9 @@ async def test_home_renders_template(client):
     assert 'class="queue-cover"' in response.text
     assert 'class="queue-playing"' in response.text
     assert 'class="player-cover"' in response.text
-    # Lyric modal + player + queue + 5 track lists + playlist header cover.
-    assert response.text.count('@error="onArtworkError"') == 9
+    # Lyric modal + player + queue + 5 track lists + playlist header cover,
+    # plus the playlist card cover.
+    assert response.text.count('@error="onArtworkError"') == 10
     # Clickable player opens the lyric modal.
     assert 'class="p-now"' in response.text
     assert "openLyrics()" in response.text
@@ -72,6 +73,14 @@ async def test_home_renders_template(client):
     assert "setLetter('tracks'," in response.text
     assert "setLetter('albums'," in response.text
     assert "setLetter('artists'," in response.text
+    # The Songs layout toggle sits in the A-Z filter row, right-aligned.
+    home_section = response.text.split("<!-- SONGS (Home) -->")[1].split(
+        "<!-- ALBUMS GRID -->"
+    )[0]
+    assert 'class="filter-row"' in home_section
+    assert home_section.index('class="alphabet-filter"') < home_section.index(
+        "<view-toggle"
+    )
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
     # Enqueue controls are present on every track row.
@@ -89,10 +98,18 @@ async def test_home_renders_template(client):
     assert "saveCurrentQueue()" in response.text
     assert 'class="queue-save"' in response.text
     assert 'class="playlist-modal"' in response.text
-    # Playlists list is a track-style table, not cards.
-    assert 'class="playlist-grid"' not in response.text
-    assert 'class="playlist-card"' not in response.text
+    # Playlists list supports both table and card layouts.
+    assert 'class="playlist-grid"' in response.text
+    assert 'class="playlist-card"' in response.text
     assert "openPlaylist(pl.id)" in response.text
+    # Every list page has a list/card layout toggle.
+    assert response.text.count("<view-toggle") == 6
+    assert 'v-model="layoutModel"' in response.text
+    assert response.text.count('class="track-grid"') == 5
+    assert response.text.count("<track-card") == 5
+    # Card view keeps the playlist reorder/remove actions.
+    assert "reorderable" in response.text
+    assert "@remove=\"removeTrackFromPlaylist(t)\"" in response.text
     # Queue reflects the shuffled order.
     assert "queueTracks" in response.text
     # Top mode toggle, Settings page, and theme grid are present.
@@ -153,6 +170,16 @@ async def test_app_js_has_artwork_helpers(client):
     assert "addToPlaylistChoices() {" in body
     assert "playlistModalPendingTrack" in body
     assert "showToast(message) {" in body
+    # Global list/card layout preference.
+    assert 'LAYOUT_KEY = "tunevault.layout"' in body
+    assert "loadLayout()" in body
+    assert "layout: loadLayout()," in body
+    assert "layoutModel: {" in body
+    assert "const ViewToggle = {" in body
+    assert "const TrackCard = {" in body
+    assert "isActive(track) {" in body
+    assert "playlistListArtwork(playlist) {" in body
+    assert "components: { LucideIcon, ViewToggle, TrackCard }," in body
 
 
 @pytest.mark.asyncio
@@ -262,6 +289,12 @@ async def test_theme_styles_are_built(client):
     assert ".playlist-add-btn" in body
     assert ".playlist-picker" in body
     assert ".app-toast" in body
+    assert ".view-toggle" in body
+    assert ".track-grid" in body
+    assert ".track-card" in body
+    assert ".card-action-btn" in body
+    assert ".playlist-grid" in body
+    assert ".playlist-card" in body
     # Album grid tops out at five cards per row.
     assert "repeat(5,minmax(0,1fr))" in body
 

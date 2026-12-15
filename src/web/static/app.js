@@ -61,6 +61,12 @@ const PAGE_SIZES = [25, 50, 100];
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_KEY = "tunevault.pageSize";
 
+// List pages can render as tables or cards. One global preference is shared by
+// every list and remembered across reloads.
+const LAYOUT_KEY = "tunevault.layout";
+const LAYOUTS = ["list", "cards"];
+const DEFAULT_LAYOUT = "list";
+
 // English alphabet used by the artist A–Z filter.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
@@ -133,6 +139,15 @@ const DEFAULT_THEME_MODE = "dark";
 function loadPageSize() {
     const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
     return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
+}
+
+function loadLayout() {
+    try {
+        const stored = window.localStorage.getItem(LAYOUT_KEY);
+        return LAYOUTS.includes(stored) ? stored : DEFAULT_LAYOUT;
+    } catch (err) {
+        return DEFAULT_LAYOUT;
+    }
 }
 
 function loadThemeSelection() {
@@ -241,10 +256,194 @@ function shuffleAround(array, firstId) {
     return [array.find((t) => t.id === firstId), ...shuffle(rest)].filter(Boolean);
 }
 
+const ViewToggle = {
+    props: {
+        modelValue: { type: String, default: DEFAULT_LAYOUT },
+    },
+    emits: ["update:modelValue"],
+    components: { LucideIcon },
+    delimiters: ["[[", "]]"],
+    template: `
+        <div class="view-toggle" role="group" aria-label="Layout">
+            <button
+                type="button"
+                class="view-toggle-btn"
+                :class="{ active: modelValue === 'list' }"
+                :aria-pressed="modelValue === 'list'"
+                title="List view"
+                aria-label="List view"
+                @click="$emit('update:modelValue', 'list')"
+            >
+                <lucide-icon name="list" :size="16"></lucide-icon>
+            </button>
+            <button
+                type="button"
+                class="view-toggle-btn"
+                :class="{ active: modelValue === 'cards' }"
+                :aria-pressed="modelValue === 'cards'"
+                title="Card view"
+                aria-label="Card view"
+                @click="$emit('update:modelValue', 'cards')"
+            >
+                <lucide-icon name="layout-grid" :size="16"></lucide-icon>
+            </button>
+        </div>
+    `,
+};
+
+const TrackCard = {
+    components: { LucideIcon },
+    delimiters: ["[[", "]]"],
+    props: {
+        track: { type: Object, required: true },
+        active: { type: Boolean, default: false },
+        queued: { type: Boolean, default: false },
+        showArtists: { type: Boolean, default: true },
+        showAlbum: { type: Boolean, default: true },
+        showDuration: { type: Boolean, default: false },
+        showNumber: { type: Boolean, default: false },
+        reorderable: { type: Boolean, default: false },
+        canMoveUp: { type: Boolean, default: false },
+        canMoveDown: { type: Boolean, default: false },
+    },
+    emits: [
+        "play",
+        "add-to-playlist",
+        "enqueue",
+        "open-artist",
+        "open-album",
+        "move",
+        "remove",
+    ],
+    methods: {
+        artwork(track) {
+            if (!track) {
+                return null;
+            }
+            const albumId = track.album_id || (track.album && track.album.id);
+            return albumId ? `/albums/${albumId}/artwork` : null;
+        },
+        onArtworkError(event) {
+            event.target.src = FALLBACK_ARTWORK;
+        },
+        durationLabel(track) {
+            return track.duration != null
+                ? formatTime(Number(track.duration))
+                : "—";
+        },
+    },
+    template: `
+        <article class="track-card" :class="{ active }">
+            <div class="track-card-art">
+                <lucide-icon name="disc-3" :size="38"></lucide-icon>
+                <img
+                    v-if="artwork(track)"
+                    :src="artwork(track)"
+                    alt=""
+                    loading="lazy"
+                    @error="onArtworkError"
+                >
+                <button
+                    type="button"
+                    class="track-card-play"
+                    :aria-label="'Play ' + track.title"
+                    @click="$emit('play', track)"
+                ></button>
+                <span
+                    v-if="active"
+                    class="track-card-playing"
+                    role="img"
+                    aria-label="Now playing"
+                ><lucide-icon name="play" :size="14"></lucide-icon></span>
+                <span
+                    v-if="showNumber && track.track_number != null"
+                    class="track-card-number"
+                >[[ track.track_number ]]</span>
+                <div class="track-card-actions" @click.stop>
+                    <button
+                        v-if="reorderable"
+                        type="button"
+                        class="card-action-btn"
+                        :disabled="!canMoveUp"
+                        title="Move up"
+                        aria-label="Move up"
+                        @click="$emit('move', -1)"
+                    ><lucide-icon name="chevron-up" :size="15"></lucide-icon></button>
+                    <button
+                        v-if="reorderable"
+                        type="button"
+                        class="card-action-btn"
+                        :disabled="!canMoveDown"
+                        title="Move down"
+                        aria-label="Move down"
+                        @click="$emit('move', 1)"
+                    ><lucide-icon name="chevron-down" :size="15"></lucide-icon></button>
+                    <button
+                        type="button"
+                        class="card-action-btn"
+                        title="Add to playlist"
+                        aria-label="Add to playlist"
+                        @click="$emit('add-to-playlist', track)"
+                    ><lucide-icon name="list-music" :size="15"></lucide-icon></button>
+                    <button
+                        type="button"
+                        class="card-action-btn"
+                        :class="{ queued }"
+                        :disabled="queued"
+                        :title="queued ? 'In queue' : 'Add to queue'"
+                        :aria-label="queued ? 'In queue' : 'Add to queue'"
+                        @click="$emit('enqueue', track)"
+                    ><lucide-icon :name="queued ? 'check' : 'list-plus'" :size="15"></lucide-icon></button>
+                    <button
+                        v-if="reorderable"
+                        type="button"
+                        class="card-action-btn danger"
+                        title="Remove from playlist"
+                        aria-label="Remove from playlist"
+                        @click="$emit('remove', track)"
+                    ><lucide-icon name="x" :size="15"></lucide-icon></button>
+                </div>
+            </div>
+            <div class="track-card-meta">
+                <span class="track-card-title" @click="$emit('play', track)">
+                    [[ track.title ]]
+                </span>
+                <span v-if="showArtists" class="track-card-line">
+                    <template v-if="(track.artists || []).length">
+                        <template v-for="(a, index) in track.artists" :key="a.id">
+                            <span v-if="index">, </span>
+                            <a
+                                class="artist-link"
+                                href="#"
+                                @click.prevent.stop="$emit('open-artist', a.id)"
+                            >[[ a.name ]]</a>
+                        </template>
+                    </template>
+                    <span v-else>—</span>
+                </span>
+                <span
+                    v-if="(showAlbum && track.album) || showDuration"
+                    class="track-card-line track-card-line-split"
+                >
+                    <a
+                        v-if="showAlbum && track.album"
+                        class="text-link"
+                        href="#"
+                        @click.prevent.stop="$emit('open-album', track.album.id)"
+                    >[[ track.album.title ]]</a>
+                    <span v-if="showDuration" class="track-card-duration">
+                        [[ durationLabel(track) ]]
+                    </span>
+                </span>
+            </div>
+        </article>
+    `,
+};
+
 const app = createApp({
     // Use [[ ]] so Jinja2 (server-side) and Vue don't clash on {{ }}.
     delimiters: ["[[", "]]"],
-    components: { LucideIcon },
+    components: { LucideIcon, ViewToggle, TrackCard },
     data() {
         return {
             view: { kind: "home", id: null },
@@ -255,6 +454,7 @@ const app = createApp({
             },
             pageSize: loadPageSize(),
             pageSizeOptions: PAGE_SIZES,
+            layout: loadLayout(),
             alphabet: ALPHABET,
             themes: THEMES,
             theme: initialTheme.family,
@@ -331,6 +531,22 @@ const app = createApp({
         },
         isQueued() {
             return (track) => this.playedList.some((t) => t.id === track.id);
+        },
+        layoutModel: {
+            get() {
+                return this.layout;
+            },
+            set(mode) {
+                if (!LAYOUTS.includes(mode) || mode === this.layout) {
+                    return;
+                }
+                this.layout = mode;
+                try {
+                    window.localStorage.setItem(LAYOUT_KEY, mode);
+                } catch (err) {
+                    // Keep the choice for this session if storage is unavailable.
+                }
+            },
         },
         playlistModalTitle() {
             if (this.playlistModalMode === "save-queue") {
@@ -713,6 +929,10 @@ const app = createApp({
             const track = tracks.length ? tracks[0] : null;
             return this.albumArtwork(track);
         },
+        playlistListArtwork(playlist) {
+            const albumId = playlist && playlist.cover_album_id;
+            return albumId ? `/albums/${albumId}/artwork` : null;
+        },
         playlistBannerStyle(playlist) {
             const artwork = this.playlistArtwork(playlist);
             if (!artwork) {
@@ -1026,6 +1246,9 @@ const app = createApp({
             return type === "ep"
                 ? "EP"
                 : type.charAt(0).toUpperCase() + type.slice(1);
+        },
+        isActive(track) {
+            return !!(this.currentTrack && track && this.currentTrack.id === track.id);
         },
         countLabel(count, singular) {
             return `${count} ${singular}${count === 1 ? "" : "s"}`;

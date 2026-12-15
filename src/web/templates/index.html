@@ -89,32 +89,38 @@
                 >
             </div>
 
-            <div class="alphabet-filter" role="group" aria-label="Filter tracks by first letter">
-                <button
-                    class="alpha-btn"
-                    :class="{ active: !views.tracks.letter }"
-                    :aria-pressed="!views.tracks.letter"
-                    @click="setLetter('tracks', null)"
-                >
-                    All
-                </button>
-                <button
-                    v-for="l in alphabet"
-                    :key="l"
-                    class="alpha-btn"
-                    :class="{ active: views.tracks.letter === l }"
-                    :aria-pressed="views.tracks.letter === l"
-                    @click="setLetter('tracks', l)"
-                >
-                    [[ l ]]
-                </button>
+            <div class="filter-row">
+                <div class="alphabet-filter" role="group" aria-label="Filter tracks by first letter">
+                    <button
+                        class="alpha-btn"
+                        :class="{ active: !views.tracks.letter }"
+                        :aria-pressed="!views.tracks.letter"
+                        @click="setLetter('tracks', null)"
+                    >
+                        All
+                    </button>
+                    <button
+                        v-for="l in alphabet"
+                        :key="l"
+                        class="alpha-btn"
+                        :class="{ active: views.tracks.letter === l }"
+                        :aria-pressed="views.tracks.letter === l"
+                        @click="setLetter('tracks', l)"
+                    >
+                        [[ l ]]
+                    </button>
+                </div>
+                <view-toggle
+                    v-if="views.tracks.items.length"
+                    v-model="layoutModel"
+                ></view-toggle>
             </div>
 
             <p v-if="views.tracks.loading" class="muted">Loading…</p>
             <p v-else-if="views.tracks.error" class="error">Error: [[ views.tracks.error ]]</p>
             <p v-else-if="!views.tracks.items.length" class="muted">No tracks found.</p>
 
-            <table v-if="views.tracks.items.length" class="data-grid">
+            <table v-if="views.tracks.items.length && layout === 'list'" class="data-grid">
                 <thead>
                     <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                 </thead>
@@ -194,6 +200,24 @@
                     </tr>
                 </tbody>
             </table>
+
+            <div
+                v-else-if="views.tracks.items.length"
+                class="track-grid"
+            >
+                <track-card
+                    v-for="t in views.tracks.items"
+                    :key="t.id"
+                    :track="t"
+                    :active="isActive(t)"
+                    :queued="isQueued(t)"
+                    @play="playTrack(t, views.tracks.items)"
+                    @add-to-playlist="openAddToPlaylist(t)"
+                    @enqueue="enqueue(t)"
+                    @open-artist="openArtist"
+                    @open-album="openAlbum"
+                ></track-card>
+            </div>
 
             <div v-if="views.tracks.items.length" class="pagination">
                 <label class="page-size">
@@ -413,11 +437,17 @@
                     </div>
                 </div>
 
-                <h3 class="section-title">Tracks</h3>
+                <div class="section-head">
+                    <h3 class="section-title">Tracks</h3>
+                    <view-toggle
+                        v-if="(artistDetail.tracks || []).length"
+                        v-model="layoutModel"
+                    ></view-toggle>
+                </div>
                 <p v-if="!(artistDetail.tracks || []).length" class="muted">
                     No tracks found.
                 </p>
-                <table v-else class="data-grid">
+                <table v-else-if="layout === 'list'" class="data-grid">
                     <thead>
                         <tr><th>Title</th><th>Album</th><th>Time</th><th></th></tr>
                     </thead>
@@ -485,6 +515,21 @@
                         </tr>
                     </tbody>
                 </table>
+                <div v-else class="track-grid">
+                    <track-card
+                        v-for="t in artistDetail.tracks"
+                        :key="t.id"
+                        :track="t"
+                        :active="isActive(t)"
+                        :queued="isQueued(t)"
+                        :show-artists="false"
+                        :show-duration="true"
+                        @play="playTrack(t, artistDetail.tracks)"
+                        @add-to-playlist="openAddToPlaylist(t)"
+                        @enqueue="enqueue(t)"
+                        @open-album="openAlbum"
+                    ></track-card>
+                </div>
             </template>
         </section>
 
@@ -530,7 +575,15 @@
                     </div>
                 </header>
 
-                <table class="data-grid">
+                <div class="section-head">
+                    <h3 class="section-title">Tracks</h3>
+                    <view-toggle
+                        v-if="albumDetail.tracks.length"
+                        v-model="layoutModel"
+                    ></view-toggle>
+                </div>
+
+                <table v-if="layout === 'list'" class="data-grid">
                     <thead>
                         <tr><th>#</th><th>Title</th><th>Artists</th><th></th></tr>
                     </thead>
@@ -604,6 +657,21 @@
                         </tr>
                     </tbody>
                 </table>
+                <div v-else class="track-grid">
+                    <track-card
+                        v-for="t in albumDetail.tracks"
+                        :key="t.id"
+                        :track="t"
+                        :active="isActive(t)"
+                        :queued="isQueued(t)"
+                        :show-album="false"
+                        :show-number="true"
+                        @play="playTrack(t, albumDetail.tracks)"
+                        @add-to-playlist="openAddToPlaylist(t)"
+                        @enqueue="enqueue(t)"
+                        @open-artist="openArtist"
+                    ></track-card>
+                </div>
             </template>
         </section>
 
@@ -639,13 +707,20 @@
                     placeholder="Search in genre…"
                     @input="genreSearch()"
                 >
+                <view-toggle
+                    v-if="genreView.items.length"
+                    v-model="layoutModel"
+                ></view-toggle>
             </div>
 
             <p v-if="genreView.loading" class="muted">Loading…</p>
             <p v-else-if="genreView.error" class="error">Error: [[ genreView.error ]]</p>
             <p v-else-if="!genreView.items.length" class="muted">No tracks in this genre.</p>
 
-            <table v-if="genreView.items.length" class="data-grid">
+            <table
+                v-if="genreView.items.length && layout === 'list'"
+                class="data-grid"
+            >
                 <thead>
                     <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                 </thead>
@@ -726,6 +801,24 @@
                 </tbody>
             </table>
 
+            <div
+                v-else-if="genreView.items.length"
+                class="track-grid"
+            >
+                <track-card
+                    v-for="t in genreView.items"
+                    :key="t.id"
+                    :track="t"
+                    :active="isActive(t)"
+                    :queued="isQueued(t)"
+                    @play="playTrack(t, genreView.items)"
+                    @add-to-playlist="openAddToPlaylist(t)"
+                    @enqueue="enqueue(t)"
+                    @open-artist="openArtist"
+                    @open-album="openAlbum"
+                ></track-card>
+            </div>
+
             <div v-if="genreView.items.length" class="pagination">
                 <label class="page-size">
                     Show
@@ -805,6 +898,10 @@
                         <lucide-icon name="trash-2" :size="16"></lucide-icon>
                         Delete
                     </button>
+                    <view-toggle
+                        v-if="playlistDetail.tracks.length"
+                        v-model="layoutModel"
+                    ></view-toggle>
                 </div>
 
                 <p v-if="playlistNotice" class="playlist-notice">[[ playlistNotice ]]</p>
@@ -813,7 +910,7 @@
                     This playlist is empty — add the current queue to get started.
                 </p>
 
-                <table v-else class="data-grid">
+                <table v-else-if="layout === 'list'" class="data-grid">
                     <thead>
                         <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
                     </thead>
@@ -913,6 +1010,25 @@
                         </tr>
                     </tbody>
                 </table>
+                <div v-else class="track-grid">
+                    <track-card
+                        v-for="(t, ti) in playlistDetail.tracks"
+                        :key="t.id"
+                        :track="t"
+                        :active="isActive(t)"
+                        :queued="isQueued(t)"
+                        reorderable
+                        :can-move-up="ti > 0"
+                        :can-move-down="ti < playlistDetail.tracks.length - 1"
+                        @play="playTrack(t, playlistDetail.tracks)"
+                        @add-to-playlist="openAddToPlaylist(t)"
+                        @enqueue="enqueue(t)"
+                        @open-artist="openArtist"
+                        @open-album="openAlbum"
+                        @move="direction => moveTrackInPlaylist(t, direction)"
+                        @remove="removeTrackFromPlaylist(t)"
+                    ></track-card>
+                </div>
             </template>
         </section>
 
@@ -920,10 +1036,16 @@
         <section v-else-if="view.kind === 'playlists'">
             <div class="page-head">
                 <h2>Playlists</h2>
-                <button class="primary-btn" @click="openCreatePlaylist()">
-                    <lucide-icon name="plus" :size="16"></lucide-icon>
-                    New playlist
-                </button>
+                <div class="page-head-actions">
+                    <view-toggle
+                        v-if="playlists.length"
+                        v-model="layoutModel"
+                    ></view-toggle>
+                    <button class="primary-btn" @click="openCreatePlaylist()">
+                        <lucide-icon name="plus" :size="16"></lucide-icon>
+                        New playlist
+                    </button>
+                </div>
             </div>
 
             <p v-if="playlistsLoading" class="muted">Loading…</p>
@@ -937,7 +1059,7 @@
                 <p class="muted">Create one, or save your current queue as a playlist.</p>
             </div>
 
-            <table v-else class="data-grid">
+            <table v-else-if="layout === 'list'" class="data-grid">
                 <thead>
                     <tr><th>Name</th><th>Description</th><th>Tracks</th></tr>
                 </thead>
@@ -961,6 +1083,33 @@
                     </tr>
                 </tbody>
             </table>
+
+            <div v-else class="playlist-grid">
+                <button
+                    v-for="pl in playlists"
+                    :key="pl.id"
+                    type="button"
+                    class="playlist-card"
+                    @click="openPlaylist(pl.id)"
+                >
+                    <span class="playlist-cover card" aria-hidden="true">
+                        <lucide-icon name="list-music" :size="34"></lucide-icon>
+                        <img
+                            v-if="playlistListArtwork(pl)"
+                            :src="playlistListArtwork(pl)"
+                            alt=""
+                            loading="lazy"
+                            @error="onArtworkError"
+                        >
+                    </span>
+                    <span class="album-meta">
+                        <strong>[[ pl.name ]]</strong>
+                        <span>
+                            [[ countLabel(pl.track_count, 'track') ]]<span v-if="pl.description"> · [[ pl.description ]]</span>
+                        </span>
+                    </span>
+                </button>
+            </div>
         </section>
 
         <!-- SETTINGS -->
