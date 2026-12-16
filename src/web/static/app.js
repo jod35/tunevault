@@ -291,6 +291,48 @@ const ViewToggle = {
     `,
 };
 
+const SearchField = {
+    props: {
+        modelValue: { type: String, default: "" },
+        placeholder: { type: String, default: "" },
+    },
+    emits: ["update:modelValue", "search"],
+    components: { LucideIcon },
+    delimiters: ["[[", "]]"],
+    template: `
+        <div class="search-field">
+            <input
+                ref="input"
+                type="text"
+                :value="modelValue"
+                :placeholder="placeholder"
+                @input="onInput"
+            >
+            <button
+                v-if="modelValue"
+                type="button"
+                class="search-clear"
+                title="Clear search"
+                aria-label="Clear search"
+                @click="clear"
+            >
+                <lucide-icon name="x" :size="15"></lucide-icon>
+            </button>
+        </div>
+    `,
+    methods: {
+        onInput(event) {
+            this.$emit("update:modelValue", event.target.value);
+            this.$emit("search");
+        },
+        clear() {
+            this.$emit("update:modelValue", "");
+            this.$emit("search");
+            this.$refs.input.focus();
+        },
+    },
+};
+
 const TrackCard = {
     components: { LucideIcon },
     delimiters: ["[[", "]]"],
@@ -443,7 +485,7 @@ const TrackCard = {
 const app = createApp({
     // Use [[ ]] so Jinja2 (server-side) and Vue don't clash on {{ }}.
     delimiters: ["[[", "]]"],
-    components: { LucideIcon, ViewToggle, TrackCard },
+    components: { LucideIcon, ViewToggle, SearchField, TrackCard },
     data() {
         return {
             view: { kind: "home", id: null },
