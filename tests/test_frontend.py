@@ -81,6 +81,12 @@ async def test_home_renders_template(client):
     assert home_section.index('class="alphabet-filter"') < home_section.index(
         "<view-toggle"
     )
+    # Every search bar renders through the clearable search-field component.
+    assert response.text.count("<search-field") == 4
+    assert response.text.count("@search=") == 4
+    # Search and filter controls sit in a sticky wrapper on tracks, albums,
+    # artists, and genre pages.
+    assert response.text.count('class="sticky-controls"') == 4
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
     # Enqueue controls are present on every track row.
@@ -179,7 +185,9 @@ async def test_app_js_has_artwork_helpers(client):
     assert "const TrackCard = {" in body
     assert "isActive(track) {" in body
     assert "playlistListArtwork(playlist) {" in body
-    assert "components: { LucideIcon, ViewToggle, TrackCard }," in body
+    assert "const SearchField = {" in body
+    assert 'class="search-clear"' in body
+    assert "components: { LucideIcon, ViewToggle, SearchField, TrackCard }," in body
 
 
 @pytest.mark.asyncio
