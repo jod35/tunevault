@@ -81,39 +81,41 @@
     <main class="content">
         <!-- SONGS (Home) -->
         <section v-if="view.kind === 'home'">
-            <div class="toolbar">
-                <search-field
-                    v-model="views.tracks.search"
-                    placeholder="Search tracks…"
-                    @search="search('tracks')"
-                ></search-field>
-            </div>
-
-            <div class="filter-row">
-                <div class="alphabet-filter" role="group" aria-label="Filter tracks by first letter">
-                    <button
-                        class="alpha-btn"
-                        :class="{ active: !views.tracks.letter }"
-                        :aria-pressed="!views.tracks.letter"
-                        @click="setLetter('tracks', null)"
-                    >
-                        All
-                    </button>
-                    <button
-                        v-for="l in alphabet"
-                        :key="l"
-                        class="alpha-btn"
-                        :class="{ active: views.tracks.letter === l }"
-                        :aria-pressed="views.tracks.letter === l"
-                        @click="setLetter('tracks', l)"
-                    >
-                        [[ l ]]
-                    </button>
+            <div class="sticky-controls">
+                <div class="toolbar">
+                    <search-field
+                        v-model="views.tracks.search"
+                        placeholder="Search tracks…"
+                        @search="search('tracks')"
+                    ></search-field>
                 </div>
-                <view-toggle
-                    v-if="views.tracks.items.length"
-                    v-model="layoutModel"
-                ></view-toggle>
+
+                <div class="filter-row">
+                    <div class="alphabet-filter" role="group" aria-label="Filter tracks by first letter">
+                        <button
+                            class="alpha-btn"
+                            :class="{ active: !views.tracks.letter }"
+                            :aria-pressed="!views.tracks.letter"
+                            @click="setLetter('tracks', null)"
+                        >
+                            All
+                        </button>
+                        <button
+                            v-for="l in alphabet"
+                            :key="l"
+                            class="alpha-btn"
+                            :class="{ active: views.tracks.letter === l }"
+                            :aria-pressed="views.tracks.letter === l"
+                            @click="setLetter('tracks', l)"
+                        >
+                            [[ l ]]
+                        </button>
+                    </div>
+                    <view-toggle
+                        v-if="views.tracks.items.length"
+                        v-model="layoutModel"
+                    ></view-toggle>
+                </div>
             </div>
 
             <p v-if="views.tracks.loading" class="muted">Loading…</p>
@@ -241,33 +243,35 @@
 
         <!-- ALBUMS GRID -->
         <section v-else-if="view.kind === 'albums'">
-            <div class="toolbar">
-                <search-field
-                    v-model="views.albums.search"
-                    placeholder="Search albums…"
-                    @search="search('albums')"
-                ></search-field>
-            </div>
+            <div class="sticky-controls">
+                <div class="toolbar">
+                    <search-field
+                        v-model="views.albums.search"
+                        placeholder="Search albums…"
+                        @search="search('albums')"
+                    ></search-field>
+                </div>
 
-            <div class="alphabet-filter" role="group" aria-label="Filter albums by first letter">
-                <button
-                    class="alpha-btn"
-                    :class="{ active: !views.albums.letter }"
-                    :aria-pressed="!views.albums.letter"
-                    @click="setLetter('albums', null)"
-                >
-                    All
-                </button>
-                <button
-                    v-for="l in alphabet"
-                    :key="l"
-                    class="alpha-btn"
-                    :class="{ active: views.albums.letter === l }"
-                    :aria-pressed="views.albums.letter === l"
-                    @click="setLetter('albums', l)"
-                >
-                    [[ l ]]
-                </button>
+                <div class="alphabet-filter" role="group" aria-label="Filter albums by first letter">
+                    <button
+                        class="alpha-btn"
+                        :class="{ active: !views.albums.letter }"
+                        :aria-pressed="!views.albums.letter"
+                        @click="setLetter('albums', null)"
+                    >
+                        All
+                    </button>
+                    <button
+                        v-for="l in alphabet"
+                        :key="l"
+                        class="alpha-btn"
+                        :class="{ active: views.albums.letter === l }"
+                        :aria-pressed="views.albums.letter === l"
+                        @click="setLetter('albums', l)"
+                    >
+                        [[ l ]]
+                    </button>
+                </div>
             </div>
 
             <p v-if="views.albums.loading" class="muted">Loading…</p>
@@ -317,33 +321,35 @@
 
         <!-- ARTISTS GRID -->
         <section v-else-if="view.kind === 'artists'">
-            <div class="toolbar">
-                <search-field
-                    v-model="views.artists.search"
-                    placeholder="Search artists…"
-                    @search="search('artists')"
-                ></search-field>
-            </div>
+            <div class="sticky-controls">
+                <div class="toolbar">
+                    <search-field
+                        v-model="views.artists.search"
+                        placeholder="Search artists…"
+                        @search="search('artists')"
+                    ></search-field>
+                </div>
 
-            <div class="alphabet-filter" role="group" aria-label="Filter artists by first letter">
-                <button
-                    class="alpha-btn"
-                    :class="{ active: !views.artists.letter }"
-                    :aria-pressed="!views.artists.letter"
-                    @click="setLetter('artists', null)"
-                >
-                    All
-                </button>
-                <button
-                    v-for="l in alphabet"
-                    :key="l"
-                    class="alpha-btn"
-                    :class="{ active: views.artists.letter === l }"
-                    :aria-pressed="views.artists.letter === l"
-                    @click="setLetter('artists', l)"
-                >
-                    [[ l ]]
-                </button>
+                <div class="alphabet-filter" role="group" aria-label="Filter artists by first letter">
+                    <button
+                        class="alpha-btn"
+                        :class="{ active: !views.artists.letter }"
+                        :aria-pressed="!views.artists.letter"
+                        @click="setLetter('artists', null)"
+                    >
+                        All
+                    </button>
+                    <button
+                        v-for="l in alphabet"
+                        :key="l"
+                        class="alpha-btn"
+                        :class="{ active: views.artists.letter === l }"
+                        :aria-pressed="views.artists.letter === l"
+                        @click="setLetter('artists', l)"
+                    >
+                        [[ l ]]
+                    </button>
+                </div>
             </div>
 
             <p v-if="views.artists.loading" class="muted">Loading…</p>
@@ -701,16 +707,18 @@
             </button>
             <h2>[[ activeGenreName ]]</h2>
 
-            <div class="toolbar">
-                <search-field
-                    v-model="genreView.search"
-                    placeholder="Search in genre…"
-                    @search="genreSearch()"
-                ></search-field>
-                <view-toggle
-                    v-if="genreView.items.length"
-                    v-model="layoutModel"
-                ></view-toggle>
+            <div class="sticky-controls">
+                <div class="toolbar">
+                    <search-field
+                        v-model="genreView.search"
+                        placeholder="Search in genre…"
+                        @search="genreSearch()"
+                    ></search-field>
+                    <view-toggle
+                        v-if="genreView.items.length"
+                        v-model="layoutModel"
+                    ></view-toggle>
+                </div>
             </div>
 
             <p v-if="genreView.loading" class="muted">Loading…</p>

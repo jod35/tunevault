@@ -84,6 +84,9 @@ async def test_home_renders_template(client):
     # Every search bar renders through the clearable search-field component.
     assert response.text.count("<search-field") == 4
     assert response.text.count("@search=") == 4
+    # Search and filter controls sit in a sticky wrapper on tracks, albums,
+    # artists, and genre pages.
+    assert response.text.count('class="sticky-controls"') == 4
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
     # Enqueue controls are present on every track row.
