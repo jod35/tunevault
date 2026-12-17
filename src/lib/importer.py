@@ -28,6 +28,7 @@ from src.api.v1 import Album, AlbumArtist, Artist, Genre, Track, TrackArtist, Tr
 from src.config import protected_artist_groups, settings
 from src.db.setup import sqlal_config
 from src.lib.artist_credit import parse_artist_credits
+from src.lib.genre_credit import parse_genres
 from src.lib.paths import resolve_inside
 from src.lib.scanner import iter_scanned_tracks
 
@@ -102,7 +103,9 @@ def _normalize_track(meta: dict) -> dict:
         "artist": meta.get("artist") or None,
         "albumartist": meta.get("albumartist") or None,
         "album": (meta.get("album") or None),
-        "genre": (meta.get("genre") or None),
+        "genres": parse_genres(
+            meta.get("genres") if meta.get("genres") is not None else meta.get("genre")
+        ),
         "release_date": _parse_release_date(meta.get("release_date")),
         "track_number": _parse_track_number(meta.get("tracknumber")),
         "disc_number": _parse_track_number(meta.get("discnumber")),
@@ -125,7 +128,6 @@ async def _load_existing(
         for c in parse_artist_credits(t.get("albumartist") or t.get("artist"), protected):
             names.add(c.name)
     paths = [t["file_path"] for t in tracks if t.get("file_path")]
-    genre_names = {t["genre"] for t in tracks if t.get("genre")}
 
     artists: dict[str, Artist] = {}
     if names:
@@ -133,9 +135,15 @@ async def _load_existing(
         artists = {a.name: a for a in result.scalars()}
 
     genres_by_name: dict[str, Genre] = {}
+    genre_names = {g.casefold() for t in tracks for g in t.get("genres", [])}
     if genre_names:
-        result = await session.execute(select(Genre).where(Genre.name.in_(genre_names)))
-        genres_by_name = {g.name: g for g in result.scalars()}
+        # Match genres case-insensitively so "rock" reuses an existing "Rock".
+        result = await session.execute(select(Genre))
+        genres_by_name = {
+            g.name.casefold(): g
+            for g in result.scalars()
+            if g.name.casefold() in genre_names
+        }
 
     tracks_by_path: dict[str, Track] = {}
     if paths:
@@ -258,16 +266,84 @@ async def _reconcile_track_artists(
             result.associations_created += 1
 
 
-async def _ensure_track_genre(
-    session: AsyncSession, track: Track, genre: Genre, result: ImportResult
+async def _split_existing_genres(
+    session: AsyncSession, result: ImportResult
 ) -> None:
-    if any(c.genre_id == genre.id for c in track.track_genres):
-        return
-    credit = TrackGenre()
-    credit.track = track
-    credit.genre = genre
-    session.add(credit)
-    result.associations_created += 1
+    """Split legacy combined genre rows while preserving track associations."""
+    await session.flush()
+    genres = list(
+        (
+            await session.scalars(
+                select(Genre).options(selectinload(Genre.track_credits))
+            )
+        ).all()
+    )
+    by_key = {genre.name.casefold(): genre for genre in genres}
+    links_by_key = {
+        genre.name.casefold(): {credit.track_id for credit in genre.track_credits}
+        for genre in genres
+    }
+    for old_genre in genres:
+        parts = parse_genres(old_genre.name)
+        if len(parts) <= 1:
+            continue
+        old_key = old_genre.name.casefold()
+        track_ids = links_by_key.pop(old_key, set())
+
+        targets: list[tuple[Genre, str]] = []
+        for part in parts:
+            key = part.casefold()
+            target = by_key.get(key)
+            if target is None:
+                target = Genre(name=part)
+                session.add(target)
+                by_key[key] = target
+                links_by_key[key] = set()
+                result.genres_created += 1
+            targets.append((target, key))
+
+        for target, key in targets:
+            existing = links_by_key.setdefault(key, set())
+            for track_id in track_ids:
+                if track_id in existing:
+                    continue
+                credit = TrackGenre()
+                credit.track_id = track_id
+                credit.genre = target
+                session.add(credit)
+                existing.add(track_id)
+                result.associations_created += 1
+
+        by_key.pop(old_key, None)
+        await session.delete(old_genre)
+        result.genres_deleted += 1
+
+
+async def _reconcile_track_genres(
+    session: AsyncSession,
+    track: Track,
+    desired: list[Genre],
+    result: ImportResult,
+    stale_genre_ids: set,
+) -> None:
+    """Make a track's genre credits exactly match ``desired``."""
+    desired_existing_ids = {genre.id for genre in desired if genre.id is not None}
+    existing = list(track.track_genres or [])
+
+    for credit in existing:
+        if credit.genre_id not in desired_existing_ids:
+            track.track_genres.remove(credit)
+            if credit.genre_id is not None:
+                stale_genre_ids.add(credit.genre_id)
+
+    existing_ids = {c.genre_id for c in track.track_genres}
+    for genre in desired:
+        if genre.id is None or genre.id not in existing_ids:
+            credit = TrackGenre()
+            credit.track = track
+            credit.genre = genre
+            session.add(credit)
+            result.associations_created += 1
 
 
 def _reconcile_release_type(album: Album) -> None:
@@ -341,9 +417,10 @@ async def _import_track(
     protected: frozenset[str],
     orphaned_album_ids: set,
     stale_artist_ids: set,
+    stale_genre_ids: set,
 ) -> None:
     album_title = meta.get("album")
-    genre_name = meta.get("genre")
+    genre_names = meta.get("genres", [])
     file_path = meta["file_path"]
 
     track_credits = parse_artist_credits(
@@ -425,14 +502,19 @@ async def _import_track(
         session, track, track_artists, result, stale_artist_ids
     )
 
-    if genre_name:
-        genre = genres_by_name.get(genre_name)
+    genres: list[Genre] = []
+    for genre_name in genre_names:
+        key = genre_name.casefold()
+        genre = genres_by_name.get(key)
         if genre is None:
             genre = Genre(name=genre_name)
             session.add(genre)
-            genres_by_name[genre_name] = genre
+            genres_by_name[key] = genre
             result.genres_created += 1
-        await _ensure_track_genre(session, track, genre, result)
+        genres.append(genre)
+    await _reconcile_track_genres(
+        session, track, genres, result, stale_genre_ids
+    )
 
 
 async def _cleanup_orphaned(
@@ -597,6 +679,7 @@ async def import_metadata(
             result.tracks_scanned += 1
 
     try:
+        await _split_existing_genres(session, result)
         artists, tracks_by_path, albums_by_key, genres_by_name = await _load_existing(
             session, normalized, protected
         )
@@ -617,6 +700,7 @@ async def import_metadata(
                 protected,
                 orphaned_album_ids,
                 stale_artist_ids,
+                stale_genre_ids,
             )
         for album in new_albums:
             _reconcile_release_type(album)
