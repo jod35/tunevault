@@ -12,6 +12,7 @@ wrapped in one transaction, so a failure rolls back everything.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import uuid
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ from src.api.v1 import Album, AlbumArtist, Artist, Genre, Track, TrackArtist, Tr
 from src.config import protected_artist_groups, settings
 from src.db.setup import sqlal_config
 from src.lib.artist_credit import parse_artist_credits
+from src.lib.paths import resolve_inside
 from src.lib.scanner import iter_scanned_tracks
 
 logger = logging.getLogger(__name__)
@@ -42,9 +44,11 @@ class ImportResult:
     genres_created: int = 0
     tracks_created: int = 0
     tracks_updated: int = 0
+    tracks_deleted: int = 0
     associations_created: int = 0
     albums_deleted: int = 0
     artists_deleted: int = 0
+    genres_deleted: int = 0
 
 
 def _parse_release_date(value: object) -> date | None:
@@ -435,11 +439,17 @@ async def _cleanup_orphaned(
     session: AsyncSession,
     orphaned_album_ids: set,
     stale_artist_ids: set,
+    stale_genre_ids: set,
     result: ImportResult,
-) -> None:
-    """Delete albums left empty and artists left without credits after reconciling."""
-    if not orphaned_album_ids and not stale_artist_ids:
-        return
+) -> list[str]:
+    """Delete empty albums, orphaned artists/genres after reconciling.
+
+    Returns artwork paths belonging to deleted albums so the caller can remove
+    them from disk once the transaction has been committed.
+    """
+    artwork_to_remove: list[str] = []
+    if not orphaned_album_ids and not stale_artist_ids and not stale_genre_ids:
+        return artwork_to_remove
     await session.flush()
 
     if orphaned_album_ids:
@@ -462,6 +472,8 @@ async def _cleanup_orphaned(
                 select(Album).where(Album.id.in_(empty_album_ids))
             )
             for album in albums:
+                if album.artwork_path:
+                    artwork_to_remove.append(album.artwork_path)
                 await session.delete(album)
             result.albums_deleted += len(empty_album_ids)
             # Persist the album deletions so cascade-removed album credits are
@@ -482,9 +494,85 @@ async def _cleanup_orphaned(
             deleted += 1
         result.artists_deleted += deleted
 
+    if stale_genre_ids:
+        orphan_genres = await session.scalars(
+            select(Genre).where(
+                Genre.id.in_(stale_genre_ids),
+                ~Genre.track_credits.any(),
+            )
+        )
+        deleted = 0
+        for genre in orphan_genres:
+            await session.delete(genre)
+            deleted += 1
+        result.genres_deleted += deleted
+
+    return artwork_to_remove
+
+
+def _remove_album_artwork(paths: list[str]) -> None:
+    for path in paths:
+        resolved = resolve_inside(path, settings.ARTWORK_DIR)
+        if resolved is None:
+            continue
+        try:
+            resolved.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Could not delete album artwork: %s", resolved, exc_info=True)
+
+
+def _is_within(path: str, root: Path) -> bool:
+    try:
+        return Path(os.path.abspath(path)).is_relative_to(root)
+    except (OSError, ValueError):
+        return False
+
+
+async def _delete_missing_tracks(
+    session: AsyncSession,
+    directory: str,
+    orphaned_album_ids: set,
+    stale_artist_ids: set,
+    stale_genre_ids: set,
+    result: ImportResult,
+) -> None:
+    """Delete tracks under ``directory`` whose audio files no longer exist."""
+    root = Path(os.path.abspath(directory))
+    rows = (
+        await session.execute(select(Track.id, Track.file_path))
+    ).all()
+    missing_ids = [
+        track_id
+        for track_id, file_path in rows
+        if _is_within(file_path, root)
+        and not os.path.exists(os.path.abspath(file_path))
+    ]
+    if not missing_ids:
+        return
+
+    tracks = await session.scalars(
+        select(Track)
+        .where(Track.id.in_(missing_ids))
+        .options(
+            selectinload(Track.artist_credits),
+            selectinload(Track.track_genres),
+        )
+    )
+    for track in tracks:
+        if track.album_id is not None:
+            orphaned_album_ids.add(track.album_id)
+        stale_artist_ids.update(
+            credit.artist_id for credit in track.artist_credits
+        )
+        stale_genre_ids.update(
+            credit.genre_id for credit in track.track_genres
+        )
+        await session.delete(track)
+    result.tracks_deleted += len(missing_ids)
+
 
 async def import_metadata(
-    tracks, session: AsyncSession, *, commit: bool = False
+    tracks, session: AsyncSession, *, commit: bool = False, directory: str | None = None
 ) -> ImportResult:
     """Import a sequence of track-metadata dicts into the given session.
 
@@ -492,6 +580,10 @@ async def import_metadata(
     ``commit`` is True, the caller is responsible for committing the session;
     on any error the transaction is rolled back so nothing is left partially
     committed.
+
+    When ``directory`` is given, tracks stored under that directory whose audio
+    files no longer exist are deleted along with their now-empty albums,
+    orphaned artists and orphaned genres.
     """
     result = ImportResult()
     protected = protected_artist_groups()
@@ -511,6 +603,7 @@ async def import_metadata(
         new_albums: list[Album] = []
         orphaned_album_ids: set = set()
         stale_artist_ids: set = set()
+        stale_genre_ids: set = set()
         for meta in normalized:
             await _import_track(
                 session,
@@ -527,11 +620,25 @@ async def import_metadata(
             )
         for album in new_albums:
             _reconcile_release_type(album)
-        await _cleanup_orphaned(
-            session, orphaned_album_ids, stale_artist_ids, result
+        if directory is not None:
+            await _delete_missing_tracks(
+                session,
+                directory,
+                orphaned_album_ids,
+                stale_artist_ids,
+                stale_genre_ids,
+                result,
+            )
+        artwork_to_remove = await _cleanup_orphaned(
+            session,
+            orphaned_album_ids,
+            stale_artist_ids,
+            stale_genre_ids,
+            result,
         )
         if commit:
             await session.commit()
+        _remove_album_artwork(artwork_to_remove)
         return result
     except Exception:
         await session.rollback()
@@ -542,10 +649,16 @@ async def run_importer(tracks=None, *, directory=None) -> ImportResult:
     """Run a full import in its own transaction and session.
 
     ``tracks`` may be an iterable of metadata dicts; if omitted, the music
-    directory is scanned incrementally.
+    directory is scanned incrementally. Missing files are only pruned when the
+    music directory itself is scanned (not for an explicit metadata iterable).
     """
+    scan_directory = directory or settings.MUSIC_DIR
     if tracks is None:
-        tracks = iter_scanned_tracks(directory or settings.MUSIC_DIR)
+        tracks = iter_scanned_tracks(scan_directory)
+    else:
+        scan_directory = None
     session_maker = sqlal_config.create_session_maker()
     async with session_maker() as session:
-        return await import_metadata(tracks, session, commit=True)
+        return await import_metadata(
+            tracks, session, commit=True, directory=scan_directory
+        )

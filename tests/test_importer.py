@@ -487,3 +487,149 @@ async def test_reimport_merges_duplicate_albums(session):
 
     assert result.albums_deleted == 2
     assert len((await session.scalars(select(Album))).all()) == 1
+
+
+async def _make_audio(tmp_path, name):
+    path = tmp_path / name
+    path.write_bytes(b"audio")
+    return str(path)
+
+
+@pytest.mark.asyncio
+async def test_directory_scan_deletes_missing_tracks(session, tmp_path):
+    from src.api.v1 import Genre, Playlist
+
+    hello = await _make_audio(tmp_path, "hello.mp3")
+    wutb = await _make_audio(tmp_path, "wutb.mp3")
+    collection = [
+        {
+            "artist": "Adele",
+            "album": "25",
+            "title": "Hello",
+            "filepath": hello,
+            "genre": "Pop",
+        },
+        {
+            "artist": "Adele",
+            "album": "25",
+            "title": "Water Under the Bridge",
+            "filepath": wutb,
+            "genre": "Pop",
+        },
+    ]
+    await import_metadata(collection, session, commit=True)
+
+    track = (await session.execute(select(Track).where(Track.file_path == hello))).scalar_one()
+    session.add(Playlist(name="Mix", entries=[]))
+    playlist = (await session.execute(select(Playlist))).scalar_one()
+    from src.api.v1 import PlaylistTrack
+
+    session.add(PlaylistTrack(playlist_id=playlist.id, track_id=track.id, position=0))
+    await session.commit()
+
+    import os
+
+    os.remove(hello)
+    result = await import_metadata(
+        collection[1:], session, commit=True, directory=str(tmp_path)
+    )
+
+    assert result.tracks_deleted == 1
+    assert result.tracks_scanned == 1
+    assert await _count(session, Track) == 1
+    assert await _count(session, PlaylistTrack) == 0
+    assert await _count(session, Album) == 1
+    assert await _count(session, Artist) == 1
+    assert await _count(session, Genre) == 1
+    tracks = await _tracks_by_path(session)
+    assert list(tracks) == [wutb]
+
+
+@pytest.mark.asyncio
+async def test_directory_scan_deletes_empty_album_artist_genre_and_artwork(
+    session, tmp_path, monkeypatch
+):
+    from src.api.v1 import Genre
+    from src.config import settings
+
+    art_dir = tmp_path / "artwork"
+    art_dir.mkdir()
+    art_file = art_dir / "cover.jpg"
+    art_file.write_bytes(b"img")
+    monkeypatch.setattr(settings, "ARTWORK_DIR", str(art_dir))
+
+    path = await _make_audio(tmp_path, "only.mp3")
+    collection = [
+        {
+            "artist": "Solo",
+            "album": "Only Album",
+            "title": "Only",
+            "filepath": path,
+            "genre": "Rock",
+        }
+    ]
+    await import_metadata(collection, session, commit=True)
+    album = (await session.execute(select(Album))).scalar_one()
+    album.artwork_path = str(art_file)
+    await session.commit()
+
+    import os
+
+    os.remove(path)
+    result = await import_metadata([], session, commit=True, directory=str(tmp_path))
+
+    assert result.tracks_deleted == 1
+    assert result.albums_deleted == 1
+    assert result.artists_deleted == 1
+    assert result.genres_deleted == 1
+    assert await _count(session, Track) == 0
+    assert await _count(session, Album) == 0
+    assert await _count(session, Artist) == 0
+    assert await _count(session, Genre) == 0
+    assert not art_file.exists()
+
+
+@pytest.mark.asyncio
+async def test_directory_scan_keeps_tracks_outside_directory_and_unreadable_files(
+    session, tmp_path
+):
+    inside_dir = tmp_path / "music"
+    inside_dir.mkdir()
+    other_dir = tmp_path / "other"
+    other_dir.mkdir()
+    present = await _make_audio(inside_dir, "present.mp3")
+    unreadable = await _make_audio(inside_dir, "broken.mp3")
+    outside = await _make_audio(other_dir, "outside.mp3")
+    collection = [
+        {"artist": "A", "album": "LP", "title": "Present", "filepath": present},
+        {"artist": "A", "album": "LP", "title": "Broken", "filepath": unreadable},
+        {"artist": "A", "album": "LP", "title": "Outside", "filepath": outside},
+    ]
+    await import_metadata(collection, session, commit=True)
+
+    # Import only the readable file; broken.mp3 still exists on disk (scanner
+    # skipped it) and outside.mp3 is not under the scanned directory.
+    result = await import_metadata(
+        collection[:1], session, commit=True, directory=str(inside_dir)
+    )
+
+    assert result.tracks_deleted == 0
+    paths = set((await _tracks_by_path(session)).keys())
+    assert paths == {present, unreadable, outside}
+
+
+@pytest.mark.asyncio
+async def test_explicit_import_without_directory_never_prunes(session, tmp_path):
+    path = await _make_audio(tmp_path, "gone.mp3")
+    collection = [
+        {"artist": "A", "album": "LP", "title": "Gone", "filepath": path}
+    ]
+    await import_metadata(collection, session, commit=True)
+
+    import os
+
+    os.remove(path)
+    result = await import_metadata([], session, commit=True)
+
+    assert result.tracks_deleted == 0
+    assert await _count(session, Track) == 1
