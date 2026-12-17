@@ -8,18 +8,20 @@ logger = logging.getLogger(__name__)
 AUDIO_EXTENSIONS = (".mp3", ".flac", ".ogg")
 
 
-def _first_tag(value) -> str | None:
-    """Return the first non-empty string from a mutagen easy tag value."""
+def _all_tags(value) -> list[str]:
+    """Return every non-empty string from a mutagen easy tag value."""
     if value is None:
-        return None
+        return []
     if isinstance(value, str):
         text = value.strip()
-        return text or None
-    for item in value:
-        text = str(item).strip()
-        if text:
-            return text
-    return None
+        return [text] if text else []
+    return [text for item in value if (text := str(item).strip())]
+
+
+def _first_tag(value) -> str | None:
+    """Return the first non-empty string from a mutagen easy tag value."""
+    tags = _all_tags(value)
+    return tags[0] if tags else None
 
 
 def extract_metadata_from_file(filepath: str) -> dict | None:
@@ -31,7 +33,7 @@ def extract_metadata_from_file(filepath: str) -> dict | None:
         "artist": _first_tag(metadata.get("artist")),
         "albumartist": _first_tag(metadata.get("albumartist")),
         "album": _first_tag(metadata.get("album")),
-        "genre": _first_tag(metadata.get("genre")),
+        "genres": _all_tags(metadata.get("genre")),
         "title": _first_tag(metadata.get("title")),
         "tracknumber": _first_tag(metadata.get("tracknumber")),
         "discnumber": _first_tag(metadata.get("discnumber")),
