@@ -44,7 +44,7 @@ def test_extract_metadata_uses_easy_tags(monkeypatch, tmp_path):
         "artist": "Adele",
         "albumartist": "Adele",
         "album": "25",
-        "genre": "Pop",
+        "genres": ["Pop"],
         "title": "Hello",
         "tracknumber": "1/11",
         "discnumber": "1/2",
@@ -71,3 +71,17 @@ def test_iter_scanned_tracks_skips_unreadable_files(tmp_path, monkeypatch):
     tracks = list(scanner.iter_scanned_tracks(str(tmp_path)))
 
     assert tracks == [{"filepath": str(good), "title": "Good"}]
+
+
+def test_extract_metadata_collects_all_genre_tags(monkeypatch, tmp_path):
+    audio_path = tmp_path / "multi.mp3"
+    audio_path.write_bytes(b"12345")
+
+    def fake_file(path, *, easy=False):
+        return FakeAudio({"genre": ["Pop", "Rock / Indie"]}, info=FakeInfo())
+
+    monkeypatch.setattr(scanner, "File", fake_file)
+
+    metadata = scanner.extract_metadata_from_file(str(audio_path))
+
+    assert metadata["genres"] == ["Pop", "Rock / Indie"]
