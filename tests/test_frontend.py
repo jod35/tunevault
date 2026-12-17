@@ -10,6 +10,8 @@ async def test_home_renders_template(client):
     assert "TuneVault" in response.text
     assert "/static/lucide.min.js" in response.text
     assert "/static/app.js" in response.text
+    assert 'rel="icon"' in response.text
+    assert "/static/favicon.svg" in response.text
     assert response.text.index("/static/lucide.min.js") < response.text.index(
         "/static/app.js"
     )
@@ -256,6 +258,7 @@ async def test_static_assets_served(client):
         "/static/styles.css",
         "/static/vue.global.prod.js",
         "/static/lucide.min.js",
+        "/static/favicon.svg",
     ):
         response = await client.get(path)
         assert response.status_code == 200, path
