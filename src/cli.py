@@ -35,7 +35,10 @@ async def _import_library(directory: str) -> ImportResult:
 
 def _print_result(result: ImportResult) -> None:
     print(f"Scanned {result.tracks_scanned} tracks")
-    print(f"Tracks: {result.tracks_created} created, {result.tracks_updated} updated")
+    print(
+        f"Tracks: {result.tracks_created} created, {result.tracks_updated} updated, "
+        f"{result.tracks_deleted} deleted"
+    )
     print(
         f"Created: {result.albums_created} albums, "
         f"{result.artists_created} artists, {result.genres_created} genres"
@@ -44,6 +47,8 @@ def _print_result(result: ImportResult) -> None:
         print(f"Cleaned up {result.albums_deleted} empty albums")
     if result.artists_deleted:
         print(f"Cleaned up {result.artists_deleted} orphaned artists")
+    if result.genres_deleted:
+        print(f"Cleaned up {result.genres_deleted} orphaned genres")
     print(f"Associations: {result.associations_created} created")
 
 
