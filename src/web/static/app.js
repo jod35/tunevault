@@ -136,6 +136,9 @@ const THEME_MODE_KEY = "tunevault.mode";
 const DEFAULT_THEME = "catppuccin";
 const DEFAULT_THEME_MODE = "dark";
 
+// Sections shown as tabs on the Settings page.
+const SETTINGS_TABS = ["themes", "library"];
+
 function loadPageSize() {
     const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
     return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
@@ -501,6 +504,7 @@ const app = createApp({
             themes: THEMES,
             theme: initialTheme.family,
             themeMode: initialTheme.mode,
+            settingsTab: SETTINGS_TABS[0],
             genres: [],
             genresLoading: false,
             genresError: null,
@@ -656,6 +660,36 @@ const app = createApp({
             }
             this.themeMode = mode;
             this.applyTheme();
+        },
+
+        // ---------- settings tabs ----------
+        setSettingsTab(tab) {
+            if (!SETTINGS_TABS.includes(tab)) {
+                return;
+            }
+            this.settingsTab = tab;
+        },
+        onSettingsTabKeydown(event) {
+            const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+            if (!keys.includes(event.key)) {
+                return;
+            }
+            event.preventDefault();
+            let index = SETTINGS_TABS.indexOf(this.settingsTab);
+            if (event.key === "Home") {
+                index = 0;
+            } else if (event.key === "End") {
+                index = SETTINGS_TABS.length - 1;
+            } else if (event.key === "ArrowRight") {
+                index = (index + 1) % SETTINGS_TABS.length;
+            } else {
+                index = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+            }
+            this.settingsTab = SETTINGS_TABS[index];
+            const tabs = event.currentTarget.querySelectorAll('[role="tab"]');
+            if (tabs[index]) {
+                tabs[index].focus();
+            }
         },
 
         // ---------- routing ----------

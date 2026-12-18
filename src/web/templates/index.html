@@ -1124,114 +1124,166 @@
         <section v-else-if="view.kind === 'settings'" class="settings-page">
             <div class="settings-head">
                 <h2>Settings</h2>
-                <p class="muted">Customize how TuneVault looks and refresh your music library.</p>
+                <p class="muted">Choose a theme or refresh your music library.</p>
             </div>
 
             <div class="settings-card">
-                <div class="settings-section">
-                    <div class="settings-section-head">
-                        <div>
-                            <h3>Appearance</h3>
-                            <p class="muted">Choose a color mode and theme family.</p>
+                <div
+                    class="settings-tabs"
+                    role="tablist"
+                    aria-label="Settings sections"
+                    @keydown="onSettingsTabKeydown($event)"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-themes"
+                        class="settings-tab"
+                        :class="{ active: settingsTab === 'themes' }"
+                        :aria-selected="settingsTab === 'themes'"
+                        :tabindex="settingsTab === 'themes' ? 0 : -1"
+                        aria-controls="settings-panel-themes"
+                        @click="setSettingsTab('themes')"
+                    >
+                        <lucide-icon name="palette" :size="16"></lucide-icon>
+                        Themes
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-library"
+                        class="settings-tab"
+                        :class="{ active: settingsTab === 'library' }"
+                        :aria-selected="settingsTab === 'library'"
+                        :tabindex="settingsTab === 'library' ? 0 : -1"
+                        aria-controls="settings-panel-library"
+                        @click="setSettingsTab('library')"
+                    >
+                        <lucide-icon name="library-big" :size="16"></lucide-icon>
+                        Library
+                    </button>
+                </div>
+
+                <div
+                    v-show="settingsTab === 'themes'"
+                    id="settings-panel-themes"
+                    class="settings-panel"
+                    role="tabpanel"
+                    aria-labelledby="settings-tab-themes"
+                >
+                    <div class="settings-section">
+                        <div class="settings-section-head">
+                            <div>
+                                <h3>Appearance</h3>
+                                <p class="muted">Choose a color mode and theme family.</p>
+                            </div>
+                            <div class="theme-mode-toggle" role="group" aria-label="Color mode">
+                                <button
+                                    type="button"
+                                    class="theme-mode-btn"
+                                    :class="{ active: themeMode === 'dark' }"
+                                    :aria-pressed="themeMode === 'dark'"
+                                    @click="setThemeMode('dark')"
+                                >
+                                    <lucide-icon name="moon" :size="15"></lucide-icon>
+                                    Dark
+                                </button>
+                                <button
+                                    type="button"
+                                    class="theme-mode-btn"
+                                    :class="{ active: themeMode === 'light' }"
+                                    :aria-pressed="themeMode === 'light'"
+                                    @click="setThemeMode('light')"
+                                >
+                                    <lucide-icon name="sun" :size="15"></lucide-icon>
+                                    Light
+                                </button>
+                            </div>
                         </div>
-                        <div class="theme-mode-toggle" role="group" aria-label="Color mode">
+                    </div>
+
+                    <div class="settings-section">
+                        <div class="settings-section-head">
+                            <div>
+                                <h3>Theme</h3>
+                                <p class="muted">Each family includes a tuned light and dark variant.</p>
+                            </div>
+                        </div>
+                        <div class="theme-grid">
                             <button
+                                v-for="t in themes"
+                                :key="t.id"
                                 type="button"
-                                class="theme-mode-btn"
-                                :class="{ active: themeMode === 'dark' }"
-                                :aria-pressed="themeMode === 'dark'"
-                                @click="setThemeMode('dark')"
+                                class="theme-card"
+                                :class="{ active: theme === t.id }"
+                                :aria-pressed="theme === t.id"
+                                @click="setTheme(t.id)"
                             >
-                                <lucide-icon name="moon" :size="15"></lucide-icon>
-                                Dark
-                            </button>
-                            <button
-                                type="button"
-                                class="theme-mode-btn"
-                                :class="{ active: themeMode === 'light' }"
-                                :aria-pressed="themeMode === 'light'"
-                                @click="setThemeMode('light')"
-                            >
-                                <lucide-icon name="sun" :size="15"></lucide-icon>
-                                Light
+                                <span class="theme-preview" aria-hidden="true">
+                                    <span class="theme-preview-pane" :data-theme="t.light">
+                                        <span class="theme-swatch primary"></span>
+                                        <span class="theme-swatch secondary"></span>
+                                        <span class="theme-swatch accent"></span>
+                                    </span>
+                                    <span class="theme-preview-pane" :data-theme="t.dark">
+                                        <span class="theme-swatch primary"></span>
+                                        <span class="theme-swatch secondary"></span>
+                                        <span class="theme-swatch accent"></span>
+                                    </span>
+                                </span>
+                                <span class="theme-preview-labels" aria-hidden="true">
+                                    <span>Light</span>
+                                    <span>Dark</span>
+                                </span>
+                                <span class="theme-card-meta">
+                                    <strong>[[ t.label ]]</strong>
+                                    <span class="muted">[[ t.description ]]</span>
+                                </span>
+                                <span
+                                    v-if="theme === t.id"
+                                    class="theme-card-check"
+                                    aria-hidden="true"
+                                ><lucide-icon name="check" :size="12"></lucide-icon></span>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div class="settings-section">
-                    <div class="settings-section-head">
-                        <div>
-                            <h3>Theme</h3>
-                            <p class="muted">Each family includes a tuned light and dark variant.</p>
+                <div
+                    v-show="settingsTab === 'library'"
+                    id="settings-panel-library"
+                    class="settings-panel"
+                    role="tabpanel"
+                    aria-labelledby="settings-tab-library"
+                >
+                    <div class="settings-section">
+                        <div class="settings-section-head">
+                            <div>
+                                <h3>Library</h3>
+                                <p class="muted">Rescan your music folder to pull in new, changed, or removed tracks.</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="primary-btn refresh-library-btn"
+                                :disabled="refreshing"
+                                :aria-busy="refreshing"
+                                @click="refreshLibrary()"
+                            >
+                                <lucide-icon
+                                    name="refresh-cw"
+                                    :size="15"
+                                    :class="{ 'refresh-spinner': refreshing }"
+                                ></lucide-icon>
+                                [[ refreshing ? 'Refreshing…' : 'Refresh library' ]]
+                            </button>
                         </div>
+                        <p v-if="refreshError" class="error refresh-result">
+                            Error: [[ refreshError ]]
+                        </p>
+                        <p v-else-if="refreshResult" class="muted refresh-result" role="status">
+                            [[ refreshSummary(refreshResult) ]]
+                        </p>
                     </div>
-                    <div class="theme-grid">
-                        <button
-                            v-for="t in themes"
-                            :key="t.id"
-                            type="button"
-                            class="theme-card"
-                            :class="{ active: theme === t.id }"
-                            :aria-pressed="theme === t.id"
-                            @click="setTheme(t.id)"
-                        >
-                            <span class="theme-preview" aria-hidden="true">
-                                <span class="theme-preview-pane" :data-theme="t.light">
-                                    <span class="theme-swatch primary"></span>
-                                    <span class="theme-swatch secondary"></span>
-                                    <span class="theme-swatch accent"></span>
-                                </span>
-                                <span class="theme-preview-pane" :data-theme="t.dark">
-                                    <span class="theme-swatch primary"></span>
-                                    <span class="theme-swatch secondary"></span>
-                                    <span class="theme-swatch accent"></span>
-                                </span>
-                            </span>
-                            <span class="theme-preview-labels" aria-hidden="true">
-                                <span>Light</span>
-                                <span>Dark</span>
-                            </span>
-                            <span class="theme-card-meta">
-                                <strong>[[ t.label ]]</strong>
-                                <span class="muted">[[ t.description ]]</span>
-                            </span>
-                            <span
-                                v-if="theme === t.id"
-                                class="theme-card-check"
-                                aria-hidden="true"
-                            ><lucide-icon name="check" :size="12"></lucide-icon></span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="settings-section">
-                    <div class="settings-section-head">
-                        <div>
-                            <h3>Library</h3>
-                            <p class="muted">Rescan your music folder to pull in new, changed, or removed tracks.</p>
-                        </div>
-                        <button
-                            type="button"
-                            class="primary-btn refresh-library-btn"
-                            :disabled="refreshing"
-                            :aria-busy="refreshing"
-                            @click="refreshLibrary()"
-                        >
-                            <lucide-icon
-                                name="refresh-cw"
-                                :size="15"
-                                :class="{ 'refresh-spinner': refreshing }"
-                            ></lucide-icon>
-                            [[ refreshing ? 'Refreshing…' : 'Refresh library' ]]
-                        </button>
-                    </div>
-                    <p v-if="refreshError" class="error refresh-result">
-                        Error: [[ refreshError ]]
-                    </p>
-                    <p v-else-if="refreshResult" class="muted refresh-result" role="status">
-                        [[ refreshSummary(refreshResult) ]]
-                    </p>
                 </div>
             </div>
         </section>

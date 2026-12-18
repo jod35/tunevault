@@ -1854,6 +1854,32 @@
     padding: 1.4rem 1.5rem;
   }
 
+  .settings-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 1.35rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .settings-tab {
+    @apply inline-flex cursor-pointer items-center gap-[0.4rem] rounded-lg border border-base-300 bg-transparent;
+    padding: 0.45rem 0.85rem;
+    color: var(--tv-muted);
+    font: inherit;
+    font-size: 0.9rem;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .settings-tab:hover {
+    @apply border-primary text-base-content;
+  }
+
+  .settings-tab.active {
+    @apply border-primary bg-primary text-primary-content;
+  }
+
   .refresh-library-btn {
     display: inline-flex;
     align-items: center;
