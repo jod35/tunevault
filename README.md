@@ -69,7 +69,9 @@ uv run python -m src.cli import --directory /path/to/music
 ```
 
 The import is idempotent: run it again after adding or retagging music and it
-will update existing tracks instead of creating duplicates.
+will update existing tracks instead of creating duplicates. You can also rescan
+from the web UI: open **Settings** and click **Refresh library** in the Library
+section.
 
 ## Themes
 

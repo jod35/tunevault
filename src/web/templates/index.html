@@ -1124,7 +1124,7 @@
         <section v-else-if="view.kind === 'settings'" class="settings-page">
             <div class="settings-head">
                 <h2>Settings</h2>
-                <p class="muted">Customize how TuneVault looks.</p>
+                <p class="muted">Customize how TuneVault looks and refresh your music library.</p>
             </div>
 
             <div class="settings-card">
@@ -1203,6 +1203,35 @@
                             ><lucide-icon name="check" :size="12"></lucide-icon></span>
                         </button>
                     </div>
+                </div>
+
+                <div class="settings-section">
+                    <div class="settings-section-head">
+                        <div>
+                            <h3>Library</h3>
+                            <p class="muted">Rescan your music folder to pull in new, changed, or removed tracks.</p>
+                        </div>
+                        <button
+                            type="button"
+                            class="primary-btn refresh-library-btn"
+                            :disabled="refreshing"
+                            :aria-busy="refreshing"
+                            @click="refreshLibrary()"
+                        >
+                            <lucide-icon
+                                name="refresh-cw"
+                                :size="15"
+                                :class="{ 'refresh-spinner': refreshing }"
+                            ></lucide-icon>
+                            [[ refreshing ? 'Refreshing…' : 'Refresh library' ]]
+                        </button>
+                    </div>
+                    <p v-if="refreshError" class="error refresh-result">
+                        Error: [[ refreshError ]]
+                    </p>
+                    <p v-else-if="refreshResult" class="muted refresh-result" role="status">
+                        [[ refreshSummary(refreshResult) ]]
+                    </p>
                 </div>
             </div>
         </section>

@@ -1854,6 +1854,37 @@
     padding: 1.4rem 1.5rem;
   }
 
+  .refresh-library-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .refresh-library-btn:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+
+  .refresh-spinner {
+    animation: tv-spin 0.9s linear infinite;
+  }
+
+  @keyframes tv-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .refresh-result {
+    margin: 0;
+    font-size: 0.88rem;
+  }
+
   .settings-section + .settings-section {
     margin-top: 1.35rem;
     border-top: 1px solid var(--color-base-300);

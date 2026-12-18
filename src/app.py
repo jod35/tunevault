@@ -17,8 +17,8 @@ STATIC_DIR = Path(__file__).resolve().parent / "web" / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure the database schema exists. Importing the library is an explicit
-    # CLI operation: `python -m src.cli import`.
+    # Ensure the database schema exists. Music can be imported from the CLI
+    # (`python -m src.cli import`) or refreshed from Settings in the web UI.
     await sqlal_config.create_all_metadata()
     yield
 

@@ -530,6 +530,9 @@ const app = createApp({
             addToPlaylistError: null,
             toast: null,
             toastTimer: null,
+            refreshing: false,
+            refreshResult: null,
+            refreshError: null,
             currentTrack: null,
             playedList: [],
             isShuffled: false,
@@ -1304,6 +1307,74 @@ const app = createApp({
                 this.toast = null;
                 this.toastTimer = null;
             }, 3500);
+        },
+
+        // ---------- library refresh ----------
+        async refreshLibrary() {
+            if (this.refreshing) {
+                return;
+            }
+            this.refreshing = true;
+            this.refreshError = null;
+            try {
+                const res = await fetch("/library/refresh", { method: "POST" });
+                if (!res.ok) {
+                    let detail = `request failed (${res.status})`;
+                    try {
+                        const body = await res.json();
+                        if (body && body.detail) {
+                            detail = body.detail;
+                        }
+                    } catch (err) {
+                        // Keep the status message when the response has no JSON detail.
+                    }
+                    throw new Error(detail);
+                }
+                const result = await res.json();
+                this.refreshResult = result;
+                this.resetLibraryData();
+                const summary = this.refreshSummary(result);
+                this.showToast(summary);
+                await this.applyRoute();
+            } catch (err) {
+                this.refreshResult = null;
+                this.refreshError = err.message;
+            } finally {
+                this.refreshing = false;
+            }
+        },
+        refreshSummary(result) {
+            const total = Number(result.tracks_scanned) || 0;
+            const created = Number(result.tracks_created) || 0;
+            const updated = Number(result.tracks_updated) || 0;
+            const deleted = Number(result.tracks_deleted) || 0;
+            const scanned = `Scanned ${this.countLabel(total, "track")}`;
+            if (!created && !updated && !deleted) {
+                return `${scanned} — no changes.`;
+            }
+            return `${scanned} — ${created} added, ${updated} updated, ${deleted} removed.`;
+        },
+        resetLibraryData() {
+            this.views = {
+                albums: initialView(),
+                artists: initialView(),
+                tracks: initialView(),
+            };
+            this.genres = [];
+            this.genresLoading = false;
+            this.genresError = null;
+            this.activeGenreName = null;
+            this.genreView = initialView();
+            this.albumDetail = null;
+            this.albumError = null;
+            this.artistDetail = null;
+            this.artistError = null;
+            this.playlists = [];
+            this.playlistsLoading = false;
+            this.playlistsError = null;
+            this.playlistDetail = null;
+            this.playlistError = null;
+            this.playlistNotice = null;
         },
 
         // ---------- artwork ----------
