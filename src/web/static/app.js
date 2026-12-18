@@ -136,6 +136,9 @@ const THEME_MODE_KEY = "tunevault.mode";
 const DEFAULT_THEME = "catppuccin";
 const DEFAULT_THEME_MODE = "dark";
 
+// Sections shown as tabs on the Settings page.
+const SETTINGS_TABS = ["themes", "library"];
+
 function loadPageSize() {
     const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
     return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
@@ -501,6 +504,7 @@ const app = createApp({
             themes: THEMES,
             theme: initialTheme.family,
             themeMode: initialTheme.mode,
+            settingsTab: SETTINGS_TABS[0],
             genres: [],
             genresLoading: false,
             genresError: null,
@@ -530,6 +534,9 @@ const app = createApp({
             addToPlaylistError: null,
             toast: null,
             toastTimer: null,
+            refreshing: false,
+            refreshResult: null,
+            refreshError: null,
             currentTrack: null,
             playedList: [],
             isShuffled: false,
@@ -653,6 +660,36 @@ const app = createApp({
             }
             this.themeMode = mode;
             this.applyTheme();
+        },
+
+        // ---------- settings tabs ----------
+        setSettingsTab(tab) {
+            if (!SETTINGS_TABS.includes(tab)) {
+                return;
+            }
+            this.settingsTab = tab;
+        },
+        onSettingsTabKeydown(event) {
+            const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+            if (!keys.includes(event.key)) {
+                return;
+            }
+            event.preventDefault();
+            let index = SETTINGS_TABS.indexOf(this.settingsTab);
+            if (event.key === "Home") {
+                index = 0;
+            } else if (event.key === "End") {
+                index = SETTINGS_TABS.length - 1;
+            } else if (event.key === "ArrowRight") {
+                index = (index + 1) % SETTINGS_TABS.length;
+            } else {
+                index = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+            }
+            this.settingsTab = SETTINGS_TABS[index];
+            const tabs = event.currentTarget.querySelectorAll('[role="tab"]');
+            if (tabs[index]) {
+                tabs[index].focus();
+            }
         },
 
         // ---------- routing ----------
@@ -1304,6 +1341,74 @@ const app = createApp({
                 this.toast = null;
                 this.toastTimer = null;
             }, 3500);
+        },
+
+        // ---------- library refresh ----------
+        async refreshLibrary() {
+            if (this.refreshing) {
+                return;
+            }
+            this.refreshing = true;
+            this.refreshError = null;
+            try {
+                const res = await fetch("/library/refresh", { method: "POST" });
+                if (!res.ok) {
+                    let detail = `request failed (${res.status})`;
+                    try {
+                        const body = await res.json();
+                        if (body && body.detail) {
+                            detail = body.detail;
+                        }
+                    } catch (err) {
+                        // Keep the status message when the response has no JSON detail.
+                    }
+                    throw new Error(detail);
+                }
+                const result = await res.json();
+                this.refreshResult = result;
+                this.resetLibraryData();
+                const summary = this.refreshSummary(result);
+                this.showToast(summary);
+                await this.applyRoute();
+            } catch (err) {
+                this.refreshResult = null;
+                this.refreshError = err.message;
+            } finally {
+                this.refreshing = false;
+            }
+        },
+        refreshSummary(result) {
+            const total = Number(result.tracks_scanned) || 0;
+            const created = Number(result.tracks_created) || 0;
+            const updated = Number(result.tracks_updated) || 0;
+            const deleted = Number(result.tracks_deleted) || 0;
+            const scanned = `Scanned ${this.countLabel(total, "track")}`;
+            if (!created && !updated && !deleted) {
+                return `${scanned} — no changes.`;
+            }
+            return `${scanned} — ${created} added, ${updated} updated, ${deleted} removed.`;
+        },
+        resetLibraryData() {
+            this.views = {
+                albums: initialView(),
+                artists: initialView(),
+                tracks: initialView(),
+            };
+            this.genres = [];
+            this.genresLoading = false;
+            this.genresError = null;
+            this.activeGenreName = null;
+            this.genreView = initialView();
+            this.albumDetail = null;
+            this.albumError = null;
+            this.artistDetail = null;
+            this.artistError = null;
+            this.playlists = [];
+            this.playlistsLoading = false;
+            this.playlistsError = null;
+            this.playlistDetail = null;
+            this.playlistError = null;
+            this.playlistNotice = null;
         },
 
         // ---------- artwork ----------
