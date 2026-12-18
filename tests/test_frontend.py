@@ -135,6 +135,19 @@ async def test_home_renders_template(client):
     assert 'data-theme="catppuccin-dark"' in response.text
     assert "tunevault.theme" in response.text
     assert "tunevault.mode" in response.text
+    # Settings uses tabs for themes and library controls.
+    assert 'class="settings-tabs"' in response.text
+    assert 'role="tablist"' in response.text
+    assert 'class="settings-tab"' in response.text
+    assert "setSettingsTab('themes')" in response.text
+    assert "setSettingsTab('library')" in response.text
+    assert 'id="settings-panel-themes"' in response.text
+    assert 'id="settings-panel-library"' in response.text
+    assert "<h3>Library</h3>" in response.text
+    assert "refreshLibrary()" in response.text
+    assert 'class="primary-btn refresh-library-btn"' in response.text
+    assert "refreshSummary(refreshResult)" in response.text
+    assert "Refreshing…" in response.text
     # Tables use .data-grid, not .grid, which would collide with Tailwind's
     # display:grid utility and break table layout.
     assert 'class="data-grid"' in response.text
@@ -228,6 +241,14 @@ async def test_app_js_has_artist_helpers(client):
     assert "applyTheme() {" in body
     assert "setTheme(familyId) {" in body
     assert "setThemeMode(mode) {" in body
+    assert 'SETTINGS_TABS = ["themes", "library"]' in body
+    assert "setSettingsTab(tab) {" in body
+    assert "onSettingsTabKeydown(event) {" in body
+    assert "settingsTab: SETTINGS_TABS[0]" in body
+    assert "refreshLibrary() {" in body
+    assert "refreshSummary(result) {" in body
+    assert "resetLibraryData() {" in body
+    assert 'fetch("/library/refresh", { method: "POST" })' in body
     assert "goSettings() {" in body
     assert 'return { kind: "settings", id: null };' in body
     for theme in (
@@ -293,6 +314,10 @@ async def test_theme_styles_are_built(client):
     assert "--color-base-100" in body
     assert "--tv-muted" in body
     assert ".settings-card" in body
+    assert ".settings-tabs" in body
+    assert ".settings-tab" in body
+    assert ".refresh-library-btn" in body
+    assert ".refresh-spinner" in body
     assert ".mode-toggle" in body
     assert ".theme-grid" in body
     assert ".theme-card" in body
