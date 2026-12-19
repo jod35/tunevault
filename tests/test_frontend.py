@@ -135,6 +135,14 @@ async def test_home_renders_template(client):
     assert 'data-theme="catppuccin-dark"' in response.text
     assert "tunevault.theme" in response.text
     assert "tunevault.mode" in response.text
+    # Appearance card-size slider controls the global grid density.
+    assert 'class="card-size-setting"' in response.text
+    assert 'class="card-size-control"' in response.text
+    assert 'id="card-columns-slider"' in response.text
+    assert ':value="cardColumnsIndex"' in response.text
+    assert '@input="setCardColumnsIndex($event.target.value)"' in response.text
+    assert "[[ cardColumns ]] per row" in response.text
+    assert "tunevault.cardColumns" in response.text
     # Settings uses tabs for themes and library controls.
     assert 'class="settings-tabs"' in response.text
     assert 'role="tablist"' in response.text
@@ -168,8 +176,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=10" in response.text
-    assert "/static/app.js?v=8" in response.text
+    assert "/static/styles.css?v=11" in response.text
+    assert "/static/app.js?v=9" in response.text
     # Tables use .data-grid, not .grid, which would collide with Tailwind's
     # display:grid utility and break table layout.
     assert 'class="data-grid"' in response.text
@@ -263,6 +271,16 @@ async def test_app_js_has_artist_helpers(client):
     assert "applyTheme() {" in body
     assert "setTheme(familyId) {" in body
     assert "setThemeMode(mode) {" in body
+    # Global card grid density preference.
+    assert 'CARD_COLUMNS_KEY = "tunevault.cardColumns"' in body
+    assert "CARD_COLUMN_OPTIONS = [3, 6, 12]" in body
+    assert "DEFAULT_CARD_COLUMNS = 6" in body
+    assert "loadCardColumns()" in body
+    assert "cardColumns: loadCardColumns()," in body
+    assert "cardColumnsIndex()" in body
+    assert "applyCardColumns() {" in body
+    assert "setCardColumnsIndex(index) {" in body
+    assert "document.documentElement.dataset.cardColumns" in body
     assert 'SETTINGS_TABS = ["themes", "library"]' in body
     assert "setSettingsTab(tab) {" in body
     assert "onSettingsTabKeydown(event) {" in body
@@ -357,6 +375,9 @@ async def test_theme_styles_are_built(client):
     assert ".settings-card" in body
     assert ".settings-tabs" in body
     assert ".settings-tab" in body
+    assert ".card-size-setting" in body
+    assert ".card-size-control" in body
+    assert ".card-size-value" in body
     assert ".refresh-library-btn" in body
     assert ".refresh-spinner" in body
     assert ".folder-choose-btn" in body
@@ -379,8 +400,10 @@ async def test_theme_styles_are_built(client):
     assert ".card-action-btn" in body
     assert ".playlist-grid" in body
     assert ".playlist-card" in body
-    # Album grid tops out at five cards per row.
-    assert "repeat(5,minmax(0,1fr))" in body
+    # Card grids use one global columns variable controlled by the slider.
+    assert "--tv-grid-columns" in body
+    assert "data-card-columns" in body
+    assert "repeat(var(--tv-grid-columns), minmax(0, 1fr))" in body
 
 
 @pytest.mark.asyncio
