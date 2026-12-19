@@ -26,17 +26,22 @@
                 if (families[family] && (mode === "dark" || mode === "light")) {
                     document.documentElement.dataset.theme = families[family][mode];
                 }
+                // Apply the saved grid density before first paint as well.
+                var columns = Number(localStorage.getItem("tunevault.cardColumns"));
+                if (columns === 3 || columns === 6 || columns === 12) {
+                    document.documentElement.dataset.cardColumns = String(columns);
+                }
             } catch (error) {
                 // localStorage can be unavailable; the markup default applies.
             }
         })();
     </script>
-    <link rel="stylesheet" href="/static/styles.css?v=10">
+    <link rel="stylesheet" href="/static/styles.css?v=11">
 </head>
 <body>
 {% block content %}{% endblock %}
 <script src="/static/vue.global.prod.js?v=3"></script>
 <script src="/static/lucide.min.js?v=3"></script>
-<script src="/static/app.js?v=8"></script>
+<script src="/static/app.js?v=9"></script>
 </body>
 </html>

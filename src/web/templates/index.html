@@ -1124,7 +1124,7 @@
         <section v-else-if="view.kind === 'settings'" class="settings-page">
             <div class="settings-head">
                 <h2>Settings</h2>
-                <p class="muted">Choose a theme or refresh your music library.</p>
+                <p class="muted">Choose a theme, card size, or refresh your music library.</p>
             </div>
 
             <div class="settings-card">
@@ -1175,7 +1175,7 @@
                         <div class="settings-section-head">
                             <div>
                                 <h3>Appearance</h3>
-                                <p class="muted">Choose a color mode and theme family.</p>
+                                <p class="muted">Choose a color mode and card size for grid views.</p>
                             </div>
                             <div class="theme-mode-toggle" role="group" aria-label="Color mode">
                                 <button
@@ -1198,6 +1198,33 @@
                                     <lucide-icon name="sun" :size="15"></lucide-icon>
                                     Light
                                 </button>
+                            </div>
+                        </div>
+
+                        <div class="card-size-setting">
+                            <div class="card-size-setting-head">
+                                <label for="card-columns-slider">Cards per row</label>
+                                <output
+                                    class="card-size-value"
+                                    for="card-columns-slider"
+                                >[[ cardColumns ]] per row</output>
+                            </div>
+                            <div class="card-size-control">
+                                <input
+                                    id="card-columns-slider"
+                                    type="range"
+                                    min="0"
+                                    max="2"
+                                    step="1"
+                                    :value="cardColumnsIndex"
+                                    :aria-valuetext="cardColumns + ' cards per row'"
+                                    @input="setCardColumnsIndex($event.target.value)"
+                                >
+                                <div class="card-size-scale" aria-hidden="true">
+                                    <span>3</span>
+                                    <span>6</span>
+                                    <span>12</span>
+                                </div>
                             </div>
                         </div>
                     </div>
