@@ -67,6 +67,12 @@ const LAYOUT_KEY = "tunevault.layout";
 const LAYOUTS = ["list", "cards"];
 const DEFAULT_LAYOUT = "list";
 
+// Card grids share a global columns-per-row preference, remembered across
+// reloads. CSS clamps the count on narrower viewports.
+const CARD_COLUMNS_KEY = "tunevault.cardColumns";
+const CARD_COLUMN_OPTIONS = [3, 6, 12];
+const DEFAULT_CARD_COLUMNS = 6;
+
 // English alphabet used by the artist A–Z filter.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
@@ -150,6 +156,17 @@ function loadLayout() {
         return LAYOUTS.includes(stored) ? stored : DEFAULT_LAYOUT;
     } catch (err) {
         return DEFAULT_LAYOUT;
+    }
+}
+
+function loadCardColumns() {
+    try {
+        const stored = Number(window.localStorage.getItem(CARD_COLUMNS_KEY));
+        return CARD_COLUMN_OPTIONS.includes(stored)
+            ? stored
+            : DEFAULT_CARD_COLUMNS;
+    } catch (err) {
+        return DEFAULT_CARD_COLUMNS;
     }
 }
 
@@ -513,6 +530,7 @@ const app = createApp({
             pageSize: loadPageSize(),
             pageSizeOptions: PAGE_SIZES,
             layout: loadLayout(),
+            cardColumns: loadCardColumns(),
             alphabet: ALPHABET,
             themes: THEMES,
             theme: initialTheme.family,
@@ -578,6 +596,7 @@ const app = createApp({
     },
     created() {
         this.applyTheme();
+        this.applyCardColumns();
     },
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
@@ -623,6 +642,12 @@ const app = createApp({
                     // Keep the choice for this session if storage is unavailable.
                 }
             },
+        },
+        cardColumnsIndex() {
+            const index = CARD_COLUMN_OPTIONS.indexOf(this.cardColumns);
+            return index === -1
+                ? CARD_COLUMN_OPTIONS.indexOf(DEFAULT_CARD_COLUMNS)
+                : index;
         },
         playlistModalTitle() {
             if (this.playlistModalMode === "save-queue") {
@@ -687,6 +712,24 @@ const app = createApp({
             }
             this.themeMode = mode;
             this.applyTheme();
+        },
+
+        // ---------- card grid size ----------
+        applyCardColumns() {
+            document.documentElement.dataset.cardColumns = String(this.cardColumns);
+        },
+        setCardColumnsIndex(index) {
+            const columns = CARD_COLUMN_OPTIONS[Number(index)];
+            if (!columns || columns === this.cardColumns) {
+                return;
+            }
+            this.cardColumns = columns;
+            this.applyCardColumns();
+            try {
+                window.localStorage.setItem(CARD_COLUMNS_KEY, String(columns));
+            } catch (err) {
+                // Keep the choice for this session if storage is unavailable.
+            }
         },
 
         // ---------- settings tabs ----------
