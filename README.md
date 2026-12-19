@@ -25,7 +25,9 @@ cp .env.example .env
 
 - `DB_URL` — required SQLAlchemy database URL (for example
   `sqlite+aiosqlite:///project.db`)
-- `MUSIC_DIR` — required folder containing your audio files
+- `MUSIC_DIR` — optional default folder containing your audio files. You can
+  choose a folder in the web UI under **Settings → Library**, which overrides
+  this value.
 - `ARTWORK_DIR` — optional folder for extracted album artwork (default `artwork`)
 - `ARTIST_GROUPS` — optional semicolon-separated artist names that should never
   be split into separate artists (e.g. bands whose name contains "&"):
@@ -69,9 +71,15 @@ uv run python -m src.cli import --directory /path/to/music
 ```
 
 The import is idempotent: run it again after adding or retagging music and it
-will update existing tracks instead of creating duplicates. You can also rescan
-from the web UI: open **Settings** and click **Refresh library** in the Library
-section.
+will update existing tracks instead of creating duplicates. You can also pick
+your music folder in the web UI: open **Settings → Library**, click **Choose
+folder**, browse to the folder on the machine running TuneVault, and click
+**Import this folder**. The chosen folder is saved in the database, and
+importing a different folder replaces the library with that folder's contents.
+After that, **Refresh library** rescans the saved folder to pick up changes.
+
+When importing without `--directory`, the CLI uses the folder saved from the web
+UI, then falls back to `MUSIC_DIR` if no folder has been selected.
 
 ## Themes
 

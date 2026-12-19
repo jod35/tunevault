@@ -183,6 +183,19 @@ function buildUrl(kind, params) {
     return url.toString();
 }
 
+async function responseErrorDetail(res) {
+    let detail = `request failed (${res.status})`;
+    try {
+        const body = await res.json();
+        if (body && body.detail) {
+            detail = body.detail;
+        }
+    } catch (err) {
+        // Keep the status message when the response has no JSON detail.
+    }
+    return detail;
+}
+
 function initialView() {
     return {
         items: [],
@@ -537,6 +550,17 @@ const app = createApp({
             refreshing: false,
             refreshResult: null,
             refreshError: null,
+            musicDir: null,
+            librarySettingsSource: null,
+            librarySettingsExists: false,
+            librarySettingsLoading: false,
+            librarySettingsError: null,
+            folderPickerOpen: false,
+            folderPathInput: "",
+            folderBrowser: { path: "", parent: null, directories: [] },
+            folderPickerLoading: false,
+            folderPickerError: null,
+            folderPickerRequestId: 0,
             currentTrack: null,
             playedList: [],
             isShuffled: false,
@@ -561,7 +585,9 @@ const app = createApp({
             if (e.key !== "Escape") {
                 return;
             }
-            if (this.addToPlaylistOpen) {
+            if (this.folderPickerOpen) {
+                this.closeFolderPicker();
+            } else if (this.addToPlaylistOpen) {
                 this.closeAddToPlaylist();
             } else if (this.playlistModalOpen) {
                 this.closePlaylistModal();
@@ -569,6 +595,7 @@ const app = createApp({
                 this.closeLyrics();
             }
         });
+        this.loadLibrarySettings();
         this.applyRoute();
     },
     computed: {
@@ -1343,29 +1370,117 @@ const app = createApp({
             }, 3500);
         },
 
-        // ---------- library refresh ----------
+        // ---------- library folder and refresh ----------
+        async loadLibrarySettings() {
+            this.librarySettingsLoading = true;
+            this.librarySettingsError = null;
+            try {
+                const res = await fetch("/library/settings");
+                if (!res.ok) {
+                    throw new Error(await responseErrorDetail(res));
+                }
+                const data = await res.json();
+                this.musicDir = data.music_dir || null;
+                this.librarySettingsSource = data.source || null;
+                this.librarySettingsExists = !!data.exists;
+            } catch (err) {
+                this.librarySettingsError = err.message;
+            } finally {
+                this.librarySettingsLoading = false;
+            }
+        },
+        async openFolderPicker() {
+            this.folderPickerOpen = true;
+            this.folderPickerError = null;
+            this.folderPathInput = "";
+            this.folderBrowser = { path: "", parent: null, directories: [] };
+            const start =
+                this.musicDir && this.librarySettingsExists ? this.musicDir : null;
+            await this.openFolder(start);
+        },
+        closeFolderPicker() {
+            this.folderPickerOpen = false;
+            this.folderPickerError = null;
+            this.folderPickerLoading = false;
+            this.folderPickerRequestId += 1;
+        },
+        async openFolder(path) {
+            const requestId = ++this.folderPickerRequestId;
+            this.folderPickerLoading = true;
+            this.folderPickerError = null;
+            this.folderBrowser = { path: "", parent: null, directories: [] };
+            try {
+                const url = path
+                    ? `/library/folders?path=${encodeURIComponent(path)}`
+                    : "/library/folders";
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error(await responseErrorDetail(res));
+                }
+                const data = await res.json();
+                if (requestId !== this.folderPickerRequestId) {
+                    return;
+                }
+                this.folderBrowser = {
+                    path: data.path || "",
+                    parent: data.parent || null,
+                    directories: data.directories || [],
+                };
+                this.folderPathInput = data.path || "";
+            } catch (err) {
+                if (requestId === this.folderPickerRequestId) {
+                    this.folderPickerError = err.message;
+                }
+            } finally {
+                if (requestId === this.folderPickerRequestId) {
+                    this.folderPickerLoading = false;
+                }
+            }
+        },
+        async goToFolderPath() {
+            const path = (this.folderPathInput || "").trim();
+            if (!path || this.folderPickerLoading) {
+                return;
+            }
+            await this.openFolder(path);
+        },
+        async importSelectedFolder() {
+            const path = this.folderBrowser.path;
+            if (!path || this.folderPickerLoading || this.refreshing) {
+                return;
+            }
+            this.folderPickerError = null;
+            await this.runLibraryRefresh(path);
+            if (this.folderPickerOpen && !this.refreshError) {
+                this.folderPickerOpen = false;
+            }
+        },
         async refreshLibrary() {
+            await this.runLibraryRefresh();
+        },
+        async runLibraryRefresh(directory = null) {
             if (this.refreshing) {
                 return;
             }
             this.refreshing = true;
             this.refreshError = null;
             try {
-                const res = await fetch("/library/refresh", { method: "POST" });
+                const res = directory
+                    ? await fetch("/library/refresh", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ directory }),
+                      })
+                    : await fetch("/library/refresh", { method: "POST" });
                 if (!res.ok) {
-                    let detail = `request failed (${res.status})`;
-                    try {
-                        const body = await res.json();
-                        if (body && body.detail) {
-                            detail = body.detail;
-                        }
-                    } catch (err) {
-                        // Keep the status message when the response has no JSON detail.
-                    }
-                    throw new Error(detail);
+                    throw new Error(await responseErrorDetail(res));
                 }
                 const result = await res.json();
                 this.refreshResult = result;
+                if (directory) {
+                    await this.loadLibrarySettings();
+                    this.folderPickerOpen = false;
+                }
                 this.resetLibraryData();
                 const summary = this.refreshSummary(result);
                 this.showToast(summary);
@@ -1373,6 +1488,9 @@ const app = createApp({
             } catch (err) {
                 this.refreshResult = null;
                 this.refreshError = err.message;
+                if (this.folderPickerOpen) {
+                    this.folderPickerError = err.message;
+                }
             } finally {
                 this.refreshing = false;
             }

@@ -57,6 +57,7 @@ async def client(session_factory):
     from src.api.v1.artists.service import ArtistService
     from src.api.v1.genres.routes import genre_service as genre_service_dep
     from src.api.v1.genres.service import GenreService
+    from src.api.v1.library.routes import get_library_session as library_session_dep
     from src.api.v1.playlists.routes import playlist_service as playlist_service_dep
     from src.api.v1.playlists.service import _LOAD as PLAYLIST_LOAD
     from src.api.v1.playlists.service import PlaylistService
@@ -95,6 +96,12 @@ async def client(session_factory):
     app.dependency_overrides[playlist_service_dep] = await make_service_override(
         PlaylistService, PLAYLIST_LOAD
     )
+
+    async def _library_session():
+        async with session_factory() as db_session:
+            yield db_session
+
+    app.dependency_overrides[library_session_dep] = _library_session
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as http_client:

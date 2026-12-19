@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
-from src.config import settings
+from src.api.v1.library.service import resolve_music_dir
 from src.db.setup import alchemy
 from src.lib.lyrics import extract_lyrics
 from src.lib.paths import resolve_inside
@@ -53,8 +53,13 @@ async def get_track(track_id: UUID, service: ServiceDep):
 async def stream_track(track_id: UUID, service: ServiceDep):
     """Stream a track's audio file (supports HTTP Range requests for seeking)."""
     track = await service.get(track_id)
+    music_dir = await resolve_music_dir(service.repository.session)
+    if not music_dir:
+        raise HTTPException(
+            status_code=400, detail="No music folder configured"
+        )
 
-    path = resolve_inside(track.file_path, settings.MUSIC_DIR)
+    path = resolve_inside(track.file_path, music_dir)
     if path is None:
         logger.warning("Refusing to stream track %s outside MUSIC_DIR", track.id)
         raise HTTPException(
@@ -72,8 +77,13 @@ async def stream_track(track_id: UUID, service: ServiceDep):
 async def get_track_lyrics(track_id: UUID, service: ServiceDep):
     """Return a track's embedded lyrics (extracted on demand)."""
     track = await service.get(track_id)
+    music_dir = await resolve_music_dir(service.repository.session)
+    if not music_dir:
+        raise HTTPException(
+            status_code=400, detail="No music folder configured"
+        )
 
-    path = resolve_inside(track.file_path, settings.MUSIC_DIR)
+    path = resolve_inside(track.file_path, music_dir)
     if path is None:
         logger.warning("Refusing to read lyrics for track %s outside MUSIC_DIR", track.id)
         raise HTTPException(status_code=403, detail="Track file is outside the music directory")
