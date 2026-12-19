@@ -617,24 +617,27 @@ async def _delete_missing_tracks(
     stale_artist_ids: set,
     stale_genre_ids: set,
     result: ImportResult,
+    *,
+    replace: bool = False,
 ) -> None:
-    """Delete tracks under ``directory`` whose audio files no longer exist."""
+    """Delete tracks missing on disk or, when replacing, outside ``directory``."""
     root = Path(os.path.abspath(directory))
     rows = (
         await session.execute(select(Track.id, Track.file_path))
     ).all()
-    missing_ids = [
-        track_id
-        for track_id, file_path in rows
-        if _is_within(file_path, root)
-        and not os.path.exists(os.path.abspath(file_path))
-    ]
-    if not missing_ids:
+    removed_ids = []
+    for track_id, file_path in rows:
+        within = _is_within(file_path, root)
+        if (replace and not within) or (
+            within and not os.path.exists(os.path.abspath(file_path))
+        ):
+            removed_ids.append(track_id)
+    if not removed_ids:
         return
 
     tracks = await session.scalars(
         select(Track)
-        .where(Track.id.in_(missing_ids))
+        .where(Track.id.in_(removed_ids))
         .options(
             selectinload(Track.artist_credits),
             selectinload(Track.track_genres),
@@ -650,11 +653,16 @@ async def _delete_missing_tracks(
             credit.genre_id for credit in track.track_genres
         )
         await session.delete(track)
-    result.tracks_deleted += len(missing_ids)
+    result.tracks_deleted += len(removed_ids)
 
 
 async def import_metadata(
-    tracks, session: AsyncSession, *, commit: bool = False, directory: str | None = None
+    tracks,
+    session: AsyncSession,
+    *,
+    commit: bool = False,
+    directory: str | None = None,
+    replace: bool = False,
 ) -> ImportResult:
     """Import a sequence of track-metadata dicts into the given session.
 
@@ -665,7 +673,9 @@ async def import_metadata(
 
     When ``directory`` is given, tracks stored under that directory whose audio
     files no longer exist are deleted along with their now-empty albums,
-    orphaned artists and orphaned genres.
+    orphaned artists and orphaned genres. When ``replace`` is also True, tracks
+    outside the directory are removed too, so switching folders replaces the
+    library.
     """
     result = ImportResult()
     protected = protected_artist_groups()
@@ -712,6 +722,7 @@ async def import_metadata(
                 stale_artist_ids,
                 stale_genre_ids,
                 result,
+                replace=replace,
             )
         artwork_to_remove = await _cleanup_orphaned(
             session,
@@ -729,20 +740,29 @@ async def import_metadata(
         raise
 
 
-async def run_importer(tracks=None, *, directory=None) -> ImportResult:
+async def run_importer(
+    tracks=None, *, directory=None, replace: bool = False
+) -> ImportResult:
     """Run a full import in its own transaction and session.
 
     ``tracks`` may be an iterable of metadata dicts; if omitted, the music
     directory is scanned incrementally. Missing files are only pruned when the
     music directory itself is scanned (not for an explicit metadata iterable).
+    With ``replace=True``, tracks outside the scanned directory are pruned too.
     """
     scan_directory = directory or settings.MUSIC_DIR
     if tracks is None:
+        if not scan_directory:
+            raise ValueError("No music directory configured")
         tracks = iter_scanned_tracks(scan_directory)
     else:
         scan_directory = None
     session_maker = sqlal_config.create_session_maker()
     async with session_maker() as session:
         return await import_metadata(
-            tracks, session, commit=True, directory=scan_directory
+            tracks,
+            session,
+            commit=True,
+            directory=scan_directory,
+            replace=replace,
         )

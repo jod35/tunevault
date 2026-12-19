@@ -77,7 +77,7 @@ async def test_refresh_conflicts_while_one_is_already_running(client, monkeypatc
     started = asyncio.Event()
     release = asyncio.Event()
 
-    async def slow_refresh():
+    async def slow_refresh(directory, *, replace=False):
         started.set()
         await release.wait()
         return ImportResult(tracks_scanned=1)

@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     DB_URL: str
-    MUSIC_DIR: str
+    MUSIC_DIR: str | None = None
     ARTWORK_DIR: str = "artwork"
     # Semicolon-separated artist names that should never be split, e.g.
     # ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"

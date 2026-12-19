@@ -15,3 +15,32 @@ class LibraryRefreshRead(BaseModel):
     albums_deleted: int = 0
     artists_deleted: int = 0
     genres_deleted: int = 0
+
+
+class LibraryRefreshRequest(BaseModel):
+    """Optional folder chosen from the web UI to save and import."""
+
+    directory: str | None = None
+
+
+class LibrarySettingsRead(BaseModel):
+    """The active music directory and where it came from."""
+
+    music_dir: str | None = None
+    source: str | None = None
+    exists: bool = False
+
+
+class LibraryFolderUpdate(BaseModel):
+    directory: str
+
+
+class LibraryFolderRead(BaseModel):
+    name: str
+    path: str
+
+
+class LibraryFolderListing(BaseModel):
+    path: str
+    parent: str | None = None
+    directories: list[LibraryFolderRead] = []

@@ -1260,22 +1260,60 @@
                         <div class="settings-section-head">
                             <div>
                                 <h3>Library</h3>
-                                <p class="muted">Rescan your music folder to pull in new, changed, or removed tracks.</p>
+                                <p class="muted">Choose the folder that holds your music, then import or rescan it.</p>
                             </div>
-                            <button
-                                type="button"
-                                class="primary-btn refresh-library-btn"
-                                :disabled="refreshing"
-                                :aria-busy="refreshing"
-                                @click="refreshLibrary()"
-                            >
-                                <lucide-icon
-                                    name="refresh-cw"
-                                    :size="15"
-                                    :class="{ 'refresh-spinner': refreshing }"
-                                ></lucide-icon>
-                                [[ refreshing ? 'Refreshing…' : 'Refresh library' ]]
-                            </button>
+                            <div class="library-actions">
+                                <button
+                                    type="button"
+                                    class="folder-choose-btn"
+                                    :disabled="refreshing"
+                                    @click="openFolderPicker()"
+                                >
+                                    <lucide-icon name="folder-open" :size="15"></lucide-icon>
+                                    Choose folder
+                                </button>
+                                <button
+                                    type="button"
+                                    class="primary-btn refresh-library-btn"
+                                    :disabled="refreshing || !musicDir"
+                                    :aria-busy="refreshing"
+                                    @click="refreshLibrary()"
+                                >
+                                    <lucide-icon
+                                        name="refresh-cw"
+                                        :size="15"
+                                        :class="{ 'refresh-spinner': refreshing }"
+                                    ></lucide-icon>
+                                    [[ refreshing ? 'Refreshing…' : 'Refresh library' ]]
+                                </button>
+                            </div>
+                        </div>
+                        <div class="library-folder-summary">
+                            <span class="library-folder-label muted">Music folder</span>
+                            <p v-if="librarySettingsLoading" class="muted library-folder-path">
+                                Loading…
+                            </p>
+                            <template v-else-if="musicDir">
+                                <code class="library-folder-path">[[ musicDir ]]</code>
+                                <span
+                                    v-if="librarySettingsSource === 'env'"
+                                    class="library-folder-badge"
+                                >
+                                    From MUSIC_DIR
+                                </span>
+                                <span
+                                    v-if="!librarySettingsExists"
+                                    class="error library-folder-warning"
+                                >
+                                    Folder not found on disk
+                                </span>
+                            </template>
+                            <p v-else class="muted library-folder-path">
+                                No music folder selected yet. Choose a folder to get started.
+                            </p>
+                            <p v-if="librarySettingsError" class="error refresh-result">
+                                Error: [[ librarySettingsError ]]
+                            </p>
                         </div>
                         <p v-if="refreshError" class="error refresh-result">
                             Error: [[ refreshError ]]
@@ -1425,6 +1463,104 @@
                         New playlist
                     </button>
                     <button @click="closeAddToPlaylist()">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FOLDER PICKER MODAL -->
+        <div
+            v-if="folderPickerOpen"
+            class="playlist-backdrop"
+            @click.self="closeFolderPicker()"
+        >
+            <div
+                class="playlist-modal folder-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Choose music folder"
+            >
+                <button
+                    type="button"
+                    class="lyrics-close"
+                    @click="closeFolderPicker()"
+                    aria-label="Close"
+                    title="Close"
+                >
+                    <lucide-icon name="x"></lucide-icon>
+                </button>
+                <h3>Choose music folder</h3>
+                <p class="muted">
+                    Browse folders on the machine running TuneVault. Importing a
+                    different folder replaces the current library.
+                </p>
+                <form class="folder-path-form" @submit.prevent="goToFolderPath()">
+                    <input
+                        v-model="folderPathInput"
+                        type="text"
+                        placeholder="/path/to/music"
+                        aria-label="Folder path"
+                    >
+                    <button
+                        type="submit"
+                        class="folder-go-btn"
+                        :disabled="folderPickerLoading"
+                    >
+                        Go
+                    </button>
+                </form>
+                <div class="folder-browser">
+                    <div class="folder-browser-head">
+                        <button
+                            type="button"
+                            class="folder-up-btn"
+                            :disabled="!folderBrowser.parent || folderPickerLoading"
+                            title="Parent folder"
+                            aria-label="Parent folder"
+                            @click="openFolder(folderBrowser.parent)"
+                        >
+                            <lucide-icon name="arrow-up" :size="15"></lucide-icon>
+                            Up
+                        </button>
+                        <span class="folder-current-path" :title="folderBrowser.path">
+                            [[ folderBrowser.path || '…' ]]
+                        </span>
+                    </div>
+                    <p v-if="folderPickerError" class="error refresh-result">
+                        Error: [[ folderPickerError ]]
+                    </p>
+                    <p v-else-if="folderPickerLoading" class="muted folder-empty">
+                        Loading folders…
+                    </p>
+                    <p v-else-if="!folderBrowser.directories.length" class="muted folder-empty">
+                        No subfolders here.
+                    </p>
+                    <ul v-else class="folder-list">
+                        <li v-for="dir in folderBrowser.directories" :key="dir.path">
+                            <button
+                                type="button"
+                                class="folder-entry"
+                                @click="openFolder(dir.path)"
+                            >
+                                <lucide-icon name="folder" :size="16"></lucide-icon>
+                                <span>[[ dir.name ]]</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                <p class="muted folder-hint">
+                    Importing the current folder scans it and all of its subfolders.
+                </p>
+                <div class="modal-actions">
+                    <button type="button" @click="closeFolderPicker()">Cancel</button>
+                    <button
+                        type="button"
+                        class="primary-btn import-folder-btn"
+                        :disabled="!folderBrowser.path || folderPickerLoading || refreshing"
+                        :aria-busy="refreshing"
+                        @click="importSelectedFolder()"
+                    >
+                        [[ refreshing ? 'Importing…' : 'Import this folder' ]]
+                    </button>
                 </div>
             </div>
         </div>

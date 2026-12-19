@@ -4,7 +4,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from src.config import settings
+from src.api.v1.library.service import resolve_music_dir
 from src.db.setup import sqlal_config
 from src.lib.importer import ImportResult, run_importer
 
@@ -23,9 +23,19 @@ def _build_parser() -> argparse.ArgumentParser:
     import_parser.add_argument(
         "--directory",
         default=None,
-        help=f"Music directory to scan (defaults to MUSIC_DIR={settings.MUSIC_DIR}).",
+        help=(
+            "Music directory to scan (defaults to the folder saved in Settings, "
+            "then MUSIC_DIR)."
+        ),
     )
     return parser
+
+
+async def _resolve_saved_directory() -> str | None:
+    await sqlal_config.create_all_metadata()
+    session_maker = sqlal_config.create_session_maker()
+    async with session_maker() as session:
+        return await resolve_music_dir(session)
 
 
 async def _import_library(directory: str) -> ImportResult:
@@ -56,7 +66,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    directory = args.directory or settings.MUSIC_DIR
+    directory = args.directory
+    if directory is None:
+        directory = asyncio.run(_resolve_saved_directory())
+    if not directory:
+        parser.error(
+            "no music directory configured: pass --directory, set MUSIC_DIR, "
+            "or choose a folder in Settings"
+        )
     if not Path(directory).is_dir():
         parser.error(f"music directory not found: {directory}")
 
