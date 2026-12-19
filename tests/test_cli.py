@@ -39,3 +39,35 @@ def test_import_command_rejects_missing_directory(tmp_path):
         cli.main(["import", "--directory", str(missing)])
 
     assert excinfo.value.code == 2
+
+
+def test_import_command_uses_saved_directory_when_no_directory_given(
+    tmp_path, monkeypatch
+):
+    calls = []
+
+    async def fake_resolve():
+        return str(tmp_path)
+
+    async def fake_import(directory):
+        calls.append(directory)
+        return ImportResult(tracks_scanned=0)
+
+    monkeypatch.setattr(cli, "_resolve_saved_directory", fake_resolve)
+    monkeypatch.setattr(cli, "_import_library", fake_import)
+
+    assert cli.main(["import"]) == 0
+    assert calls == [str(tmp_path)]
+
+
+def test_import_command_errors_without_any_configured_directory(monkeypatch, capsys):
+    async def fake_resolve():
+        return None
+
+    monkeypatch.setattr(cli, "_resolve_saved_directory", fake_resolve)
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["import"])
+
+    assert excinfo.value.code == 2
+    assert "no music directory configured" in capsys.readouterr().err

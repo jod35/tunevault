@@ -148,6 +148,28 @@ async def test_home_renders_template(client):
     assert 'class="primary-btn refresh-library-btn"' in response.text
     assert "refreshSummary(refreshResult)" in response.text
     assert "Refreshing…" in response.text
+    # Settings folder selection UI and picker modal.
+    assert 'class="folder-choose-btn"' in response.text
+    assert "openFolderPicker()" in response.text
+    assert "Choose folder" in response.text
+    assert 'class="library-folder-summary"' in response.text
+    assert "From MUSIC_DIR" in response.text
+    assert 'class="playlist-modal folder-modal"' in response.text
+    assert 'class="folder-path-form"' in response.text
+    assert "goToFolderPath()" in response.text
+    assert 'class="folder-browser"' in response.text
+    assert 'class="folder-list"' in response.text
+    assert 'class="folder-entry"' in response.text
+    assert "openFolder(dir.path)" in response.text
+    assert "importSelectedFolder()" in response.text
+    assert "Import this folder" in response.text
+    assert "folderPickerOpen" in response.text
+    assert (
+        ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
+        in response.text
+    )
+    assert "/static/styles.css?v=10" in response.text
+    assert "/static/app.js?v=8" in response.text
     # Tables use .data-grid, not .grid, which would collide with Tailwind's
     # display:grid utility and break table layout.
     assert 'class="data-grid"' in response.text
@@ -246,9 +268,28 @@ async def test_app_js_has_artist_helpers(client):
     assert "onSettingsTabKeydown(event) {" in body
     assert "settingsTab: SETTINGS_TABS[0]" in body
     assert "refreshLibrary() {" in body
+    assert "runLibraryRefresh(directory = null) {" in body
     assert "refreshSummary(result) {" in body
     assert "resetLibraryData() {" in body
     assert 'fetch("/library/refresh", { method: "POST" })' in body
+    assert "loadLibrarySettings() {" in body
+    assert 'fetch("/library/settings")' in body
+    assert "openFolderPicker() {" in body
+    assert "closeFolderPicker() {" in body
+    assert "openFolder(path) {" in body
+    assert "/library/folders?path=" in body
+    assert "goToFolderPath() {" in body
+    assert "importSelectedFolder() {" in body
+    assert "body: JSON.stringify({ directory })" in body
+    assert "responseErrorDetail(res)" in body
+    assert "musicDir: null" in body
+    assert "folderPickerOpen: false" in body
+    assert "folderBrowser:" in body
+    assert "folderPickerRequestId: 0" in body
+    assert "++this.folderPickerRequestId" in body
+    assert "requestId !== this.folderPickerRequestId" in body
+    assert "if (!path || this.folderPickerLoading || this.refreshing) {" in body
+    assert "this.loadLibrarySettings()" in body
     assert "goSettings() {" in body
     assert 'return { kind: "settings", id: null };' in body
     for theme in (
@@ -318,6 +359,13 @@ async def test_theme_styles_are_built(client):
     assert ".settings-tab" in body
     assert ".refresh-library-btn" in body
     assert ".refresh-spinner" in body
+    assert ".folder-choose-btn" in body
+    assert ".library-folder-summary" in body
+    assert ".folder-modal" in body
+    assert ".folder-path-form" in body
+    assert ".folder-browser" in body
+    assert ".folder-list" in body
+    assert ".folder-entry" in body
     assert ".mode-toggle" in body
     assert ".theme-grid" in body
     assert ".theme-card" in body
