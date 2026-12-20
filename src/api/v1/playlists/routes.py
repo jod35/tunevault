@@ -14,6 +14,7 @@ from .schemas import (
     PlaylistReorder,
     PlaylistUpdate,
 )
+from .serializers import playlist_to_read
 from .service import _LOAD, PlaylistService
 
 playlist_service = alchemy.provide_service(PlaylistService, load=list(_LOAD))
@@ -22,21 +23,7 @@ router = APIRouter(prefix="/playlists", tags=["playlists"])
 
 ServiceDep = Annotated[PlaylistService, Depends(playlist_service)]
 
-
-def _to_read(playlist, count=None) -> PlaylistRead:
-    if count is None:
-        count = getattr(playlist, "track_count", None)
-    if count is None:
-        count = len(playlist.entries)
-    return PlaylistRead(
-        id=playlist.id,
-        name=playlist.name,
-        description=playlist.description,
-        created_at=playlist.created_at,
-        updated_at=playlist.updated_at,
-        track_count=count,
-        cover_album_id=getattr(playlist, "cover_album_id", None),
-    )
+_to_read = playlist_to_read
 
 
 def _to_detail(playlist, tracks) -> PlaylistDetail:
