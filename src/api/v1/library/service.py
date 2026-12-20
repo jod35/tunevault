@@ -6,9 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings as app_settings
 
-from .models import LibrarySettings
+from .repository import LibrarySettingsRepository
 
-SETTINGS_ROW_ID = 1
 SOURCE_SAVED = "saved"
 SOURCE_ENV = "env"
 
@@ -19,20 +18,12 @@ def normalize_music_dir(directory: str) -> str:
 
 
 async def get_saved_music_dir(session: AsyncSession) -> str | None:
-    row = await session.get(LibrarySettings, SETTINGS_ROW_ID)
-    if row is None or not row.music_dir:
-        return None
-    return row.music_dir
+    return await LibrarySettingsRepository(session=session).get_music_dir()
 
 
 async def save_music_dir(session: AsyncSession, directory: str) -> str:
     normalized = normalize_music_dir(directory)
-    row = await session.get(LibrarySettings, SETTINGS_ROW_ID)
-    if row is None:
-        session.add(LibrarySettings(id=SETTINGS_ROW_ID, music_dir=normalized))
-    else:
-        row.music_dir = normalized
-    await session.flush()
+    await LibrarySettingsRepository(session=session).set_music_dir(normalized)
     return normalized
 
 

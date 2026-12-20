@@ -1,16 +1,10 @@
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
-from sqlalchemy.orm import selectinload
 
-from src.api.v1 import AlbumArtist, Artist, Track, TrackArtist
+from src.api.v1 import Artist
 
-from .repository import ArtistRepository
+from .repository import _LOAD, ArtistRepository
 
-_LOAD = (
-    selectinload(Artist.album_credits).selectinload(AlbumArtist.album),
-    selectinload(Artist.track_credits)
-    .selectinload(TrackArtist.track)
-    .selectinload(Track.album),
-)
+__all__ = ["_LOAD", "ArtistService"]
 
 
 class ArtistService(SQLAlchemyAsyncRepositoryService[Artist]):
