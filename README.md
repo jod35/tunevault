@@ -3,6 +3,12 @@
 A local music library: scan audio files, store their metadata, and browse and
 stream the collection through a FastAPI + Vue web UI.
 
+Opening the app lands on **Home**, a Spotify-style overview of the collection:
+total tracks/albums/artists/playtime, recently added albums, your playlists,
+random album picks, top artists, and genres, plus buttons to play the featured
+album or shuffle the whole library. The full track list lives under **Songs**
+(`#/songs`).
+
 ## Requirements
 
 - Python 3.14+

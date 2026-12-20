@@ -20,10 +20,36 @@ async def test_home_renders_template(client):
     assert '<lucide-icon name="music">' in response.text
     for glyph in ("🎵", "🏠", "💿", "🎼", "📃", "🔀", "⏮", "⏭", "🔊", "▶", "⏸", "‹", "›", "←"):
         assert glyph not in response.text
-    # Sidebar order: Albums, Artists, Songs.
+    # Sidebar order: Home, Songs, Albums, Artists, Genres, Playlists.
+    assert response.text.index("goHome()") < response.text.index("goSongs()")
+    assert response.text.index("goSongs()") < response.text.index("goAlbums()")
     assert response.text.index("goAlbums()") < response.text.index("goArtists()")
-    assert response.text.index("goArtists()") < response.text.index("goHome()")
+    assert response.text.index("goArtists()") < response.text.index("goGenres()")
+    assert response.text.index("goGenres()") < response.text.index("goPlaylists()")
     assert "All Tracks" not in response.text
+    # Home / mainstage page with a hero summary and collection shelves.
+    assert 'class="home-page"' in response.text
+    assert 'class="home-hero"' in response.text
+    assert "greeting()" in response.text
+    assert "homeOverview.counts.tracks" in response.text
+    assert "formatLibraryDuration(homeOverview.counts.total_duration)" in response.text
+    assert "playAlbum(homeOverview.featured_album.id)" in response.text
+    assert "shuffleAll()" in response.text
+    assert 'class="home-quick-grid"' in response.text
+    assert 'class="home-shelf"' in response.text
+    assert 'class="home-section"' in response.text
+    assert 'class="home-see-all"' in response.text
+    assert "Recently added" in response.text
+    assert "Your playlists" in response.text
+    assert "Album picks" in response.text
+    assert "Artists in your vault" in response.text
+    assert "Browse genres" in response.text
+    assert "Your vault is empty" in response.text
+    assert "Choose music folder" in response.text
+    assert "goSongs()" in response.text
+    assert ":class=\"{ active: view.kind === 'songs' }\"" in response.text
+    assert "v-if=\"view.kind === 'welcome'\"" in response.text
+    assert "v-else-if=\"view.kind === 'songs'\"" in response.text
     # Sidebar nav + always-visible player with empty state.
     assert 'class="sidebar"' in response.text
     assert 'class="player"' in response.text
@@ -42,17 +68,18 @@ async def test_home_renders_template(client):
     # Shuffle control present in the player.
     assert "toggleShuffle()" in response.text
     assert 'class="shuffle"' in response.text
-    # Album artwork thumbnails in every track list, the queue, and player.
-    # (6 track lists: Home, Artist detail, Album detail, Genre, Playlist list,
-    #  Playlist detail)
+    # Album artwork thumbnails in every track list, the queue, player, and
+    # home shelves.
+    # (6 track lists: Songs, Artist detail, Album detail, Genre,
+    #  Playlist list, Playlist detail)
     assert response.text.count('class="track-title"') == 6
     assert response.text.count('class="track-cover"') == 6
     assert 'class="queue-cover"' in response.text
     assert 'class="queue-playing"' in response.text
     assert 'class="player-cover"' in response.text
-    # Lyric modal + player + queue + 5 track lists + playlist header cover,
-    # plus the playlist card cover.
-    assert response.text.count('@error="onArtworkError"') == 10
+    # Lyric modal + player + queue + 6 track lists + playlist header cover,
+    # plus the playlist card, home hero, quick tiles, and home playlist cards.
+    assert response.text.count('@error="onArtworkError"') == 13
     # Clickable player opens the lyric modal.
     assert 'class="p-now"' in response.text
     assert "openLyrics()" in response.text
@@ -76,7 +103,7 @@ async def test_home_renders_template(client):
     assert "setLetter('albums'," in response.text
     assert "setLetter('artists'," in response.text
     # The Songs layout toggle sits in the A-Z filter row, right-aligned.
-    home_section = response.text.split("<!-- SONGS (Home) -->")[1].split(
+    home_section = response.text.split("<!-- SONGS -->")[1].split(
         "<!-- ALBUMS GRID -->"
     )[0]
     assert 'class="filter-row"' in home_section
@@ -176,8 +203,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=11" in response.text
-    assert "/static/app.js?v=9" in response.text
+    assert "/static/styles.css?v=12" in response.text
+    assert "/static/app.js?v=10" in response.text
     # Tables use .data-grid, not .grid, which would collide with Tailwind's
     # display:grid utility and break table layout.
     assert 'class="data-grid"' in response.text
@@ -233,6 +260,34 @@ async def test_app_js_has_artwork_helpers(client):
     assert "const SearchField = {" in body
     assert 'class="search-clear"' in body
     assert "components: { LucideIcon, ViewToggle, SearchField, TrackCard }," in body
+
+
+@pytest.mark.asyncio
+async def test_app_js_has_home_helpers(client):
+    response = await client.get("/static/app.js")
+    assert response.status_code == 200
+    body = response.text
+    assert 'overview: "/library/overview"' in body
+    assert 'view: { kind: "welcome", id: null },' in body
+    assert "homeOverview: null" in body
+    assert "homeLoading: false" in body
+    assert "homeError: null" in body
+    assert "shufflingAll: false" in body
+    assert "loadHome() {" in body
+    assert "greeting() {" in body
+    assert "formatLibraryDuration(seconds) {" in body
+    assert "homeHeroStyle() {" in body
+    assert "shuffleAll() {" in body
+    assert "fetchAlbum(id) {" in body
+    assert "playAlbum(id) {" in body
+    assert "loadAlbumDetail(id) {" in body
+    assert "await this.fetchAlbum(id)" in body
+    assert 'return { kind: "songs", id: null };' in body
+    assert 'return { kind: "welcome", id: null };' in body
+    assert "goSongs() {" in body
+    assert 'window.location.hash = "#/songs";' in body
+    assert 'buildUrl("tracks", { offset, limit: 100 })' in body
+    assert "resetLibraryData() {" in body
 
 
 @pytest.mark.asyncio
@@ -400,6 +455,11 @@ async def test_theme_styles_are_built(client):
     assert ".card-action-btn" in body
     assert ".playlist-grid" in body
     assert ".playlist-card" in body
+    assert ".home-hero" in body
+    assert ".home-stats" in body
+    assert ".home-quick-grid" in body
+    assert ".home-shelf" in body
+    assert ".home-see-all" in body
     # Card grids use one global columns variable controlled by the slider.
     assert "--tv-grid-columns" in body
     assert "data-card-columns" in body

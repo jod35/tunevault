@@ -31,6 +31,20 @@
         </div>
         <nav>
             <button
+                :class="{ active: view.kind === 'welcome' }"
+                @click="goHome()"
+            >
+                <lucide-icon name="house"></lucide-icon>
+                Home
+            </button>
+            <button
+                :class="{ active: view.kind === 'songs' }"
+                @click="goSongs()"
+            >
+                <lucide-icon name="music"></lucide-icon>
+                Songs
+            </button>
+            <button
                 :class="{ active: view.kind === 'albums' }"
                 @click="goAlbums()"
             >
@@ -43,13 +57,6 @@
             >
                 <lucide-icon name="mic-vocal"></lucide-icon>
                 Artists
-            </button>
-            <button
-                :class="{ active: view.kind === 'home' }"
-                @click="goHome()"
-            >
-                <lucide-icon name="music"></lucide-icon>
-                Songs
             </button>
             <button
                 :class="{ active: view.kind === 'genres' || view.kind === 'genre' }"
@@ -79,8 +86,272 @@
     </aside>
 
     <main class="content">
-        <!-- SONGS (Home) -->
-        <section v-if="view.kind === 'home'">
+        <!-- HOME / WELCOME -->
+        <section v-if="view.kind === 'welcome'" class="home-page">
+            <p v-if="homeLoading && !homeOverview" class="muted">Loading your vault…</p>
+            <p v-else-if="homeError" class="error">Error: [[ homeError ]]</p>
+            <template v-else-if="homeOverview">
+                <header class="home-hero" :style="homeHeroStyle()">
+                    <div class="home-hero-copy">
+                        <p class="home-eyebrow">
+                            <lucide-icon name="sparkles" :size="14"></lucide-icon>
+                            Your collection
+                        </p>
+                        <h2>[[ greeting() ]]</h2>
+                        <p class="home-lede">Here's what's in your vault today.</p>
+                        <dl class="home-stats">
+                            <div class="home-stat">
+                                <dt>Tracks</dt>
+                                <dd>[[ homeOverview.counts.tracks ]]</dd>
+                            </div>
+                            <div class="home-stat">
+                                <dt>Albums</dt>
+                                <dd>[[ homeOverview.counts.albums ]]</dd>
+                            </div>
+                            <div class="home-stat">
+                                <dt>Artists</dt>
+                                <dd>[[ homeOverview.counts.artists ]]</dd>
+                            </div>
+                            <div class="home-stat">
+                                <dt>Playtime</dt>
+                                <dd>[[ formatLibraryDuration(homeOverview.counts.total_duration) ]]</dd>
+                            </div>
+                        </dl>
+                        <div class="home-actions">
+                            <button
+                                v-if="homeOverview.featured_album"
+                                type="button"
+                                class="primary-btn"
+                                :disabled="playingAlbumId === homeOverview.featured_album.id"
+                                @click="playAlbum(homeOverview.featured_album.id)"
+                            >
+                                <lucide-icon name="play" :size="16"></lucide-icon>
+                                [[ playingAlbumId === homeOverview.featured_album.id ? 'Loading…' : 'Play featured album' ]]
+                            </button>
+                            <button
+                                v-if="homeOverview.counts.tracks"
+                                type="button"
+                                :disabled="shufflingAll"
+                                @click="shuffleAll()"
+                            >
+                                <lucide-icon name="shuffle" :size="16"></lucide-icon>
+                                [[ shufflingAll ? 'Shuffling…' : 'Shuffle library' ]]
+                            </button>
+                            <button
+                                v-if="!homeOverview.counts.tracks"
+                                type="button"
+                                class="primary-btn"
+                                @click="goSettings()"
+                            >
+                                <lucide-icon name="folder-open" :size="16"></lucide-icon>
+                                Choose music folder
+                            </button>
+                        </div>
+                    </div>
+                    <div v-if="homeOverview.featured_album" class="home-hero-art">
+                        <img
+                            :src="`/albums/${homeOverview.featured_album.id}/artwork`"
+                            alt=""
+                            @error="onArtworkError"
+                        >
+                        <div class="home-hero-art-meta">
+                            <span class="home-hero-art-label">Featured album</span>
+                            <strong>[[ homeOverview.featured_album.title ]]</strong>
+                            <span class="muted">
+                                [[ artistsOf(homeOverview.featured_album) || 'Various artists' ]]
+                                · [[ releaseLabel(homeOverview.featured_album) ]]
+                            </span>
+                        </div>
+                    </div>
+                </header>
+
+                <div v-if="!homeOverview.counts.tracks" class="empty-state home-empty">
+                    <span class="empty-state-icon" aria-hidden="true">
+                        <lucide-icon name="library-big" :size="30"></lucide-icon>
+                    </span>
+                    <p>Your vault is empty</p>
+                    <p class="muted">Choose a music folder in Settings to import your collection.</p>
+                </div>
+
+                <template v-else>
+                    <section
+                        v-if="homeOverview.recent_albums.length"
+                        class="home-section"
+                        aria-labelledby="home-recent-title"
+                    >
+                        <div class="section-head">
+                            <h2 id="home-recent-title" class="section-title">Recently added</h2>
+                            <button type="button" class="home-see-all" @click="goAlbums()">
+                                See all
+                                <lucide-icon name="arrow-right" :size="14"></lucide-icon>
+                            </button>
+                        </div>
+                        <div class="home-quick-grid">
+                            <button
+                                v-for="al in homeOverview.recent_albums"
+                                :key="al.id"
+                                type="button"
+                                class="home-quick-tile"
+                                @click="openAlbum(al.id)"
+                            >
+                                <span class="home-quick-cover" aria-hidden="true">
+                                    <lucide-icon name="disc-3" :size="18"></lucide-icon>
+                                    <img
+                                        :src="`/albums/${al.id}/artwork`"
+                                        alt=""
+                                        loading="lazy"
+                                        @error="onArtworkError"
+                                    >
+                                </span>
+                                <span class="home-quick-meta">
+                                    <strong>[[ al.title ]]</strong>
+                                    <span class="muted">[[ artistsOf(al) || 'Various artists' ]]</span>
+                                </span>
+                                <lucide-icon name="chevron-right" :size="16"></lucide-icon>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="home-section" aria-labelledby="home-playlists-title">
+                        <div class="section-head">
+                            <h2 id="home-playlists-title" class="section-title">Your playlists</h2>
+                            <button type="button" class="home-see-all" @click="goPlaylists()">
+                                See all
+                                <lucide-icon name="arrow-right" :size="14"></lucide-icon>
+                            </button>
+                        </div>
+                        <div v-if="!homeOverview.playlists.length" class="home-empty-inline">
+                            <p class="muted">No playlists yet — create one to collect your favorite tracks.</p>
+                            <button type="button" class="primary-btn" @click="openCreatePlaylist()">
+                                <lucide-icon name="plus" :size="16"></lucide-icon>
+                                New playlist
+                            </button>
+                        </div>
+                        <div v-else class="home-shelf">
+                            <button
+                                v-for="pl in homeOverview.playlists"
+                                :key="pl.id"
+                                type="button"
+                                class="playlist-card"
+                                @click="openPlaylist(pl.id)"
+                            >
+                                <span class="playlist-cover card" aria-hidden="true">
+                                    <lucide-icon name="list-music" :size="34"></lucide-icon>
+                                    <img
+                                        v-if="playlistListArtwork(pl)"
+                                        :src="playlistListArtwork(pl)"
+                                        alt=""
+                                        loading="lazy"
+                                        @error="onArtworkError"
+                                    >
+                                </span>
+                                <span class="album-meta">
+                                    <strong>[[ pl.name ]]</strong>
+                                    <span>
+                                        [[ countLabel(pl.track_count, 'track') ]]<span v-if="pl.description"> · [[ pl.description ]]</span>
+                                    </span>
+                                </span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section
+                        v-if="homeOverview.album_picks.length"
+                        class="home-section"
+                        aria-labelledby="home-picks-title"
+                    >
+                        <div class="section-head">
+                            <h2 id="home-picks-title" class="section-title">Album picks</h2>
+                            <button type="button" class="home-see-all" @click="goAlbums()">
+                                See all
+                                <lucide-icon name="arrow-right" :size="14"></lucide-icon>
+                            </button>
+                        </div>
+                        <div class="home-shelf">
+                            <div
+                                v-for="al in homeOverview.album_picks"
+                                :key="al.id"
+                                class="album-card"
+                                @click="openAlbum(al.id)"
+                            >
+                                <img
+                                    class="album-cover"
+                                    :src="`/albums/${al.id}/artwork`"
+                                    alt=""
+                                    loading="lazy"
+                                    @error="evt => evt.target.style.visibility = 'hidden'"
+                                >
+                                <div class="album-meta">
+                                    <strong>[[ al.title ]]</strong>
+                                    <span class="album-artist">[[ artistsOf(al) || 'Various artists' ]]</span>
+                                    <span class="muted">[[ releaseLabel(al) ]] · [[ countLabel(al.track_count, 'track') ]]</span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section
+                        v-if="homeOverview.top_artists.length"
+                        class="home-section"
+                        aria-labelledby="home-artists-title"
+                    >
+                        <div class="section-head">
+                            <h2 id="home-artists-title" class="section-title">Artists in your vault</h2>
+                            <button type="button" class="home-see-all" @click="goArtists()">
+                                See all
+                                <lucide-icon name="arrow-right" :size="14"></lucide-icon>
+                            </button>
+                        </div>
+                        <div class="home-shelf">
+                            <button
+                                v-for="a in homeOverview.top_artists"
+                                :key="a.id"
+                                type="button"
+                                class="artist-card"
+                                @click="openArtist(a.id)"
+                            >
+                                <span class="artist-avatar" aria-hidden="true">
+                                    <lucide-icon name="user-round" :size="28"></lucide-icon>
+                                </span>
+                                <span class="artist-meta">
+                                    <strong>[[ a.name ]]</strong>
+                                    <span class="muted">[[ countLabel(a.album_count, 'release') ]] · [[ countLabel(a.track_count, 'track') ]]</span>
+                                </span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section
+                        v-if="homeOverview.top_genres.length"
+                        class="home-section"
+                        aria-labelledby="home-genres-title"
+                    >
+                        <div class="section-head">
+                            <h2 id="home-genres-title" class="section-title">Browse genres</h2>
+                            <button type="button" class="home-see-all" @click="goGenres()">
+                                All genres
+                                <lucide-icon name="arrow-right" :size="14"></lucide-icon>
+                            </button>
+                        </div>
+                        <div class="genre-grid">
+                            <button
+                                v-for="g in homeOverview.top_genres"
+                                :key="g.id"
+                                type="button"
+                                class="genre-chip"
+                                @click="openGenre(g.name)"
+                            >
+                                [[ g.name ]]
+                                <span class="count">[[ g.track_count ]]</span>
+                            </button>
+                        </div>
+                    </section>
+                </template>
+            </template>
+        </section>
+
+        <!-- SONGS -->
+        <section v-else-if="view.kind === 'songs'">
             <div class="sticky-controls">
                 <div class="toolbar">
                     <search-field
