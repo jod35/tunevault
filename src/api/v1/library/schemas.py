@@ -1,4 +1,10 @@
+from datetime import date
+from uuid import UUID
+
 from pydantic import BaseModel
+
+from src.api.v1.albums.schemas import ArtistBrief
+from src.api.v1.playlists.schemas import PlaylistRead
 
 
 class LibraryRefreshRead(BaseModel):
@@ -44,3 +50,54 @@ class LibraryFolderListing(BaseModel):
     path: str
     parent: str | None = None
     directories: list[LibraryFolderRead] = []
+
+
+class LibraryOverviewCounts(BaseModel):
+    """Collection totals shown on the home page."""
+
+    tracks: int = 0
+    albums: int = 0
+    artists: int = 0
+    genres: int = 0
+    playlists: int = 0
+    total_duration: float = 0.0
+
+
+class OverviewAlbum(BaseModel):
+    """A lightweight album card for the home page."""
+
+    id: UUID
+    title: str
+    release_type: str
+    release_date: date | None = None
+    track_count: int = 0
+    artists: list[ArtistBrief] = []
+
+
+class OverviewArtist(BaseModel):
+    """An artist card with collection counts."""
+
+    id: UUID
+    name: str
+    track_count: int = 0
+    album_count: int = 0
+
+
+class OverviewGenre(BaseModel):
+    """A genre chip with a track count."""
+
+    id: UUID
+    name: str
+    track_count: int = 0
+
+
+class LibraryOverview(BaseModel):
+    """Everything the home page needs in one request."""
+
+    counts: LibraryOverviewCounts
+    featured_album: OverviewAlbum | None = None
+    recent_albums: list[OverviewAlbum] = []
+    album_picks: list[OverviewAlbum] = []
+    top_artists: list[OverviewArtist] = []
+    top_genres: list[OverviewGenre] = []
+    playlists: list[PlaylistRead] = []

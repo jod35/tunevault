@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.api.v1.library.overview import build_library_overview
 from src.api.v1.library.service import (
     normalize_music_dir,
     resolve_music_dir_with_source,
@@ -18,6 +19,7 @@ from .schemas import (
     LibraryFolderListing,
     LibraryFolderRead,
     LibraryFolderUpdate,
+    LibraryOverview,
     LibraryRefreshRead,
     LibraryRefreshRequest,
     LibrarySettingsRead,
@@ -73,6 +75,12 @@ def _settings_response(
 async def _run_refresh(directory: str, *, replace: bool = False) -> ImportResult:
     root = _resolve_directory_or_400(directory)
     return await run_importer(directory=str(root), replace=replace)
+
+
+@router.get("/overview", response_model=LibraryOverview)
+async def get_library_overview(session: LibrarySessionDep) -> LibraryOverview:
+    """Return the home-page summary: counts, shelves, and top artists/genres."""
+    return await build_library_overview(session)
 
 
 @router.get("/settings", response_model=LibrarySettingsRead)

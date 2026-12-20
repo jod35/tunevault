@@ -54,6 +54,7 @@ const API = {
     tracks: "/tracks",
     genres: "/genres",
     playlists: "/playlists",
+    overview: "/library/overview",
 };
 
 // Page-size choices for paginated lists; 100 is the API's maximum limit.
@@ -521,7 +522,12 @@ const app = createApp({
     components: { LucideIcon, ViewToggle, SearchField, TrackCard },
     data() {
         return {
-            view: { kind: "home", id: null },
+            view: { kind: "welcome", id: null },
+            homeOverview: null,
+            homeLoading: false,
+            homeError: null,
+            shufflingAll: false,
+            playingAlbumId: null,
             views: {
                 albums: initialView(),
                 artists: initialView(),
@@ -794,7 +800,10 @@ const app = createApp({
             if (hash.startsWith("#/settings")) {
                 return { kind: "settings", id: null };
             }
-            return { kind: "home", id: null };
+            if (hash.startsWith("#/songs")) {
+                return { kind: "songs", id: null };
+            }
+            return { kind: "welcome", id: null };
         },
         async applyRoute() {
             if (this.addToPlaylistOpen) {
@@ -804,7 +813,9 @@ const app = createApp({
                 this.closePlaylistModal();
             }
             this.view = this.parseHash();
-            if (this.view.kind === "home") {
+            if (this.view.kind === "welcome") {
+                await this.loadHome();
+            } else if (this.view.kind === "songs") {
                 await this.ensureList("tracks");
             } else if (this.view.kind === "albums") {
                 await this.ensureList("albums");
@@ -826,6 +837,9 @@ const app = createApp({
         },
         goHome() {
             window.location.hash = "#/";
+        },
+        goSongs() {
+            window.location.hash = "#/songs";
         },
         goAlbums() {
             window.location.hash = "#/albums";
@@ -850,6 +864,121 @@ const app = createApp({
         },
         goSettings() {
             window.location.hash = "#/settings";
+        },
+
+        // ---------- home / overview ----------
+        async loadHome() {
+            this.homeLoading = true;
+            this.homeError = null;
+            try {
+                const res = await fetch(API.overview);
+                if (!res.ok) {
+                    throw new Error(`request failed (${res.status})`);
+                }
+                this.homeOverview = await res.json();
+            } catch (err) {
+                this.homeError = err.message;
+            } finally {
+                this.homeLoading = false;
+            }
+        },
+        greeting() {
+            const hour = new Date().getHours();
+            if (hour < 12) {
+                return "Good morning";
+            }
+            if (hour < 18) {
+                return "Good afternoon";
+            }
+            return "Good evening";
+        },
+        formatLibraryDuration(seconds) {
+            const totalMinutes = Math.round((Number(seconds) || 0) / 60);
+            if (totalMinutes < 60) {
+                return `${totalMinutes} min`;
+            }
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = totalMinutes % 60;
+            return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`;
+        },
+        homeHeroStyle() {
+            const album = this.homeOverview && this.homeOverview.featured_album;
+            return album ? { "--home-art": `url(/albums/${album.id}/artwork)` } : {};
+        },
+        async shuffleAll() {
+            if (this.shufflingAll) {
+                return;
+            }
+            this.shufflingAll = true;
+            try {
+                const all = [];
+                let offset = 0;
+                let total = Infinity;
+                while (all.length < total) {
+                    const res = await fetch(
+                        buildUrl("tracks", { offset, limit: 100 })
+                    );
+                    if (!res.ok) {
+                        throw new Error(`request failed (${res.status})`);
+                    }
+                    const page = await res.json();
+                    if (!page.length) {
+                        break;
+                    }
+                    all.push(...page);
+                    total =
+                        Number(res.headers.get("x-total-count")) || all.length;
+                    offset += page.length;
+                }
+                if (!all.length) {
+                    this.showToast("No tracks to shuffle.");
+                    return;
+                }
+                const shuffled = shuffle(all);
+                this.playTrack(shuffled[0], shuffled);
+            } catch (err) {
+                this.showToast(err.message);
+            } finally {
+                this.shufflingAll = false;
+            }
+        },
+        async fetchAlbum(id) {
+            const res = await fetch(`${API.albums}/${id}`);
+            if (!res.ok) {
+                throw new Error(`request failed (${res.status})`);
+            }
+            const album = await res.json();
+            const albumBrief = {
+                id: album.id,
+                title: album.title,
+                release_type: album.release_type,
+            };
+            // Album tracks do not include album metadata themselves, so
+            // attach it for queue entries, artwork, and the player.
+            album.tracks = sortByTrackNumber(album.tracks).map((track) => ({
+                ...track,
+                album_id: album.id,
+                album: albumBrief,
+            }));
+            return album;
+        },
+        async playAlbum(id) {
+            if (this.playingAlbumId) {
+                return;
+            }
+            this.playingAlbumId = id;
+            try {
+                const album = await this.fetchAlbum(id);
+                if (!album.tracks.length) {
+                    this.showToast("This album has no tracks.");
+                    return;
+                }
+                this.playTrack(album.tracks[0], album.tracks);
+            } catch (err) {
+                this.showToast(err.message);
+            } finally {
+                this.playingAlbumId = null;
+            }
         },
 
         // ---------- data loading ----------
@@ -912,7 +1041,7 @@ const app = createApp({
             }
             this.genreView.items = [];
             this.genreView.offset = 0;
-            if (this.view.kind === "home") {
+            if (this.view.kind === "songs") {
                 this.load("tracks");
             } else if (this.view.kind === "albums") {
                 this.load("albums");
@@ -980,24 +1109,7 @@ const app = createApp({
             this.albumDetail = null;
             this.albumError = null;
             try {
-                const res = await fetch(`${API.albums}/${id}`);
-                if (!res.ok) {
-                    throw new Error(`request failed (${res.status})`);
-                }
-                const album = await res.json();
-                const albumBrief = {
-                    id: album.id,
-                    title: album.title,
-                    release_type: album.release_type,
-                };
-                // Album tracks do not include album metadata themselves, so
-                // attach it for queue entries, artwork, and the player.
-                album.tracks = sortByTrackNumber(album.tracks).map((track) => ({
-                    ...track,
-                    album_id: album.id,
-                    album: albumBrief,
-                }));
-                this.albumDetail = album;
+                this.albumDetail = await this.fetchAlbum(id);
             } catch (err) {
                 this.albumError = err.message;
             }
@@ -1550,6 +1662,11 @@ const app = createApp({
             return `${scanned} — ${created} added, ${updated} updated, ${deleted} removed.`;
         },
         resetLibraryData() {
+            this.homeOverview = null;
+            this.homeLoading = false;
+            this.homeError = null;
+            this.shufflingAll = false;
+            this.playingAlbumId = null;
             this.views = {
                 albums: initialView(),
                 artists: initialView(),
