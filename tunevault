@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Convenience wrapper around `docker compose` for running TuneVault as a
+# background service. Run with no arguments to build/start everything.
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "$0")")"
+
+PORT="${TUNOVAULT_PORT:-8000}"
+URL="http://127.0.0.1:${PORT}"
+
+require_docker() {
+    if ! command -v docker >/dev/null 2>&1; then
+        echo "error: Docker is not installed. Install it from https://docs.docker.com/get-docker/ and try again." >&2
+        exit 1
+    fi
+    if ! docker info >/dev/null 2>&1; then
+        echo "error: the Docker daemon is not running. Start Docker (e.g. 'sudo systemctl start docker') and try again." >&2
+        exit 1
+    fi
+    if ! docker compose version >/dev/null 2>&1; then
+        echo "error: Docker Compose v2 is required ('docker compose')." >&2
+        exit 1
+    fi
+}
+
+wait_for_app() {
+    local tries=120
+    printf 'Waiting for TuneVault'
+    while (( tries > 0 )); do
+        if python3 - "$URL/" >/dev/null 2>&1 <<'PY'
+import sys, urllib.request
+urllib.request.urlopen(sys.argv[1], timeout=2)
+PY
+        then
+            echo
+            return 0
+        fi
+        printf '.'
+        sleep 1
+        tries=$((tries - 1))
+    done
+    echo
+    echo "TuneVault did not respond at ${URL}. Check the logs with: ./tunevault logs" >&2
+    return 1
+}
+
+cmd_up() {
+    require_docker
+    mkdir -p data
+    docker compose up -d --build --remove-orphans
+    wait_for_app
+    echo "TuneVault is running at ${URL}"
+    echo "Music folder: ${TUNOVAULT_MUSIC_DIR:-./music} (read-only, mounted at /music)"
+    echo "Logs: ./tunevault logs    Stop: ./tunevault stop"
+}
+
+case "${1:-up}" in
+    up|start)
+        cmd_up
+        ;;
+    logs)
+        require_docker
+        docker compose logs -f tunevault
+        ;;
+    status|ps)
+        require_docker
+        docker compose ps
+        ;;
+    restart)
+        require_docker
+        docker compose restart
+        wait_for_app
+        echo "TuneVault restarted at ${URL}"
+        ;;
+    stop)
+        require_docker
+        docker compose stop
+        ;;
+    down)
+        require_docker
+        docker compose down
+        ;;
+    import)
+        require_docker
+        shift
+        if [[ -z "$(docker compose ps -q --status running tunevault)" ]]; then
+            docker compose run --rm tunevault python -m src.cli import "$@"
+        else
+            docker compose exec tunevault python -m src.cli import "$@"
+        fi
+        ;;
+    help|-h|--help)
+        cat <<EOF
+Usage: ./tunevault [command]
+
+Commands:
+  up (default)   Build and start TuneVault as a background service
+  logs           Follow the app logs
+  status         Show container status
+  restart        Restart the service
+  stop           Stop the service (data is kept)
+  down           Stop and remove the container (data is kept)
+  import [args]  Run the library importer inside the container
+
+Environment:
+  TUNOVAULT_MUSIC_DIR  Host music folder to mount at /music (default: ./music)
+  TUNOVAULT_HOST_HOME  Host folder exposed to the web UI folder picker (default: $HOME)
+  TUNOVAULT_PORT       Host port to bind on 127.0.0.1 (default: 8000)
+EOF
+        ;;
+    *)
+        echo "error: unknown command '$1' (try ./tunevault help)" >&2
+        exit 1
+        ;;
+esac
