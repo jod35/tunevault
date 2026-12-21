@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.api.v1 import Album, AlbumArtist, Artist, Genre, Track, TrackArtist, TrackGenre
-from src.config import protected_artist_groups, settings
+from src.core.config import protected_artist_groups, settings
 from src.db.setup import sqlal_config
 from src.lib.artist_credit import parse_artist_credits
 from src.lib.genre_credit import parse_genres

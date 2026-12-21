@@ -4,7 +4,7 @@ from src.api.v1.library.service import save_music_dir
 from src.api.v1.tracks.schemas import TrackCreate
 from src.api.v1.tracks.service import _LOAD as TRACK_LOAD
 from src.api.v1.tracks.service import TrackService
-from src.config import settings
+from src.core.config import settings
 from src.lib import importer as importer_module
 from src.lib import scanner
 

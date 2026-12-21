@@ -550,7 +550,7 @@ async def test_directory_scan_deletes_empty_album_artist_genre_and_artwork(
     session, tmp_path, monkeypatch
 ):
     from src.api.v1 import Genre
-    from src.config import settings
+    from src.core.config import settings
 
     art_dir = tmp_path / "artwork"
     art_dir.mkdir()

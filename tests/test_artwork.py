@@ -21,7 +21,7 @@ async def _get_album(session):
 
 
 async def _import_artwork(session, tmp_path, monkeypatch):
-    from src.config import settings
+    from src.core.config import settings
 
     monkeypatch.setattr(settings, "ARTWORK_DIR", str(tmp_path / "artwork"))
     monkeypatch.setattr(
@@ -33,7 +33,7 @@ async def _import_artwork(session, tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_importer_writes_embedded_art(session, tmp_path, monkeypatch):
-    from src.config import settings
+    from src.core.config import settings
 
     monkeypatch.setattr(settings, "ARTWORK_DIR", str(tmp_path / "artwork"))
     monkeypatch.setattr(
@@ -52,7 +52,7 @@ async def test_importer_writes_embedded_art(session, tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_artwork_endpoint_serves_image(client, session, tmp_path, monkeypatch):
-    from src.config import settings
+    from src.core.config import settings
 
     monkeypatch.setattr(settings, "ARTWORK_DIR", str(tmp_path / "artwork"))
     monkeypatch.setattr(
@@ -183,7 +183,7 @@ async def test_artwork_replacement_changes_etag_and_returns_new_content(
 
 @pytest.mark.asyncio
 async def test_artwork_endpoint_404_when_none(client, session, tmp_path, monkeypatch):
-    from src.config import settings
+    from src.core.config import settings
 
     monkeypatch.setattr(settings, "ARTWORK_DIR", str(tmp_path / "artwork"))
     monkeypatch.setattr(importer_module, "_extract_embedded_art", lambda path: None)
@@ -200,7 +200,7 @@ async def test_artwork_endpoint_404_when_none(client, session, tmp_path, monkeyp
 async def test_artwork_endpoint_rejects_files_outside_artwork_dir(
     client, tmp_path, monkeypatch
 ):
-    from src.config import settings
+    from src.core.config import settings
 
     monkeypatch.setattr(settings, "ARTWORK_DIR", str(tmp_path / "artwork"))
     secret = tmp_path / "secret.png"

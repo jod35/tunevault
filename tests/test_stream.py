@@ -5,7 +5,7 @@ import pytest
 from src.api.v1.tracks.schemas import TrackCreate
 from src.api.v1.tracks.service import _LOAD as TRACK_LOAD
 from src.api.v1.tracks.service import TrackService
-from src.config import settings
+from src.core.config import settings
 
 AUDIO_BYTES = b"ID3\x00\x00THIS IS FAKE AUDIO DATA"
 

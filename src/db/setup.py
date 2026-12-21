@@ -4,7 +4,7 @@ from advanced_alchemy.extensions.fastapi import (
     SQLAlchemyAsyncConfig,
 )
 
-from src.config import settings
+from src.core.config import settings
 from src.db import sqlite as _sqlite  # noqa: F401
 
 session_config = AsyncSessionConfig(

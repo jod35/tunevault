@@ -5,7 +5,7 @@ import pytest
 from src.api.v1.tracks.schemas import TrackCreate
 from src.api.v1.tracks.service import _LOAD as TRACK_LOAD
 from src.api.v1.tracks.service import TrackService
-from src.config import settings
+from src.core.config import settings
 from src.lib.lyrics import _extract_id3, _extract_vorbis, extract_lyrics
 
 

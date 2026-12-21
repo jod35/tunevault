@@ -4,7 +4,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.config import settings as app_settings
+from src.core.config import settings as app_settings
 
 from .repository import LibrarySettingsRepository
 
