@@ -1,0 +1,22 @@
+services:
+  tunevault:
+    build: .
+    image: tunevault:local
+    container_name: tunevault
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TUNOVAULT_PORT:-8000}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_URL: sqlite+aiosqlite:////data/project.db
+      ARTWORK_DIR: /data/artwork
+      MUSIC_DIR: /music
+      HOST_ROOT: ${TUNOVAULT_HOST_HOME:-${HOME}}
+    volumes:
+      - ./data:/data
+      - ${TUNOVAULT_MUSIC_DIR:-./music}:/music:ro
+      # Host home mounted read-only at the same path so the web UI's folder
+      # picker can browse and import local folders directly.
+      - ${TUNOVAULT_HOST_HOME:-${HOME}}:${TUNOVAULT_HOST_HOME:-${HOME}}:ro

@@ -1788,9 +1788,24 @@
                 </button>
                 <h3>Choose music folder</h3>
                 <p class="muted">
-                    Browse folders on the machine running TuneVault. Importing a
-                    different folder replaces the current library.
+                    Browse folders on this computer. Importing a different folder
+                    replaces the current library.
                 </p>
+                <div
+                    v-if="folderBrowser.roots && folderBrowser.roots.length > 1"
+                    class="folder-roots"
+                >
+                    <button
+                        v-for="root in folderBrowser.roots"
+                        :key="root.path"
+                        type="button"
+                        class="folder-up-btn"
+                        @click="openFolder(root.path)"
+                    >
+                        <lucide-icon name="folder" :size="15"></lucide-icon>
+                        [[ root.name ]]
+                    </button>
+                </div>
                 <form class="folder-path-form" @submit.prevent="goToFolderPath()">
                     <input
                         v-model="folderPathInput"

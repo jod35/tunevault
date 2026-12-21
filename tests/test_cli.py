@@ -1,6 +1,6 @@
 import pytest
 
-from src import cli
+from src.core import cli
 from src.lib.importer import ImportResult
 
 

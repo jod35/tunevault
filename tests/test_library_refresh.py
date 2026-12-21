@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from src.config import settings
+from src.core.config import settings
 from src.lib import importer as importer_module
 from src.lib import scanner
 from src.lib.importer import ImportResult
@@ -77,7 +77,7 @@ async def test_refresh_conflicts_while_one_is_already_running(client, monkeypatc
     started = asyncio.Event()
     release = asyncio.Event()
 
-    async def slow_refresh(directory, *, replace=False):
+    async def slow_refresh(directory, *, allowed=None, replace=False):
         started.set()
         await release.wait()
         return ImportResult(tracks_scanned=1)
