@@ -1,128 +1,258 @@
-# TuneVault
+<p align="center">
+  <img src="src/web/static/favicon.svg" alt="TuneVault logo" width="96" height="96">
+</p>
 
-A local music library: scan audio files, store their metadata, and browse and
-stream the collection through a FastAPI + Vue web UI.
+<h1 align="center">TuneVault</h1>
 
-Opening the app lands on **Home**, a Spotify-style overview of the collection:
-total tracks/albums/artists/playtime, recently added albums, your playlists,
-random album picks, top artists, and genres, plus buttons to play the featured
-album or shuffle the whole library. The full track list lives under **Songs**
-(`#/songs`).
+<p align="center">
+  <strong>Your own private music streaming service — for the music you already own.</strong>
+</p>
 
-## Requirements
+TuneVault turns a folder of music files into a beautiful, Spotify-style library
+you can browse and stream from your browser. It reads the tags and embedded
+artwork already in your files, keeps everything on your own machine, and runs
+as a background service you start once. No accounts, no subscriptions, no
+cloud, no uploading your library anywhere.
+
+## What you get
+
+- **A home dashboard for your collection** — total tracks, albums, artists and
+  playtime, recently added albums, your playlists, random album picks, top
+  artists and genres, plus one-click buttons to play the featured album or
+  shuffle the whole library.
+- **A full music player** — play tracks, albums, artists, genres or playlists;
+  build a queue; seek, skip and control volume; see what's playing in the bar
+  at the bottom.
+- **Lyrics straight from your files** — click the song in
+  the player to open a lyrics view. Lyrics come from the tags already embedded
+  in your audio files (no extra data entry); tracks without lyrics simply say
+  so.
+- **Playlists that stay put** — create playlists, save the current queue as a
+  playlist, add the queue or a single song to an existing playlist, reorder or
+  remove tracks, rename or delete playlists. Everything is saved in the local
+  database.
+- **Smart artist and album handling** — combined artist tags like
+  "Artist A feat. Artist B" or "Artist A & Artist B" are automatically split
+  into separate artists with their own pages. Albums are grouped by their album
+  artist, and re-importing cleans up duplicate or orphaned artists and albums.
+  Bands with "&" in their name can be protected with a simple setting.
+- **Browse your way** — list or card views on list pages (remembered across
+  pages and reloads), plus search and filters while browsing songs, albums,
+  artists and genres.
+- **Eight gorgeous themes**, each with a dark and light variant: Catppuccin,
+  Tokyo Night, Dracula, Emerald, Sunset, Neon, Coffee and Nord.
+- **Works with MP3, FLAC and Ogg** files.
+
+## Screenshots
+
+![TuneVault Home dashboard](docs/screenshots/home.png)
+
+*Home: a quick overview of your library, recent additions, picks and top artists.*
+
+![TuneVault Songs view](docs/screenshots/songs.png)
+
+*Songs: browse, search and play your entire collection.*
+
+![TuneVault lyrics view](docs/screenshots/lyrics.png)
+
+*Lyrics: click the currently playing song to read embedded lyrics.*
+
+![TuneVault Settings](docs/screenshots/settings.png)
+
+*Settings: pick a theme and card size, or switch to the Library tab to choose your music folder and refresh your library.*
+
+## Quick start (Docker — recommended)
+
+You only need [Docker](https://docs.docker.com/get-docker/) with Compose v2.
+Python, Node, and configuration files are all handled for you.
+
+1. **Put your music in a folder.** By default TuneVault looks in `./music`
+   inside this project folder. To use a folder elsewhere, point it there:
+
+   ```bash
+   TUNOVAULT_MUSIC_DIR=/path/to/your/music ./tunevault
+   ```
+
+2. **Start TuneVault:**
+
+   ```bash
+   ./tunevault
+   ```
+
+   The first run builds the Docker image (this takes a minute or two). After
+   that TuneVault runs as a background service and automatically restarts if it
+   crashes or your computer reboots.
+
+3. **Open <http://127.0.0.1:8000>** in your browser. The first time, choose a
+   folder and import your music (see below).
+
+No `.env` file or Python setup is needed. Your database and extracted artwork
+are stored in `./data` so they survive restarts and updates.
+
+### Picking a music folder from the web UI
+
+Open **Settings → Library** and click **Choose folder**. Your home directory is
+mounted read-only into the container, so you can browse any folder under your
+home folder (Music, Downloads, etc.) right from the picker, just like a normal
+desktop app. Use the **Home** and **Mounted library** buttons to jump between
+your home folder and the `/music` mount.
+
+Click **Import this folder** to scan it. Importing a different folder replaces
+the library with that folder's contents. After that, **Refresh library** rescans
+the saved folder to pick up new, changed or removed files. Re-importing is safe:
+existing tracks are updated instead of duplicated.
+
+- To expose a different host folder instead of your home folder, set
+  `TUNOVAULT_HOST_HOME=/path/on/host`.
+- To expose folders outside your home folder (for example an external drive),
+  add a read-only bind mount at the same path in `docker-compose.yml`:
+
+  ```yaml
+  volumes:
+    - /media/you/ExternalDrive:/media/you/ExternalDrive:ro
+  ```
+
+  Then browse to that path in the folder picker.
+
+### Already have a TuneVault library?
+
+Copy your existing `project.db` and `artwork/` folder into `./data` before
+starting the container, and your tracks, playlists and artwork will be there.
+
+### Managing the service
+
+| Command | What it does |
+| --- | --- |
+| `./tunevault` | Build (if needed) and start TuneVault in the background |
+| `./tunevault logs` | Follow the app logs live |
+| `./tunevault status` | Show whether the container is running |
+| `./tunevault restart` | Restart the service |
+| `./tunevault stop` | Stop the service (your data is kept) |
+| `./tunevault down` | Stop and remove the container (your data is kept) |
+| `./tunevault import --directory /music` | Run the music importer inside the container |
+
+Handy environment variables:
+
+- `TUNOVAULT_MUSIC_DIR` — host folder mounted at `/music` in the container
+  (default: `./music`).
+- `TUNOVAULT_HOST_HOME` — host folder exposed to the web UI folder picker
+  (default: `$HOME`).
+- `TUNOVAULT_PORT` — port to serve on, bound to `127.0.0.1` only
+  (default: `8000`).
+
+## Using TuneVault
+
+- **Home** gives you the big picture of your collection and quick ways to start
+  playing.
+- **Songs**, **Albums**, **Artists**, **Genres** and **Playlists** in the
+  sidebar take you to the full library. Each supports search/filtering and can
+  switch between list and card layouts.
+- **Queue** (right-hand panel) shows what's coming up next. Use **+** to save
+  the current queue as a new playlist or add it to an existing one.
+- **Adding a single song to a playlist**: use the playlist picker on any track
+  row.
+- **Lyrics**: click the currently playing track in the bottom player.
+- **Themes**: open **Settings** to choose a theme family, and use the moon/sun
+  toggle at the top of the sidebar to switch dark/light mode. Your choice is
+  remembered and applied instantly on reload.
+- **Refreshing**: after adding or retagging files, open **Settings → Library**
+  and click **Refresh library** (or re-run the importer).
+
+## How it works
+
+TuneVault is a small self-hosted web app made of a few well-known pieces:
+
+- **Backend:** [FastAPI](https://fastapi.tiangolo.com/) (Python) serves the web
+  UI, a JSON API and audio streaming. Interactive API docs are available at
+  `/docs` while the app is running.
+- **Database:** SQLite — a single local file (`project.db` in the repo, or
+  `/data/project.db` in Docker) stores tracks, albums, artists, genres,
+  playlists and settings. No database server to manage.
+- **Frontend:** [Vue 3](https://vuejs.org/) and
+  [Tailwind CSS](https://tailwindcss.com/) + [daisyUI](https://daisyui.com/)
+  in a single page served by the backend. The compiled stylesheet is committed,
+  so running the app does not need Node.js.
+- **Docker:** the container packages the Python app and serves it with a
+  production web server, restarted automatically by Docker.
+
+### Configuration (`.env` or environment variables)
+
+When running with Docker the defaults below already work. These variables are
+mainly useful for local development or customization:
+
+| Variable | What it does |
+| --- | --- |
+| `DB_URL` | Database connection string, e.g. `sqlite+aiosqlite:///project.db` |
+| `MUSIC_DIR` | Optional default music folder. A folder chosen in the web UI overrides it. |
+| `ARTWORK_DIR` | Where extracted album artwork is stored (default `artwork`) |
+| `ARTIST_GROUPS` | Semicolon-separated band names that should never be split on "&", e.g. `ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"` |
+| `HOST_ROOT` | Folder the web UI folder picker is limited to (set automatically in Docker) |
+
+## Troubleshooting
+
+- **"Docker daemon is not running"** — start Docker (for example
+  `sudo systemctl start docker`) and run `./tunevault` again.
+- **Port 8000 is already in use** — pick another port:
+  `TUNOVAULT_PORT=8080 ./tunevault`, then open <http://127.0.0.1:8080>.
+- **My music folder isn't visible in the picker** — if it's outside your home
+  folder, add a same-path read-only bind mount to `docker-compose.yml` as shown
+  above.
+- **The picker has no folders** — the mounted folder may be empty or not
+  readable. Check the path and run `./tunevault logs` for details.
+- **Something looks stuck** — run `./tunevault logs`, then
+  `./tunevault restart`. Your library and playlists live in `./data` and are
+  not affected by restarts.
+
+## For developers
+
+### Requirements
 
 - Python 3.14+
 - [uv](https://docs.astral.sh/uv/)
-- Node.js 20+ (only for rebuilding the frontend stylesheet)
+- Node.js 20+ (only needed when rebuilding the frontend stylesheet)
 
-## Setup
-
-Install dependencies:
+### Setup
 
 ```bash
 uv sync
-```
-
-Create a `.env` file from the example and set your paths:
-
-```bash
 cp .env.example .env
 ```
 
-- `DB_URL` — required SQLAlchemy database URL (for example
-  `sqlite+aiosqlite:///project.db`)
-- `MUSIC_DIR` — optional default folder containing your audio files. You can
-  choose a folder in the web UI under **Settings → Library**, which overrides
-  this value.
-- `ARTWORK_DIR` — optional folder for extracted album artwork (default `artwork`)
-- `ARTIST_GROUPS` — optional semicolon-separated artist names that should never
-  be split into separate artists (e.g. bands whose name contains "&"):
-  `ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"`
+Edit `.env` and set at least `DB_URL` (for example
+`DB_URL=sqlite+aiosqlite:///project.db`). Optionally add `MUSIC_DIR`,
+`ARTWORK_DIR` and `ARTIST_GROUPS` as described above.
 
-Supported audio formats are MP3, FLAC, and Ogg.
+### Run locally
 
-Click the currently playing song in the player to open a lyrics modal. Lyrics are
-read on demand from the audio file's embedded tags (ID3 `USLT`/`SYLT` frames for
-MP3, and `lyrics`/`unsyncedlyrics` for FLAC/Ogg), so no separate data entry is
-needed — tracks without embedded lyrics show a "No lyrics available" state.
+```bash
+uv run fastapi dev
+```
 
-The importer automatically splits combined artist tags (e.g. "Artist A feat.
-Artist B" or "Artist A & Artist B") into separate artists with their own
-pages, groups albums by the primary album artist, and cleans up merged/duplicate
-artists and albums on re-import.
+Open <http://127.0.0.1:8000>. API docs are at
+<http://127.0.0.1:8000/docs>.
 
-Playlists let you save queues of tracks for later. Create empty playlists, save
-the current playback queue as a playlist (use the "+" button in the Queue
-panel), add the queue to an existing playlist, add a single track from any
-track row by choosing a playlist from the picker, reorder or remove tracks, and
-rename or delete playlists. Playlists are persistent and stored in the
-database; they are only removed when you delete them.
+### Import from the command line
 
-List pages can switch between the table view and a card grid using the
-List/Cards toggle next to each list. The choice is global and remembered across
-pages and reloads.
-
-## Import your library
-
-Scanning and importing is an explicit step:
+Scanning and importing is an explicit step. Without `--directory` the CLI uses
+the folder saved from the web UI, then falls back to `MUSIC_DIR`:
 
 ```bash
 uv run python -m src.cli import
-```
-
-To import a different folder:
-
-```bash
 uv run python -m src.cli import --directory /path/to/music
 ```
 
-The import is idempotent: run it again after adding or retagging music and it
-will update existing tracks instead of creating duplicates. You can also pick
-your music folder in the web UI: open **Settings → Library**, click **Choose
-folder**, browse to the folder on the machine running TuneVault, and click
-**Import this folder**. The chosen folder is saved in the database, and
-importing a different folder replaces the library with that folder's contents.
-After that, **Refresh library** rescans the saved folder to pick up changes.
+### Tests and lint
 
-When importing without `--directory`, the CLI uses the folder saved from the web
-UI, then falls back to `MUSIC_DIR` if no folder has been selected.
+```bash
+uv run pytest
+uv run ruff check .
+```
 
-## Themes
+### Frontend styles
 
-The web UI ships with eight theme families, each with a dark and light variant:
-
-- Catppuccin — Mocha / Latte (default: Mocha)
-- Tokyo Night — Night / Day
-- Dracula — Dracula / Alucard
-- Emerald — forest (dark) / emerald (light)
-- Sunset — sunset (dark) / autumn (light)
-- Neon — synthwave (dark) / cupcake (light)
-- Coffee — coffee (dark) / caramellatte (light)
-- Nord — night (dark) / nord (light)
-
-Open **Settings** at the bottom of the sidebar to choose a theme family. A
-compact dark/light toggle at the top of the sidebar switches the current
-family's variant. The selection is stored in `localStorage` and applied before
-the page paints, so reloads don't flash the default palette.
-
-Catppuccin, Tokyo Night, and Dracula are custom palettes defined in
-`src/web/styles/tailwind.css`. The other families pair built-in daisyUI themes
-enabled in the same file.
-
-To add another theme:
-
-1. For a custom palette, add `@plugin "daisyui/theme"` blocks in
-   `tailwind.css`; for built-in themes, add their IDs to the `themes:` list.
-2. Add the family to `THEMES` in `src/web/static/app.js`.
-3. Add the family to the pre-paint map in `src/web/templates/base.html`.
-4. Run `npm run build:css` and commit the generated stylesheet.
-
-## Frontend styles
-
-The UI uses [Tailwind CSS](https://tailwindcss.com/) v4 and
-[daisyUI](https://daisyui.com/) v5. The compiled stylesheet is committed at
-`src/web/static/styles.css`, so running the app only requires Python. Node is
-needed only when changing styles:
+The UI uses Tailwind CSS v4 and daisyUI v5. The compiled stylesheet is committed
+at `src/web/static/styles.css`, so running the app only needs Python. Node is
+only required when changing styles:
 
 ```bash
 npm install
@@ -130,21 +260,42 @@ npm run dev:css    # rebuild on change
 npm run build:css  # one-off minified build
 ```
 
-The source lives in `src/web/styles/tailwind.css`. Compiled CSS must be
-committed alongside source changes.
+The source lives in `src/web/styles/tailwind.css`. Commit the rebuilt
+`styles.css` alongside source changes.
 
-## Run the app
+### Themes
 
-```bash
-uv run fastapi dev
-```
+The eight theme families are defined in `src/web/static/app.js` (`THEMES`) and
+applied before first paint via `src/web/templates/base.html`, so reloads never
+flash the default palette.
 
-Open <http://127.0.0.1:8000>. Interactive API docs are available at
-<http://127.0.0.1:8000/docs>.
+- Catppuccin — Mocha / Latte (default: Mocha)
+- Tokyo Night — Night / Day
+- Dracula — Dracula / Alucard
+- Emerald — forest / emerald
+- Sunset — sunset / autumn
+- Neon — synthwave / cupcake
+- Coffee — coffee / caramellatte
+- Nord — night / nord
 
-## Tests and lint
+Catppuccin, Tokyo Night and Dracula are custom palettes defined in
+`src/web/styles/tailwind.css`; the others pair built-in daisyUI themes enabled
+in the same file. To add a theme:
 
-```bash
-uv run pytest
-uv run ruff check .
-```
+1. For a custom palette, add `@plugin "daisyui/theme"` blocks in
+   `tailwind.css`; for built-in themes, add their IDs to the `themes:` list.
+2. Add the family to `THEMES` in `src/web/static/app.js`.
+3. Add the family to the pre-paint map in `src/web/templates/base.html`.
+4. Run `npm run build:css` and commit the generated stylesheet.
+
+### Project layout
+
+- `src/api/v1/` — FastAPI routes, models, schemas, services and repositories
+  (tracks, albums, artists, genres, playlists, library settings)
+- `src/lib/` — music scanner, importer, lyrics extraction, artist/genre credit
+  parsing, filesystem helpers
+- `src/web/` — HTML templates, Vue app, styles and compiled assets
+- `src/cli.py` — command-line importer (`python -m src.cli import`)
+- `src/config.py` — settings loaded from environment / `.env`
+- `Dockerfile`, `docker-compose.yml`, `tunevault` — Docker service setup
+- `tests/` — pytest suite
