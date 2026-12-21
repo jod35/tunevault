@@ -581,7 +581,7 @@ const app = createApp({
             librarySettingsError: null,
             folderPickerOpen: false,
             folderPathInput: "",
-            folderBrowser: { path: "", parent: null, directories: [] },
+            folderBrowser: { path: "", parent: null, directories: [], roots: [] },
             folderPickerLoading: false,
             folderPickerError: null,
             folderPickerRequestId: 0,
@@ -1548,10 +1548,8 @@ const app = createApp({
             this.folderPickerOpen = true;
             this.folderPickerError = null;
             this.folderPathInput = "";
-            this.folderBrowser = { path: "", parent: null, directories: [] };
-            const start =
-                this.musicDir && this.librarySettingsExists ? this.musicDir : null;
-            await this.openFolder(start);
+            this.folderBrowser = { path: "", parent: null, directories: [], roots: [] };
+            await this.openFolder(null);
         },
         closeFolderPicker() {
             this.folderPickerOpen = false;
@@ -1563,7 +1561,7 @@ const app = createApp({
             const requestId = ++this.folderPickerRequestId;
             this.folderPickerLoading = true;
             this.folderPickerError = null;
-            this.folderBrowser = { path: "", parent: null, directories: [] };
+            this.folderBrowser = { path: "", parent: null, directories: [], roots: [] };
             try {
                 const url = path
                     ? `/library/folders?path=${encodeURIComponent(path)}`
@@ -1580,6 +1578,7 @@ const app = createApp({
                     path: data.path || "",
                     parent: data.parent || null,
                     directories: data.directories || [],
+                    roots: data.roots || [],
                 };
                 this.folderPathInput = data.path || "";
             } catch (err) {

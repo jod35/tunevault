@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     # Semicolon-separated artist names that should never be split, e.g.
     # ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"
     ARTIST_GROUPS: str = ""
+    # Optional host folder exposed to the web UI's folder picker (set to the
+    # mounted host home, e.g. /host/home/you or the same path as on the host).
+    HOST_ROOT: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"

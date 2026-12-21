@@ -46,10 +46,16 @@ class LibraryFolderRead(BaseModel):
     path: str
 
 
+class LibraryFolderRoot(BaseModel):
+    name: str
+    path: str
+
+
 class LibraryFolderListing(BaseModel):
     path: str
     parent: str | None = None
     directories: list[LibraryFolderRead] = []
+    roots: list[LibraryFolderRoot] = []
 
 
 class LibraryOverviewCounts(BaseModel):

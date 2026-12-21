@@ -274,3 +274,82 @@ async def test_stream_requires_a_configured_folder(
     response = await client.get(f"/tracks/{track.id}/stream")
     assert response.status_code == 400
     assert "No music folder configured" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_folder_listing_is_confined_to_host_root(client, tmp_path, monkeypatch):
+    host_home = tmp_path / "home"
+    music = host_home / "Music"
+    music.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    monkeypatch.setattr(settings, "HOST_ROOT", str(host_home))
+    monkeypatch.setattr(settings, "MUSIC_DIR", None)
+
+    # With no folder chosen yet, browsing starts at the host root.
+    response = await client.get("/library/folders")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["path"] == str(host_home.resolve())
+    assert body["parent"] is None
+    assert [entry["name"] for entry in body["directories"]] == ["Music"]
+    roots = body["roots"]
+    assert roots == [{"name": "Home", "path": str(host_home.resolve())}]
+
+    inside = await client.get("/library/folders", params={"path": str(music)})
+    assert inside.status_code == 200
+    assert inside.json()["parent"] == str(host_home.resolve())
+
+    escaped = await client.get("/library/folders", params={"path": str(outside)})
+    assert escaped.status_code == 403
+
+    # Selecting a folder outside the host root is rejected too.
+    select = await client.put(
+        "/library/settings", json={"directory": str(outside)}
+    )
+    assert select.status_code == 403
+    refresh = await client.post(
+        "/library/refresh", json={"directory": str(outside)}
+    )
+    assert refresh.status_code == 403
+
+    # Selecting a folder inside the host root works and is browsable.
+    saved = await client.put("/library/settings", json={"directory": str(music)})
+    assert saved.status_code == 200
+    saved_body = saved.json()
+    assert saved_body["music_dir"] == str(music.resolve())
+    browse = await client.get("/library/folders")
+    assert browse.json()["path"] == str(music.resolve())
+
+
+@pytest.mark.asyncio
+async def test_folder_listing_exposes_mounted_library_root(
+    client, tmp_path, monkeypatch
+):
+    host_home = tmp_path / "home"
+    host_home.mkdir()
+    mounted = tmp_path / "mounted-music"
+    mounted.mkdir()
+    (mounted / "Album").mkdir()
+    monkeypatch.setattr(settings, "HOST_ROOT", str(host_home))
+    monkeypatch.setattr(settings, "MUSIC_DIR", str(mounted))
+
+    # The env-provided mount opens as an extra root, but browsing defaults to home.
+    response = await client.get("/library/folders")
+    body = response.json()
+    assert body["path"] == str(host_home.resolve())
+    assert body["roots"] == [
+        {"name": "Home", "path": str(host_home.resolve())},
+        {"name": "Mounted library", "path": str(mounted.resolve())},
+    ]
+
+    listed = await client.get("/library/folders", params={"path": str(mounted)})
+    assert listed.status_code == 200
+    listed_body = listed.json()
+    assert listed_body["parent"] is None
+    assert [entry["name"] for entry in listed_body["directories"]] == ["Album"]
+
+    select = await client.put(
+        "/library/settings", json={"directory": str(mounted)}
+    )
+    assert select.status_code == 200
