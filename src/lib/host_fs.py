@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.config import settings
+from src.core.config import settings
 
 
 @dataclass(frozen=True)
