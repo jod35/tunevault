@@ -10,14 +10,6 @@ from src.db.setup import alchemy
 from src.lib.lyrics import extract_lyrics
 from src.lib.paths import resolve_inside
 
-MEDIA_TYPES = {
-    ".mp3": "audio/mpeg",
-    ".flac": "audio/flac",
-    ".ogg": "audio/ogg",
-}
-
-logger = logging.getLogger(__name__)
-
 from .schemas import (
     LyricsRead,
     TrackCreate,
@@ -27,6 +19,14 @@ from .schemas import (
 )
 from .serializers import track_to_read
 from .service import _LOAD, TrackService
+
+MEDIA_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".flac": "audio/flac",
+    ".ogg": "audio/ogg",
+}
+
+logger = logging.getLogger(__name__)
 
 track_service = alchemy.provide_service(TrackService, load=list(_LOAD))
 
