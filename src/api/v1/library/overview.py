@@ -7,7 +7,7 @@ from src.api.v1.genres.service import GenreService
 from src.api.v1.playlists.schemas import PlaylistRead
 from src.api.v1.playlists.serializers import playlist_to_read
 from src.api.v1.playlists.service import PlaylistService
-from src.api.v1.schemas import ArtistBrief
+from src.api.v1.serializers import artist_brief_from_credit
 
 from .repository import LibraryOverviewRepository
 from .schemas import (
@@ -32,12 +32,7 @@ def _album_card(album: Album, track_count: int) -> OverviewAlbum:
         release_date=album.release_date,
         track_count=track_count,
         artists=[
-            ArtistBrief(
-                id=credit.artist_id,
-                name=credit.artist.name,
-                role=credit.role,
-                position=credit.position,
-            )
+            artist_brief_from_credit(credit)
             for credit in album.artist_credits
         ],
     )

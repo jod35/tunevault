@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import FileResponse
 
 from src.api.v1 import Album
-from src.api.v1.schemas import ArtistBrief
+from src.api.v1.serializers import artist_brief_from_credit
 from src.core.config import settings
 from src.db.setup import alchemy
 from src.lib.paths import resolve_inside
@@ -72,15 +72,7 @@ def _track_brief(track) -> TrackBrief:
         duration=track.duration,
         track_number=track.track_number,
         disc_number=track.disc_number,
-        artists=[
-            ArtistBrief(
-                id=c.artist_id,
-                name=c.artist.name,
-                role=c.role,
-                position=c.position,
-            )
-            for c in track.artist_credits
-        ],
+        artists=[artist_brief_from_credit(c) for c in track.artist_credits],
     )
 
 
@@ -92,10 +84,7 @@ def _to_read(album) -> AlbumRead:
         release_date=album.release_date,
         created_at=album.created_at,
         updated_at=album.updated_at,
-        artists=[
-            ArtistBrief(id=c.artist_id, name=c.artist.name, role=c.role, position=c.position)
-            for c in album.artist_credits
-        ],
+        artists=[artist_brief_from_credit(c) for c in album.artist_credits],
         tracks=[_track_brief(t) for t in album.tracks],
     )
 
