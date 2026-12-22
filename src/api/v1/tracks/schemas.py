@@ -82,5 +82,5 @@ class TrackRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     album: AlbumBrief | None = None
-    artists: list[ArtistBrief] = []
-    genres: list[GenreBrief] = []
+    artists: list[ArtistBrief] = Field(default_factory=list)
+    genres: list[GenreBrief] = Field(default_factory=list)

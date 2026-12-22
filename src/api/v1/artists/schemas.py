@@ -56,5 +56,5 @@ class ArtistRead(BaseModel):
     image_path: str | None = None
     created_at: datetime
     updated_at: datetime
-    albums: list[AlbumBrief] = []
-    tracks: list[TrackBrief] = []
+    albums: list[AlbumBrief] = Field(default_factory=list)
+    tracks: list[TrackBrief] = Field(default_factory=list)

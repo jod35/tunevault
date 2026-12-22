@@ -49,7 +49,7 @@ class TrackBrief(BaseModel):
     duration: Decimal | None = None
     track_number: int | None = None
     disc_number: int | None = None
-    artists: list[ArtistBrief] = []
+    artists: list[ArtistBrief] = Field(default_factory=list)
 
 
 class AlbumRead(BaseModel):
@@ -61,5 +61,5 @@ class AlbumRead(BaseModel):
     release_date: date | None = None
     created_at: datetime
     updated_at: datetime
-    artists: list[ArtistBrief] = []
-    tracks: list[TrackBrief] = []
+    artists: list[ArtistBrief] = Field(default_factory=list)
+    tracks: list[TrackBrief] = Field(default_factory=list)
