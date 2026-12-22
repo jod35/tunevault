@@ -1,9 +1,10 @@
+from src.api.v1 import Album, Track
 from src.api.v1.serializers import artist_brief_from_credit
 
 from .schemas import AlbumRead, TrackBrief
 
 
-def track_to_brief(track) -> TrackBrief:
+def track_to_brief(track: Track) -> TrackBrief:
     return TrackBrief(
         id=track.id,
         title=track.title,
@@ -15,7 +16,7 @@ def track_to_brief(track) -> TrackBrief:
     )
 
 
-def album_to_read(album) -> AlbumRead:
+def album_to_read(album: Album) -> AlbumRead:
     return AlbumRead(
         id=album.id,
         title=album.title,

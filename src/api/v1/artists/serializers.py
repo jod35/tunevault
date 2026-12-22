@@ -1,7 +1,9 @@
+from src.api.v1 import Artist
+
 from .schemas import ArtistRead
 
 
-def artist_to_read(artist) -> ArtistRead:
+def artist_to_read(artist: Artist) -> ArtistRead:
     return ArtistRead(
         id=artist.id,
         name=artist.name,

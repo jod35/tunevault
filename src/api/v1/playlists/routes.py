@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
 
+from src.api.v1 import Playlist, Track
 from src.api.v1.tracks.serializers import track_to_read
 from src.db.setup import alchemy
 
@@ -26,7 +27,7 @@ ServiceDep = Annotated[PlaylistService, Depends(playlist_service)]
 _to_read = playlist_to_read
 
 
-def _to_detail(playlist, tracks) -> PlaylistDetail:
+def _to_detail(playlist: Playlist, tracks: list[Track]) -> PlaylistDetail:
     return PlaylistDetail(
         id=playlist.id,
         name=playlist.name,

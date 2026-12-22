@@ -1,8 +1,9 @@
+from src.api.v1 import Track
 from src.api.v1.serializers import artist_brief_from_credit
 from src.api.v1.tracks.schemas import GenreBrief, TrackRead
 
 
-def track_to_read(track) -> TrackRead:
+def track_to_read(track: Track) -> TrackRead:
     """Serialize a Track (with loaded relationships) into a TrackRead."""
     return TrackRead(
         id=track.id,
