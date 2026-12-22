@@ -80,17 +80,8 @@ class OverviewAlbum(BaseModel):
     artists: list[ArtistBrief] = []
 
 
-class OverviewArtist(BaseModel):
-    """An artist card with collection counts."""
-
-    id: UUID
-    name: str
-    track_count: int = 0
-    album_count: int = 0
-
-
 class OverviewGenre(BaseModel):
-    """A genre chip with a track count."""
+    """A genre tile with a track count."""
 
     id: UUID
     name: str
@@ -101,9 +92,8 @@ class LibraryOverview(BaseModel):
     """Everything the home page needs in one request."""
 
     counts: LibraryOverviewCounts
-    featured_album: OverviewAlbum | None = None
+    slider_albums: list[OverviewAlbum] = []
     recent_albums: list[OverviewAlbum] = []
     album_picks: list[OverviewAlbum] = []
-    top_artists: list[OverviewArtist] = []
     top_genres: list[OverviewGenre] = []
     playlists: list[PlaylistRead] = []

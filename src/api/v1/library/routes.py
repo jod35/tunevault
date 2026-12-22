@@ -104,7 +104,7 @@ async def _run_refresh(
 
 @router.get("/overview", response_model=LibraryOverview)
 async def get_library_overview(session: LibrarySessionDep) -> LibraryOverview:
-    """Return the home-page summary: counts, shelves, and top artists/genres."""
+    """Return the home-page summary: counts, shelves, and genres."""
     return await build_library_overview(session)
 
 
