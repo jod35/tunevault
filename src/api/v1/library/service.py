@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings as app_settings
@@ -22,7 +23,7 @@ async def get_saved_music_dir(session: AsyncSession) -> str | None:
 
 
 async def save_music_dir(session: AsyncSession, directory: str) -> str:
-    normalized = normalize_music_dir(directory)
+    normalized = await run_in_threadpool(normalize_music_dir, directory)
     await LibrarySettingsRepository(session=session).set_music_dir(normalized)
     return normalized
 
@@ -39,7 +40,10 @@ async def resolve_music_dir_with_source(
     if saved:
         return saved, SOURCE_SAVED
     if app_settings.MUSIC_DIR:
-        return normalize_music_dir(app_settings.MUSIC_DIR), SOURCE_ENV
+        directory = await run_in_threadpool(
+            normalize_music_dir, app_settings.MUSIC_DIR
+        )
+        return directory, SOURCE_ENV
     return None, None
 
 
