@@ -39,7 +39,12 @@ async def integrity_handler(request: Request, exc: Exception) -> JSONResponse:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(lifespan=lifespan)
+    app = FastAPI(
+        title="TuneVault",
+        version="0.1.0",
+        description="A local music library with a FastAPI API and Vue frontend.",
+        lifespan=lifespan,
+    )
 
     alchemy.init_app(app)
 

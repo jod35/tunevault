@@ -57,7 +57,7 @@ async def client(session_factory):
     from src.api.v1.artists.service import ArtistService
     from src.api.v1.genres.routes import genre_service as genre_service_dep
     from src.api.v1.genres.service import GenreService
-    from src.api.v1.library.routes import get_library_session as library_session_dep
+    from src.api.v1.library.routes import library_session as library_session_dep
     from src.api.v1.playlists.routes import playlist_service as playlist_service_dep
     from src.api.v1.playlists.service import _LOAD as PLAYLIST_LOAD
     from src.api.v1.playlists.service import PlaylistService

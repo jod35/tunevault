@@ -12,7 +12,7 @@ from src.api.v1.library.service import (
     resolve_music_dir_with_source,
     save_music_dir,
 )
-from src.db.setup import sqlal_config
+from src.db.setup import alchemy
 from src.lib.host_fs import (
     allowed_roots,
     available_roots,
@@ -38,14 +38,9 @@ router = APIRouter(prefix="/library", tags=["library"])
 _refresh_lock = asyncio.Lock()
 
 
-async def get_library_session():
-    """Yield a database session for library settings and folder selection."""
-    session_maker = sqlal_config.create_session_maker()
-    async with session_maker() as session:
-        yield session
+library_session = alchemy.provide_session()
 
-
-LibrarySessionDep = Annotated[AsyncSession, Depends(get_library_session)]
+LibrarySessionDep = Annotated[AsyncSession, Depends(library_session)]
 
 
 async def _active_allowed_roots(session: AsyncSession) -> list[Path] | None:
