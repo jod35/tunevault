@@ -31,13 +31,13 @@ def _to_read(artist) -> ArtistRead:
 
 
 @router.post("", response_model=ArtistRead, status_code=status.HTTP_201_CREATED)
-async def create_artist(data: ArtistCreate, service: ServiceDep):
+async def create_artist(data: ArtistCreate, service: ServiceDep) -> ArtistRead:
     created = await service.create(data.model_dump())
     return _to_read(await service.get(created.id))
 
 
 @router.get("/{artist_id}", response_model=ArtistRead)
-async def get_artist(artist_id: UUID, service: ServiceDep):
+async def get_artist(artist_id: UUID, service: ServiceDep) -> ArtistRead:
     artist = await service.get(artist_id)
     return _to_read(artist)
 
@@ -47,7 +47,7 @@ async def list_artists(
     service: ServiceDep,
     params: Annotated[ArtistQueryParams, Query()],
     response: Response,
-):
+) -> list[ArtistRead]:
     filters: list = []
     if params.search:
         filters.append(SearchFilter(
@@ -67,12 +67,14 @@ async def list_artists(
 
 
 @router.patch("/{artist_id}", response_model=ArtistRead)
-async def update_artist(artist_id: UUID, data: ArtistUpdate, service: ServiceDep):
+async def update_artist(
+    artist_id: UUID, data: ArtistUpdate, service: ServiceDep
+) -> ArtistRead:
     await service.update(data.model_dump(exclude_unset=True), item_id=artist_id)
     return _to_read(await service.get(artist_id))
 
 
 @router.delete("/{artist_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_artist(artist_id: UUID, service: ServiceDep):
+async def delete_artist(artist_id: UUID, service: ServiceDep) -> Response:
     await service.delete(artist_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
