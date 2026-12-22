@@ -10,6 +10,7 @@ from advanced_alchemy.filters import (
     StatementFilter,
 )
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy import ColumnElement
 
@@ -92,19 +93,21 @@ async def get_album_artwork(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Artwork not found",
         )
-    path = resolve_inside(album.artwork_path, settings.ARTWORK_DIR)
+    path = await run_in_threadpool(
+        resolve_inside, album.artwork_path, settings.ARTWORK_DIR
+    )
     if path is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Artwork is outside the artwork directory",
         )
-    if not path.is_file():
+    if not await run_in_threadpool(path.is_file):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Artwork not found",
         )
     try:
-        stat_result = path.stat()
+        stat_result = await run_in_threadpool(path.stat)
     except OSError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
