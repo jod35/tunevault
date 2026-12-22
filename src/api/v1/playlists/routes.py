@@ -40,13 +40,15 @@ def _to_detail(playlist, tracks) -> PlaylistDetail:
 
 
 @router.get("", response_model=list[PlaylistRead])
-async def list_playlists(service: ServiceDep):
+async def list_playlists(service: ServiceDep) -> list[PlaylistRead]:
     playlists = await service.list_with_counts()
     return [_to_read(p) for p in playlists]
 
 
 @router.post("", response_model=PlaylistDetail, status_code=status.HTTP_201_CREATED)
-async def create_playlist(data: PlaylistCreate, service: ServiceDep):
+async def create_playlist(
+    data: PlaylistCreate, service: ServiceDep
+) -> PlaylistDetail:
     playlist = await service.create_with_tracks(
         data.name, data.description, list(data.track_ids)
     )
@@ -55,7 +57,7 @@ async def create_playlist(data: PlaylistCreate, service: ServiceDep):
 
 
 @router.get("/{playlist_id}", response_model=PlaylistDetail)
-async def get_playlist(playlist_id: UUID, service: ServiceDep):
+async def get_playlist(playlist_id: UUID, service: ServiceDep) -> PlaylistDetail:
     playlist = await service.get(playlist_id)
     tracks = await service._ordered_tracks(playlist)
     return _to_detail(playlist, tracks)
@@ -64,7 +66,7 @@ async def get_playlist(playlist_id: UUID, service: ServiceDep):
 @router.patch("/{playlist_id}", response_model=PlaylistRead)
 async def update_playlist(
     playlist_id: UUID, data: PlaylistUpdate, service: ServiceDep
-):
+) -> PlaylistRead:
     updated = await service.update(
         data.model_dump(exclude_unset=True, exclude_none=True), item_id=playlist_id
     )
@@ -72,7 +74,7 @@ async def update_playlist(
 
 
 @router.delete("/{playlist_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_playlist(playlist_id: UUID, service: ServiceDep):
+async def delete_playlist(playlist_id: UUID, service: ServiceDep) -> Response:
     await service.delete(playlist_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -80,7 +82,7 @@ async def delete_playlist(playlist_id: UUID, service: ServiceDep):
 @router.post("/{playlist_id}/tracks", response_model=PlaylistRead)
 async def add_playlist_tracks(
     playlist_id: UUID, data: PlaylistAddTracks, service: ServiceDep
-):
+) -> PlaylistRead:
     await service.get(playlist_id)
     await service.add_tracks(playlist_id, list(data.track_ids))
     count = await service.count_tracks(playlist_id)
@@ -90,7 +92,7 @@ async def add_playlist_tracks(
 @router.put("/{playlist_id}/tracks", response_model=PlaylistRead)
 async def reorder_playlist_tracks(
     playlist_id: UUID, data: PlaylistReorder, service: ServiceDep
-):
+) -> PlaylistRead:
     await service.get(playlist_id)
     await service.reorder_tracks(playlist_id, list(data.track_ids))
     count = await service.count_tracks(playlist_id)
@@ -102,7 +104,7 @@ async def reorder_playlist_tracks(
 )
 async def remove_playlist_track(
     playlist_id: UUID, track_id: UUID, service: ServiceDep
-):
+) -> Response:
     await service.get(playlist_id)
     await service.remove_track(playlist_id, track_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
