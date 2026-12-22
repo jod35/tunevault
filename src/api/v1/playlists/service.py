@@ -10,7 +10,7 @@ __all__ = ["_LOAD", "PlaylistService"]
 class PlaylistService(SQLAlchemyAsyncRepositoryService[Playlist]):
     repository_type = PlaylistRepository
 
-    async def _ordered_tracks(self, playlist: Playlist) -> list[Track]:
+    async def ordered_tracks(self, playlist: Playlist) -> list[Track]:
         """Return the playlist's tracks in saved order (with loaded relationships)."""
         return await self.repository.list_ordered_tracks(playlist.id)
 

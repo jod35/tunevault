@@ -52,14 +52,14 @@ async def create_playlist(
     playlist = await service.create_with_tracks(
         data.name, data.description, list(data.track_ids)
     )
-    tracks = await service._ordered_tracks(playlist)
+    tracks = await service.ordered_tracks(playlist)
     return _to_detail(playlist, tracks)
 
 
 @router.get("/{playlist_id}", response_model=PlaylistDetail)
 async def get_playlist(playlist_id: UUID, service: ServiceDep) -> PlaylistDetail:
     playlist = await service.get(playlist_id)
-    tracks = await service._ordered_tracks(playlist)
+    tracks = await service.ordered_tracks(playlist)
     return _to_detail(playlist, tracks)
 
 
