@@ -14,13 +14,12 @@ from .schemas import (
     LibraryOverview,
     LibraryOverviewCounts,
     OverviewAlbum,
-    OverviewArtist,
     OverviewGenre,
 )
 
+SLIDER_ALBUMS_LIMIT = 8
 RECENT_ALBUMS_LIMIT = 8
 ALBUM_PICKS_LIMIT = 8
-TOP_ARTISTS_LIMIT = 8
 TOP_GENRES_LIMIT = 8
 PLAYLISTS_LIMIT = 8
 
@@ -57,21 +56,6 @@ async def _album_cards(
     return [_album_card(album, count) for album, count in rows]
 
 
-async def _top_artists(
-    repository: LibraryOverviewRepository,
-) -> list[OverviewArtist]:
-    rows = await repository.top_artists(limit=TOP_ARTISTS_LIMIT)
-    return [
-        OverviewArtist(
-            id=artist.id,
-            name=artist.name,
-            track_count=count,
-            album_count=albums,
-        )
-        for artist, count, albums in rows
-    ]
-
-
 async def _top_genres(session: AsyncSession) -> list[OverviewGenre]:
     rows = await GenreService(session).list_with_counts()
     counted = [row for row in rows if row["track_count"] > 0]
@@ -87,6 +71,9 @@ async def _playlists(session: AsyncSession) -> list[PlaylistRead]:
 async def build_library_overview(session: AsyncSession) -> LibraryOverview:
     """Aggregate collection stats and a curated set of home-page shelves."""
     repository = LibraryOverviewRepository(session=session)
+    slider_albums = await _album_cards(
+        repository, limit=SLIDER_ALBUMS_LIMIT, random_order=True
+    )
     recent_albums = await _album_cards(repository, limit=RECENT_ALBUMS_LIMIT)
     album_picks = await _album_cards(
         repository,
@@ -103,10 +90,9 @@ async def build_library_overview(session: AsyncSession) -> LibraryOverview:
             playlists=await repository.count(Playlist),
             total_duration=await repository.total_duration(),
         ),
-        featured_album=recent_albums[0] if recent_albums else None,
+        slider_albums=slider_albums,
         recent_albums=recent_albums,
         album_picks=album_picks,
-        top_artists=await _top_artists(repository),
         top_genres=await _top_genres(session),
         playlists=await _playlists(session),
     )
