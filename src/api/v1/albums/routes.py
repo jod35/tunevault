@@ -8,7 +8,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import FileResponse
 
 from src.api.v1 import Album
-from src.api.v1.serializers import artist_brief_from_credit
 from src.core.config import settings
 from src.db.setup import alchemy
 from src.lib.paths import resolve_inside
@@ -18,8 +17,8 @@ from .schemas import (
     AlbumQueryParams,
     AlbumRead,
     AlbumUpdate,
-    TrackBrief,
 )
+from .serializers import album_to_read
 from .service import _LOAD, AlbumService
 
 album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
@@ -64,41 +63,16 @@ def _is_not_modified(request: Request, etag: str, mtime: float) -> bool:
     return int(mtime) <= int(since.timestamp())
 
 
-def _track_brief(track) -> TrackBrief:
-    return TrackBrief(
-        id=track.id,
-        title=track.title,
-        format=track.format,
-        duration=track.duration,
-        track_number=track.track_number,
-        disc_number=track.disc_number,
-        artists=[artist_brief_from_credit(c) for c in track.artist_credits],
-    )
-
-
-def _to_read(album) -> AlbumRead:
-    return AlbumRead(
-        id=album.id,
-        title=album.title,
-        release_type=album.release_type,
-        release_date=album.release_date,
-        created_at=album.created_at,
-        updated_at=album.updated_at,
-        artists=[artist_brief_from_credit(c) for c in album.artist_credits],
-        tracks=[_track_brief(t) for t in album.tracks],
-    )
-
-
 @router.post("", response_model=AlbumRead, status_code=status.HTTP_201_CREATED)
 async def create_album(data: AlbumCreate, service: ServiceDep) -> AlbumRead:
     created = await service.create(data.model_dump())
-    return _to_read(await service.get(created.id))
+    return album_to_read(await service.get(created.id))
 
 
 @router.get("/{album_id}", response_model=AlbumRead)
 async def get_album(album_id: UUID, service: ServiceDep) -> AlbumRead:
     album = await service.get(album_id)
-    return _to_read(album)
+    return album_to_read(album)
 
 
 @router.get("/{album_id}/artwork")
@@ -160,7 +134,7 @@ async def list_albums(
             params.artist, limit=params.limit, offset=params.offset
         )
         response.headers["X-Total-Count"] = str(total)
-        return [_to_read(a) for a in albums]
+        return [album_to_read(a) for a in albums]
 
     filters: list = []
     if params.search:
@@ -179,7 +153,7 @@ async def list_albums(
         *filters, order_by=[("title", False), ("id", False)]
     )
     response.headers["X-Total-Count"] = str(total)
-    return [_to_read(a) for a in albums]
+    return [album_to_read(a) for a in albums]
 
 
 @router.patch("/{album_id}", response_model=AlbumRead)
@@ -187,7 +161,7 @@ async def update_album(
     album_id: UUID, data: AlbumUpdate, service: ServiceDep
 ) -> AlbumRead:
     await service.update(data.model_dump(exclude_unset=True), item_id=album_id)
-    return _to_read(await service.get(album_id))
+    return album_to_read(await service.get(album_id))
 
 
 @router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
