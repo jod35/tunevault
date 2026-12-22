@@ -56,17 +56,22 @@ async def stream_track(track_id: UUID, service: ServiceDep):
     music_dir = await resolve_music_dir(service.repository.session)
     if not music_dir:
         raise HTTPException(
-            status_code=400, detail="No music folder configured"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No music folder configured",
         )
 
     path = resolve_inside(track.file_path, music_dir)
     if path is None:
         logger.warning("Refusing to stream track %s outside MUSIC_DIR", track.id)
         raise HTTPException(
-            status_code=403, detail="Track file is outside the music directory"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Track file is outside the music directory",
         )
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="Audio file not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Audio file not found",
+        )
 
     logger.info("Streaming track %s", track.id)
     media_type = MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
@@ -80,19 +85,31 @@ async def get_track_lyrics(track_id: UUID, service: ServiceDep):
     music_dir = await resolve_music_dir(service.repository.session)
     if not music_dir:
         raise HTTPException(
-            status_code=400, detail="No music folder configured"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No music folder configured",
         )
 
     path = resolve_inside(track.file_path, music_dir)
     if path is None:
-        logger.warning("Refusing to read lyrics for track %s outside MUSIC_DIR", track.id)
-        raise HTTPException(status_code=403, detail="Track file is outside the music directory")
+        logger.warning(
+            "Refusing to read lyrics for track %s outside MUSIC_DIR", track.id
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Track file is outside the music directory",
+        )
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="Audio file not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Audio file not found",
+        )
 
     lyrics, synced = extract_lyrics(path)
     if not lyrics:
-        raise HTTPException(status_code=404, detail="No lyrics available for this track")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No lyrics available for this track",
+        )
 
     return LyricsRead(lyrics=lyrics, synced=synced)
 
