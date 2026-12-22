@@ -3,9 +3,15 @@ from email.utils import parsedate_to_datetime
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.filters import CollectionFilter, LimitOffset, SearchFilter
+from advanced_alchemy.filters import (
+    CollectionFilter,
+    LimitOffset,
+    SearchFilter,
+    StatementFilter,
+)
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
+from sqlalchemy import ColumnElement
 
 from src.api.v1 import Album
 from src.core.config import settings
@@ -136,7 +142,7 @@ async def list_albums(
         response.headers["X-Total-Count"] = str(total)
         return [album_to_read(a) for a in albums]
 
-    filters: list = []
+    filters: list[StatementFilter | ColumnElement[bool]] = []
     if params.search:
         filters.append(SearchFilter(
             field_name="title",

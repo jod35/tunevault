@@ -1,8 +1,9 @@
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.filters import LimitOffset, SearchFilter
+from advanced_alchemy.filters import LimitOffset, SearchFilter, StatementFilter
 from fastapi import APIRouter, Depends, Query, Response, status
+from sqlalchemy import ColumnElement
 
 from src.api.v1 import Artist
 from src.db.setup import alchemy
@@ -36,7 +37,7 @@ async def list_artists(
     params: Annotated[ArtistQueryParams, Query()],
     response: Response,
 ) -> list[ArtistRead]:
-    filters: list = []
+    filters: list[StatementFilter | ColumnElement[bool]] = []
     if params.search:
         filters.append(SearchFilter(
             field_name="name",
