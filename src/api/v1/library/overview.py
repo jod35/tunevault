@@ -57,10 +57,13 @@ async def _album_cards(
 
 
 async def _top_genres(session: AsyncSession) -> list[OverviewGenre]:
-    rows = await GenreService(session).list_with_counts()
-    counted = [row for row in rows if row["track_count"] > 0]
-    counted.sort(key=lambda row: (-row["track_count"], row["name"].casefold()))
-    return [OverviewGenre(**row) for row in counted[:TOP_GENRES_LIMIT]]
+    genres = await GenreService(session).list_with_counts()
+    counted = [genre for genre in genres if genre.track_count > 0]
+    counted.sort(key=lambda genre: (-genre.track_count, genre.name.casefold()))
+    return [
+        OverviewGenre(id=genre.id, name=genre.name, track_count=genre.track_count)
+        for genre in counted[:TOP_GENRES_LIMIT]
+    ]
 
 
 async def _playlists(session: AsyncSession) -> list[PlaylistRead]:
