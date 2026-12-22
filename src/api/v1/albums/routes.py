@@ -117,18 +117,28 @@ async def get_album_artwork(album_id: UUID, request: Request, service: ServiceDe
     """Serve the album's embedded artwork file, if it has one."""
     album = await service.get(album_id)
     if not album.artwork_path:
-        raise HTTPException(status_code=404, detail="Artwork not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Artwork not found",
+        )
     path = resolve_inside(album.artwork_path, settings.ARTWORK_DIR)
     if path is None:
         raise HTTPException(
-            status_code=403, detail="Artwork is outside the artwork directory"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Artwork is outside the artwork directory",
         )
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="Artwork not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Artwork not found",
+        )
     try:
         stat_result = path.stat()
     except OSError:
-        raise HTTPException(status_code=404, detail="Artwork not found") from None
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Artwork not found",
+        ) from None
 
     response = FileResponse(
         str(path),
