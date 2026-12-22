@@ -41,12 +41,7 @@ class LibraryFolderUpdate(BaseModel):
     directory: str
 
 
-class LibraryFolderRead(BaseModel):
-    name: str
-    path: str
-
-
-class LibraryFolderRoot(BaseModel):
+class LibraryFolder(BaseModel):
     name: str
     path: str
 
@@ -54,8 +49,8 @@ class LibraryFolderRoot(BaseModel):
 class LibraryFolderListing(BaseModel):
     path: str
     parent: str | None = None
-    directories: list[LibraryFolderRead] = Field(default_factory=list)
-    roots: list[LibraryFolderRoot] = Field(default_factory=list)
+    directories: list[LibraryFolder] = Field(default_factory=list)
+    roots: list[LibraryFolder] = Field(default_factory=list)
 
 
 class LibraryOverviewCounts(BaseModel):

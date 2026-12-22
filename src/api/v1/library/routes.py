@@ -23,9 +23,8 @@ from src.lib.host_fs import (
 from src.lib.importer import ImportResult, run_importer
 
 from .schemas import (
+    LibraryFolder,
     LibraryFolderListing,
-    LibraryFolderRead,
-    LibraryFolderRoot,
     LibraryFolderUpdate,
     LibraryOverview,
     LibraryRefreshRead,
@@ -183,7 +182,7 @@ async def list_library_folders(
             detail=f"Permission denied: {current}",
         ) from exc
 
-    directories: list[LibraryFolderRead] = []
+    directories: list[LibraryFolder] = []
     for entry in entries:
         if entry.name.startswith("."):
             continue
@@ -192,7 +191,7 @@ async def list_library_folders(
         except OSError:
             continue
         if is_dir:
-            directories.append(LibraryFolderRead(name=entry.name, path=str(entry)))
+            directories.append(LibraryFolder(name=entry.name, path=str(entry)))
 
     if allowed is not None and current in allowed:
         parent = None
@@ -200,7 +199,7 @@ async def list_library_folders(
         parent = str(current.parent) if current.parent != current else None
 
     root_entries = (
-        [LibraryFolderRoot(name=root.name, path=str(root.path)) for root in roots]
+        [LibraryFolder(name=root.name, path=str(root.path)) for root in roots]
         if roots
         else []
     )
