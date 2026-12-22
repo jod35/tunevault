@@ -101,19 +101,21 @@ def _to_read(album) -> AlbumRead:
 
 
 @router.post("", response_model=AlbumRead, status_code=status.HTTP_201_CREATED)
-async def create_album(data: AlbumCreate, service: ServiceDep):
+async def create_album(data: AlbumCreate, service: ServiceDep) -> AlbumRead:
     created = await service.create(data.model_dump())
     return _to_read(await service.get(created.id))
 
 
 @router.get("/{album_id}", response_model=AlbumRead)
-async def get_album(album_id: UUID, service: ServiceDep):
+async def get_album(album_id: UUID, service: ServiceDep) -> AlbumRead:
     album = await service.get(album_id)
     return _to_read(album)
 
 
 @router.get("/{album_id}/artwork")
-async def get_album_artwork(album_id: UUID, request: Request, service: ServiceDep):
+async def get_album_artwork(
+    album_id: UUID, request: Request, service: ServiceDep
+) -> Response:
     """Serve the album's embedded artwork file, if it has one."""
     album = await service.get(album_id)
     if not album.artwork_path:
@@ -163,7 +165,7 @@ async def list_albums(
     service: ServiceDep,
     params: Annotated[AlbumQueryParams, Query()],
     response: Response,
-):
+) -> list[AlbumRead]:
     if params.artist:
         albums, total = await service.list_by_artist(
             params.artist, limit=params.limit, offset=params.offset
@@ -192,12 +194,14 @@ async def list_albums(
 
 
 @router.patch("/{album_id}", response_model=AlbumRead)
-async def update_album(album_id: UUID, data: AlbumUpdate, service: ServiceDep):
+async def update_album(
+    album_id: UUID, data: AlbumUpdate, service: ServiceDep
+) -> AlbumRead:
     await service.update(data.model_dump(exclude_unset=True), item_id=album_id)
     return _to_read(await service.get(album_id))
 
 
 @router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_album(album_id: UUID, service: ServiceDep):
+async def delete_album(album_id: UUID, service: ServiceDep) -> Response:
     await service.delete(album_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
