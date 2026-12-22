@@ -106,7 +106,7 @@ class PlaylistRepository(SQLAlchemyAsyncRepository[Playlist]):
         return playlists
 
     async def create_with_tracks(
-        self, name: str, description, track_ids: list
+        self, name: str, description: str | None, track_ids: list[uuid.UUID]
     ) -> Playlist:
         playlist = Playlist(name=name, description=description)
         self.session.add(playlist)
@@ -128,7 +128,9 @@ class PlaylistRepository(SQLAlchemyAsyncRepository[Playlist]):
         await self.session.flush()
         return playlist
 
-    async def add_tracks(self, playlist_id, track_ids: list) -> int:
+    async def add_tracks(
+        self, playlist_id: uuid.UUID, track_ids: list[uuid.UUID]
+    ) -> int:
         """Append tracks, skipping any already in the playlist. Returns count added."""
         existing = await self.list_track_ids(playlist_id)
         position = await self.max_position(playlist_id) + 1
@@ -149,7 +151,9 @@ class PlaylistRepository(SQLAlchemyAsyncRepository[Playlist]):
         await self.session.flush()
         return added
 
-    async def reorder_tracks(self, playlist_id, track_ids: list) -> None:
+    async def reorder_tracks(
+        self, playlist_id: uuid.UUID, track_ids: list[uuid.UUID]
+    ) -> None:
         rows = await self.list_entries(playlist_id)
         by_track = {row.track_id: row for row in rows}
         for position, track_id in enumerate(track_ids):
@@ -158,7 +162,9 @@ class PlaylistRepository(SQLAlchemyAsyncRepository[Playlist]):
                 row.position = position
         await self.session.flush()
 
-    async def remove_track(self, playlist_id, track_id) -> None:
+    async def remove_track(
+        self, playlist_id: uuid.UUID, track_id: uuid.UUID
+    ) -> None:
         await self.session.execute(
             PlaylistTrack.__table__.delete().where(
                 PlaylistTrack.playlist_id == playlist_id,
