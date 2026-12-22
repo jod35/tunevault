@@ -4,6 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from src.api.v1 import Track
@@ -47,14 +48,14 @@ async def _resolve_track_file(track: Track, service: TrackService) -> Path:
             detail="No music folder configured",
         )
 
-    path = resolve_inside(track.file_path, music_dir)
+    path = await run_in_threadpool(resolve_inside, track.file_path, music_dir)
     if path is None:
         logger.warning("Refusing to access track %s outside MUSIC_DIR", track.id)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Track file is outside the music directory",
         )
-    if not path.is_file():
+    if not await run_in_threadpool(path.is_file):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Audio file not found",
@@ -91,7 +92,7 @@ async def get_track_lyrics(track_id: UUID, service: ServiceDep) -> LyricsRead:
     track = await service.get(track_id)
     path = await _resolve_track_file(track, service)
 
-    lyrics, synced = extract_lyrics(path)
+    lyrics, synced = await run_in_threadpool(extract_lyrics, path)
     if not lyrics:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
