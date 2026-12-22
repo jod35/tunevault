@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import FileResponse
 
 from src.api.v1 import Album
+from src.api.v1.schemas import ArtistBrief
 from src.core.config import settings
 from src.db.setup import alchemy
 from src.lib.paths import resolve_inside
@@ -17,7 +18,6 @@ from .schemas import (
     AlbumQueryParams,
     AlbumRead,
     AlbumUpdate,
-    ArtistBrief,
     TrackBrief,
 )
 from .service import _LOAD, AlbumService

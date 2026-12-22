@@ -3,8 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from src.api.v1.albums.schemas import ArtistBrief
 from src.api.v1.playlists.schemas import PlaylistRead
+from src.api.v1.schemas import ArtistBrief
 
 
 class LibraryRefreshRead(BaseModel):

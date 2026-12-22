@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.api.v1.schemas import ArtistBrief
+
 ReleaseType = Literal["album", "ep", "single", "compilation"]
 
 
@@ -29,15 +31,6 @@ class AlbumQueryParams(BaseModel):
     artist: str | None = None
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=20, ge=1, le=100)
-
-
-class ArtistBrief(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    name: str
-    role: str = "primary"
-    position: int = 1
 
 
 class TrackBrief(BaseModel):

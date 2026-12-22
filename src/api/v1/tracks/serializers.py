@@ -1,4 +1,5 @@
-from src.api.v1.tracks.schemas import ArtistBrief, GenreBrief, TrackRead
+from src.api.v1.schemas import ArtistBrief
+from src.api.v1.tracks.schemas import GenreBrief, TrackRead
 
 
 def track_to_read(track) -> TrackRead:

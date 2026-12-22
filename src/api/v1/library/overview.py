@@ -3,11 +3,11 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.v1 import Album, Artist, Genre, Playlist, Track
-from src.api.v1.albums.schemas import ArtistBrief
 from src.api.v1.genres.service import GenreService
 from src.api.v1.playlists.schemas import PlaylistRead
 from src.api.v1.playlists.serializers import playlist_to_read
 from src.api.v1.playlists.service import PlaylistService
+from src.api.v1.schemas import ArtistBrief
 
 from .repository import LibraryOverviewRepository
 from .schemas import (
