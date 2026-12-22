@@ -93,10 +93,6 @@
             <template v-else-if="homeOverview">
                 <header class="home-hero" :style="homeHeroStyle()">
                     <div class="home-hero-copy">
-                        <p class="home-eyebrow">
-                            <lucide-icon name="sparkles" :size="14"></lucide-icon>
-                            Your collection
-                        </p>
                         <h2>[[ greeting() ]]</h2>
                         <p class="home-lede">Here's what's in your vault today.</p>
                         <dl class="home-stats">
@@ -119,14 +115,14 @@
                         </dl>
                         <div class="home-actions">
                             <button
-                                v-if="homeOverview.featured_album"
+                                v-if="homeSlideAlbum"
                                 type="button"
                                 class="primary-btn"
-                                :disabled="playingAlbumId === homeOverview.featured_album.id"
-                                @click="playAlbum(homeOverview.featured_album.id)"
+                                :disabled="playingAlbumId === homeSlideAlbum.id"
+                                @click="playAlbum(homeSlideAlbum.id)"
                             >
                                 <lucide-icon name="play" :size="16"></lucide-icon>
-                                [[ playingAlbumId === homeOverview.featured_album.id ? 'Loading…' : 'Play featured album' ]]
+                                [[ playingAlbumId === homeSlideAlbum.id ? 'Loading…' : 'Play album' ]]
                             </button>
                             <button
                                 v-if="homeOverview.counts.tracks"
@@ -148,19 +144,40 @@
                             </button>
                         </div>
                     </div>
-                    <div v-if="homeOverview.featured_album" class="home-hero-art">
-                        <img
-                            :src="`/albums/${homeOverview.featured_album.id}/artwork`"
-                            alt=""
-                            @error="onArtworkError"
+                    <div v-if="homeSlideAlbum" class="home-hero-art home-hero-slider">
+                        <div class="home-hero-slide-stage">
+                            <transition name="home-slide" mode="out-in">
+                                <div :key="homeSlideAlbum.id" class="home-hero-slide">
+                                    <img
+                                        :src="`/albums/${homeSlideAlbum.id}/artwork`"
+                                        alt=""
+                                        @error="onArtworkError"
+                                    >
+                                    <div class="home-hero-art-meta">
+                                        <strong>[[ homeSlideAlbum.title ]]</strong>
+                                        <span class="muted">
+                                            [[ artistsOf(homeSlideAlbum) || 'Various artists' ]]
+                                        </span>
+                                    </div>
+                                </div>
+                            </transition>
+                        </div>
+                        <div
+                            v-if="homeSlideAlbums.length > 1"
+                            class="home-slider-dots"
+                            role="group"
+                            aria-label="Choose album"
                         >
-                        <div class="home-hero-art-meta">
-                            <span class="home-hero-art-label">Featured album</span>
-                            <strong>[[ homeOverview.featured_album.title ]]</strong>
-                            <span class="muted">
-                                [[ artistsOf(homeOverview.featured_album) || 'Various artists' ]]
-                                · [[ releaseLabel(homeOverview.featured_album) ]]
-                            </span>
+                            <button
+                                v-for="(al, index) in homeSlideAlbums"
+                                :key="al.id"
+                                type="button"
+                                class="home-slider-dot"
+                                :class="{ active: index === homeSlideIndex }"
+                                :aria-label="'Show ' + al.title"
+                                :aria-pressed="index === homeSlideIndex"
+                                @click="setHomeSlide(index)"
+                            ></button>
                         </div>
                     </div>
                 </header>
@@ -186,29 +203,25 @@
                                 <lucide-icon name="arrow-right" :size="14"></lucide-icon>
                             </button>
                         </div>
-                        <div class="home-quick-grid">
-                            <button
+                        <div class="home-shelf">
+                            <div
                                 v-for="al in homeOverview.recent_albums"
                                 :key="al.id"
-                                type="button"
-                                class="home-quick-tile"
+                                class="album-card"
                                 @click="openAlbum(al.id)"
                             >
-                                <span class="home-quick-cover" aria-hidden="true">
-                                    <lucide-icon name="disc-3" :size="18"></lucide-icon>
-                                    <img
-                                        :src="`/albums/${al.id}/artwork`"
-                                        alt=""
-                                        loading="lazy"
-                                        @error="onArtworkError"
-                                    >
-                                </span>
-                                <span class="home-quick-meta">
+                                <img
+                                    class="album-cover"
+                                    :src="`/albums/${al.id}/artwork`"
+                                    alt=""
+                                    loading="lazy"
+                                    @error="evt => evt.target.style.visibility = 'hidden'"
+                                >
+                                <div class="album-meta">
                                     <strong>[[ al.title ]]</strong>
-                                    <span class="muted">[[ artistsOf(al) || 'Various artists' ]]</span>
-                                </span>
-                                <lucide-icon name="chevron-right" :size="16"></lucide-icon>
-                            </button>
+                                    <span class="album-artist">[[ artistsOf(al) || 'Various artists' ]]</span>
+                                </div>
+                            </div>
                         </div>
                     </section>
 
@@ -283,41 +296,9 @@
                                 >
                                 <div class="album-meta">
                                     <strong>[[ al.title ]]</strong>
-                                    <span class="album-artist">[[ artistsOf(al) || 'Various artists' ]]</span>
-                                    <span class="muted">[[ releaseLabel(al) ]] · [[ countLabel(al.track_count, 'track') ]]</span>
+                                    <span class="album-artist">[[ albumByline(al) ]]</span>
                                 </div>
                             </div>
-                        </div>
-                    </section>
-
-                    <section
-                        v-if="homeOverview.top_artists.length"
-                        class="home-section"
-                        aria-labelledby="home-artists-title"
-                    >
-                        <div class="section-head">
-                            <h2 id="home-artists-title" class="section-title">Artists in your vault</h2>
-                            <button type="button" class="home-see-all" @click="goArtists()">
-                                See all
-                                <lucide-icon name="arrow-right" :size="14"></lucide-icon>
-                            </button>
-                        </div>
-                        <div class="home-shelf">
-                            <button
-                                v-for="a in homeOverview.top_artists"
-                                :key="a.id"
-                                type="button"
-                                class="artist-card"
-                                @click="openArtist(a.id)"
-                            >
-                                <span class="artist-avatar" aria-hidden="true">
-                                    <lucide-icon name="user-round" :size="28"></lucide-icon>
-                                </span>
-                                <span class="artist-meta">
-                                    <strong>[[ a.name ]]</strong>
-                                    <span class="muted">[[ countLabel(a.album_count, 'release') ]] · [[ countLabel(a.track_count, 'track') ]]</span>
-                                </span>
-                            </button>
                         </div>
                     </section>
 
@@ -333,16 +314,22 @@
                                 <lucide-icon name="arrow-right" :size="14"></lucide-icon>
                             </button>
                         </div>
-                        <div class="genre-grid">
+                        <div class="home-quick-grid">
                             <button
                                 v-for="g in homeOverview.top_genres"
                                 :key="g.id"
                                 type="button"
-                                class="genre-chip"
+                                class="home-quick-tile"
                                 @click="openGenre(g.name)"
                             >
-                                [[ g.name ]]
-                                <span class="count">[[ g.track_count ]]</span>
+                                <span class="home-quick-cover" aria-hidden="true">
+                                    <lucide-icon name="music-2" :size="18"></lucide-icon>
+                                </span>
+                                <span class="home-quick-meta">
+                                    <strong>[[ g.name ]]</strong>
+                                    <span class="muted">[[ countLabel(g.track_count, 'track') ]]</span>
+                                </span>
+                                <lucide-icon name="chevron-right" :size="16"></lucide-icon>
                             </button>
                         </div>
                     </section>

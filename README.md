@@ -17,9 +17,9 @@ cloud, no uploading your library anywhere.
 ## What you get
 
 - **A home dashboard for your collection** — total tracks, albums, artists and
-  playtime, recently added albums, your playlists, random album picks, top
-  artists and genres, plus one-click buttons to play the featured album or
-  shuffle the whole library.
+  playtime, a rotating random album slider, recently added albums, your
+  playlists, random album picks, and top genres, plus one-click buttons to play
+  an album or shuffle the whole library.
 - **A full music player** — play tracks, albums, artists, genres or playlists;
   build a queue; seek, skip and control volume; see what's playing in the bar
   at the bottom.
@@ -47,7 +47,7 @@ cloud, no uploading your library anywhere.
 
 ![TuneVault Home dashboard](docs/screenshots/home.png)
 
-*Home: a quick overview of your library, recent additions, picks and top artists.*
+*Home: a quick overview of your library, recent additions, picks and top genres.*
 
 ![TuneVault Songs view](docs/screenshots/songs.png)
 

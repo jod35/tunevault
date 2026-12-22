@@ -68,6 +68,9 @@ const LAYOUT_KEY = "tunevault.layout";
 const LAYOUTS = ["list", "cards"];
 const DEFAULT_LAYOUT = "list";
 
+// The home hero rotates through random albums at this interval.
+const HOME_SLIDE_INTERVAL = 2000;
+
 // Card grids share a global columns-per-row preference, remembered across
 // reloads. CSS clamps the count on narrower viewports.
 const CARD_COLUMNS_KEY = "tunevault.cardColumns";
@@ -526,6 +529,8 @@ const app = createApp({
             homeOverview: null,
             homeLoading: false,
             homeError: null,
+            homeSlideIndex: 0,
+            homeSlideTimer: null,
             shufflingAll: false,
             playingAlbumId: null,
             views: {
@@ -623,6 +628,9 @@ const app = createApp({
         this.loadLibrarySettings();
         this.applyRoute();
     },
+    beforeUnmount() {
+        this.stopHomeSlider();
+    },
     computed: {
         queueTracks() {
             if (this.isShuffled && this.shuffleOrder.length) {
@@ -654,6 +662,15 @@ const app = createApp({
             return index === -1
                 ? CARD_COLUMN_OPTIONS.indexOf(DEFAULT_CARD_COLUMNS)
                 : index;
+        },
+        homeSlideAlbums() {
+            return (this.homeOverview && this.homeOverview.slider_albums) || [];
+        },
+        homeSlideAlbum() {
+            if (!this.homeSlideAlbums.length) {
+                return null;
+            }
+            return this.homeSlideAlbums[this.homeSlideIndex % this.homeSlideAlbums.length];
         },
         playlistModalTitle() {
             if (this.playlistModalMode === "save-queue") {
@@ -812,6 +829,7 @@ const app = createApp({
             if (this.playlistModalOpen) {
                 this.closePlaylistModal();
             }
+            this.stopHomeSlider();
             this.view = this.parseHash();
             if (this.view.kind === "welcome") {
                 await this.loadHome();
@@ -868,6 +886,8 @@ const app = createApp({
 
         // ---------- home / overview ----------
         async loadHome() {
+            this.stopHomeSlider();
+            this.homeSlideIndex = 0;
             this.homeLoading = true;
             this.homeError = null;
             try {
@@ -876,11 +896,37 @@ const app = createApp({
                     throw new Error(`request failed (${res.status})`);
                 }
                 this.homeOverview = await res.json();
+                this.startHomeSlider();
             } catch (err) {
                 this.homeError = err.message;
             } finally {
                 this.homeLoading = false;
             }
+        },
+        startHomeSlider() {
+            this.stopHomeSlider();
+            const albums = this.homeSlideAlbums;
+            if (albums.length < 2) {
+                return;
+            }
+            this.homeSlideTimer = setInterval(() => {
+                this.homeSlideIndex =
+                    (this.homeSlideIndex + 1) % albums.length;
+            }, HOME_SLIDE_INTERVAL);
+        },
+        stopHomeSlider() {
+            if (this.homeSlideTimer) {
+                clearInterval(this.homeSlideTimer);
+                this.homeSlideTimer = null;
+            }
+        },
+        setHomeSlide(index) {
+            const albums = this.homeSlideAlbums;
+            if (!albums.length) {
+                return;
+            }
+            this.homeSlideIndex = index % albums.length;
+            this.startHomeSlider();
         },
         greeting() {
             const hour = new Date().getHours();
@@ -902,7 +948,7 @@ const app = createApp({
             return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`;
         },
         homeHeroStyle() {
-            const album = this.homeOverview && this.homeOverview.featured_album;
+            const album = this.homeSlideAlbum;
             return album ? { "--home-art": `url(/albums/${album.id}/artwork)` } : {};
         },
         async shuffleAll() {
@@ -1508,6 +1554,15 @@ const app = createApp({
                 ? "EP"
                 : type.charAt(0).toUpperCase() + type.slice(1);
         },
+        releaseYear(album) {
+            const date = album && album.release_date;
+            return date ? String(date).slice(0, 4) : "";
+        },
+        albumByline(album) {
+            const artist = this.artistsOf(album) || "Various artists";
+            const year = this.releaseYear(album);
+            return year ? `${artist} · ${year}` : artist;
+        },
         isActive(track) {
             return !!(this.currentTrack && track && this.currentTrack.id === track.id);
         },
@@ -1661,9 +1716,11 @@ const app = createApp({
             return `${scanned} — ${created} added, ${updated} updated, ${deleted} removed.`;
         },
         resetLibraryData() {
+            this.stopHomeSlider();
             this.homeOverview = null;
             this.homeLoading = false;
             this.homeError = null;
+            this.homeSlideIndex = 0;
             this.shufflingAll = false;
             this.playingAlbumId = null;
             this.views = {

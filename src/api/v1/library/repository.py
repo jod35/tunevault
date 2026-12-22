@@ -7,10 +7,8 @@ from sqlalchemy.orm import selectinload
 from src.api.v1 import (
     Album,
     AlbumArtist,
-    Artist,
     LibrarySettings,
     Track,
-    TrackArtist,
 )
 
 SETTINGS_ROW_ID = 1
@@ -77,32 +75,3 @@ class LibraryOverviewRepository(SQLAlchemyAsyncRepository[Album]):
             stmt = stmt.where(Album.id.notin_(exclude_ids))
         rows = (await self.session.execute(stmt)).unique().all()
         return [(album, int(count or 0)) for album, count in rows]
-
-    async def top_artists(self, *, limit: int) -> list[tuple[Artist, int, int]]:
-        track_count = (
-            select(func.count(func.distinct(TrackArtist.track_id)))
-            .where(TrackArtist.artist_id == Artist.id)
-            .correlate(Artist)
-            .scalar_subquery()
-        )
-        album_count = (
-            select(func.count(func.distinct(AlbumArtist.album_id)))
-            .where(AlbumArtist.artist_id == Artist.id)
-            .correlate(Artist)
-            .scalar_subquery()
-        )
-        stmt = (
-            select(
-                Artist,
-                track_count.label("track_count"),
-                album_count.label("album_count"),
-            )
-            .where(Artist.id.in_(select(TrackArtist.artist_id)))
-            .order_by(track_count.desc(), Artist.name, Artist.id)
-            .limit(limit)
-        )
-        rows = (await self.session.execute(stmt)).all()
-        return [
-            (artist, int(count or 0), int(albums or 0))
-            for artist, count, albums in rows
-        ]

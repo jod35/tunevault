@@ -31,9 +31,16 @@ async def test_home_renders_template(client):
     assert 'class="home-page"' in response.text
     assert 'class="home-hero"' in response.text
     assert "greeting()" in response.text
+    assert "Your collection" not in response.text
     assert "homeOverview.counts.tracks" in response.text
     assert "formatLibraryDuration(homeOverview.counts.total_duration)" in response.text
-    assert "playAlbum(homeOverview.featured_album.id)" in response.text
+    assert "playAlbum(homeSlideAlbum.id)" in response.text
+    assert "Featured album" not in response.text
+    assert 'class="home-hero-art home-hero-slider"' in response.text
+    assert 'class="home-slider-dots"' in response.text
+    assert 'class="home-slider-dot"' in response.text
+    assert 'name="home-slide"' in response.text
+    assert "setHomeSlide(index)" in response.text
     assert "shuffleAll()" in response.text
     assert 'class="home-quick-grid"' in response.text
     assert 'class="home-shelf"' in response.text
@@ -42,10 +49,34 @@ async def test_home_renders_template(client):
     assert "Recently added" in response.text
     assert "Your playlists" in response.text
     assert "Album picks" in response.text
-    assert "Artists in your vault" in response.text
+    assert "Artists in your vault" not in response.text
+    assert "homeOverview.top_artists" not in response.text
     assert "Browse genres" in response.text
     assert "Your vault is empty" in response.text
     assert "Choose music folder" in response.text
+
+    recent_section = response.text.split('aria-labelledby="home-recent-title"')[1].split(
+        "</section>"
+    )[0]
+    assert 'class="home-shelf"' in recent_section
+    assert 'class="album-card"' in recent_section
+    assert 'class="home-quick-tile"' not in recent_section
+
+    picks_section = response.text.split('aria-labelledby="home-picks-title"')[1].split(
+        "</section>"
+    )[0]
+    assert 'class="home-shelf"' in picks_section
+    assert "albumByline(al)" in picks_section
+    assert "releaseLabel(al)" not in picks_section
+    assert "countLabel(al.track_count" not in picks_section
+
+    genres_section = response.text.split('aria-labelledby="home-genres-title"')[1].split(
+        "</section>"
+    )[0]
+    assert 'class="home-quick-grid"' in genres_section
+    assert 'class="home-quick-tile"' in genres_section
+    assert 'class="genre-chip"' not in genres_section
+    assert "countLabel(g.track_count, 'track')" in genres_section
     assert "goSongs()" in response.text
     assert ":class=\"{ active: view.kind === 'songs' }\"" in response.text
     assert "v-if=\"view.kind === 'welcome'\"" in response.text
@@ -78,8 +109,8 @@ async def test_home_renders_template(client):
     assert 'class="queue-playing"' in response.text
     assert 'class="player-cover"' in response.text
     # Lyric modal + player + queue + 6 track lists + playlist header cover,
-    # plus the playlist card, home hero, quick tiles, and home playlist cards.
-    assert response.text.count('@error="onArtworkError"') == 13
+    # plus the playlist card, home hero slider, and home playlist cards.
+    assert response.text.count('@error="onArtworkError"') == 12
     # Clickable player opens the lyric modal.
     assert 'class="p-now"' in response.text
     assert "openLyrics()" in response.text
@@ -203,8 +234,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=12" in response.text
-    assert "/static/app.js?v=10" in response.text
+    assert "/static/styles.css?v=13" in response.text
+    assert "/static/app.js?v=11" in response.text
     # Tables use .data-grid, not .grid, which would collide with Tailwind's
     # display:grid utility and break table layout.
     assert 'class="data-grid"' in response.text
@@ -272,11 +303,23 @@ async def test_app_js_has_home_helpers(client):
     assert "homeOverview: null" in body
     assert "homeLoading: false" in body
     assert "homeError: null" in body
+    assert "homeSlideIndex: 0," in body
+    assert "homeSlideTimer: null," in body
     assert "shufflingAll: false" in body
+    assert "const HOME_SLIDE_INTERVAL = 2000;" in body
     assert "loadHome() {" in body
+    assert "startHomeSlider() {" in body
+    assert "stopHomeSlider() {" in body
+    assert "setHomeSlide(index) {" in body
+    assert "homeSlideAlbums() {" in body
+    assert "homeSlideAlbum() {" in body
     assert "greeting() {" in body
     assert "formatLibraryDuration(seconds) {" in body
     assert "homeHeroStyle() {" in body
+    assert "releaseYear(album) {" in body
+    assert "albumByline(album) {" in body
+    assert "featured_album" not in body
+    assert "top_artists" not in body
     assert "shuffleAll() {" in body
     assert "fetchAlbum(id) {" in body
     assert "playAlbum(id) {" in body
@@ -460,6 +503,9 @@ async def test_theme_styles_are_built(client):
     assert ".home-quick-grid" in body
     assert ".home-shelf" in body
     assert ".home-see-all" in body
+    assert ".home-slider-dots" in body
+    assert ".home-slider-dot" in body
+    assert ".home-slide-enter-active" in body
     # Card grids use one global columns variable controlled by the slider.
     assert "--tv-grid-columns" in body
     assert "data-card-columns" in body

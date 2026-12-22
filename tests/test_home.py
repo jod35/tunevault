@@ -43,12 +43,13 @@ async def test_library_overview_empty(client):
         "playlists": 0,
         "total_duration": 0.0,
     }
-    assert body["featured_album"] is None
+    assert body["slider_albums"] == []
     assert body["recent_albums"] == []
     assert body["album_picks"] == []
-    assert body["top_artists"] == []
     assert body["top_genres"] == []
     assert body["playlists"] == []
+    assert "featured_album" not in body
+    assert "top_artists" not in body
 
 
 @pytest.mark.asyncio
@@ -88,19 +89,15 @@ async def test_library_overview_populated(client, session):
     assert albums_by_title["25"]["track_count"] == 2
     assert albums_by_title["25"]["release_type"] == "album"
     assert [a["name"] for a in albums_by_title["25"]["artists"]] == ["Adele"]
-    # The featured album is the newest recent album.
-    assert body["featured_album"] == body["recent_albums"][0]
+    # The hero slider contains random playable albums.
+    slider_by_title = {album["title"]: album for album in body["slider_albums"]}
+    assert set(slider_by_title) == {"25", "Views"}
+    assert slider_by_title["25"]["track_count"] == 2
+    assert [a["name"] for a in slider_by_title["25"]["artists"]] == ["Adele"]
     # Both albums are recent, so there are no separate picks yet.
     assert body["album_picks"] == []
-
-    assert body["top_artists"][0] == {
-        "id": body["top_artists"][0]["id"],
-        "name": "Adele",
-        "track_count": 2,
-        "album_count": 1,
-    }
-    assert body["top_artists"][1]["name"] == "Drake"
-    assert body["top_artists"][1]["track_count"] == 1
+    assert "featured_album" not in body
+    assert "top_artists" not in body
 
     assert [(g["name"], g["track_count"]) for g in body["top_genres"]] == [
         ("Pop", 2),
@@ -138,12 +135,14 @@ async def test_library_overview_album_picks_use_older_albums(client, session):
 
     recent_ids = {album["id"] for album in body["recent_albums"]}
     pick_ids = {album["id"] for album in body["album_picks"]}
+    slider_ids = {album["id"] for album in body["slider_albums"]}
     assert len(recent_ids) == 8
     assert len(pick_ids) == 1
     assert recent_ids.isdisjoint(pick_ids)
+    assert len(slider_ids) == 8
+    assert slider_ids.issubset(recent_ids | pick_ids)
     assert body["counts"]["albums"] == 9
     assert body["counts"]["tracks"] == 9
-    assert body["featured_album"]["id"] in recent_ids
-    assert body["featured_album"]["track_count"] == 1
-    assert len(body["top_artists"]) == 8
+    assert "featured_album" not in body
+    assert "top_artists" not in body
     assert len(body["top_genres"]) == 0
