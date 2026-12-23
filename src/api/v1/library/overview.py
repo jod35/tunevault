@@ -3,11 +3,11 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.v1 import Album, Artist, Genre, Playlist, Track
-from src.api.v1.albums.schemas import ArtistBrief
 from src.api.v1.genres.service import GenreService
 from src.api.v1.playlists.schemas import PlaylistRead
 from src.api.v1.playlists.serializers import playlist_to_read
 from src.api.v1.playlists.service import PlaylistService
+from src.api.v1.serializers import artist_brief_from_credit
 
 from .repository import LibraryOverviewRepository
 from .schemas import (
@@ -32,12 +32,7 @@ def _album_card(album: Album, track_count: int) -> OverviewAlbum:
         release_date=album.release_date,
         track_count=track_count,
         artists=[
-            ArtistBrief(
-                id=credit.artist_id,
-                name=credit.artist.name,
-                role=credit.role,
-                position=credit.position,
-            )
+            artist_brief_from_credit(credit)
             for credit in album.artist_credits
         ],
     )
@@ -57,10 +52,13 @@ async def _album_cards(
 
 
 async def _top_genres(session: AsyncSession) -> list[OverviewGenre]:
-    rows = await GenreService(session).list_with_counts()
-    counted = [row for row in rows if row["track_count"] > 0]
-    counted.sort(key=lambda row: (-row["track_count"], row["name"].casefold()))
-    return [OverviewGenre(**row) for row in counted[:TOP_GENRES_LIMIT]]
+    genres = await GenreService(session).list_with_counts()
+    counted = [genre for genre in genres if genre.track_count > 0]
+    counted.sort(key=lambda genre: (-genre.track_count, genre.name.casefold()))
+    return [
+        OverviewGenre(id=genre.id, name=genre.name, track_count=genre.track_count)
+        for genre in counted[:TOP_GENRES_LIMIT]
+    ]
 
 
 async def _playlists(session: AsyncSession) -> list[PlaylistRead]:

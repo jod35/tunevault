@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.v1.library.overview import build_library_overview
@@ -23,9 +24,8 @@ from src.lib.host_fs import (
 from src.lib.importer import ImportResult, run_importer
 
 from .schemas import (
+    LibraryFolder,
     LibraryFolderListing,
-    LibraryFolderRead,
-    LibraryFolderRoot,
     LibraryFolderUpdate,
     LibraryOverview,
     LibraryRefreshRead,
@@ -45,10 +45,14 @@ LibrarySessionDep = Annotated[AsyncSession, Depends(library_session)]
 
 async def _active_allowed_roots(session: AsyncSession) -> list[Path] | None:
     active, _source = await resolve_music_dir_with_source(session)
-    return allowed_roots(active)
+    return await run_in_threadpool(allowed_roots, active)
 
 
-def _resolve_directory_or_400(
+def _resolve_path(raw: str) -> Path:
+    return Path(raw).expanduser().resolve()
+
+
+async def _resolve_directory_or_400(
     directory: str, allowed: list[Path] | None = None
 ) -> Path:
     raw = directory.strip()
@@ -58,7 +62,7 @@ def _resolve_directory_or_400(
             detail="Music directory cannot be empty.",
         )
     try:
-        path = Path(raw).expanduser().resolve()
+        path = await run_in_threadpool(_resolve_path, raw)
     except (OSError, RuntimeError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -69,7 +73,7 @@ def _resolve_directory_or_400(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Music directory is outside the available folders.",
         )
-    if not path.is_dir():
+    if not await run_in_threadpool(path.is_dir):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Music directory not found: {path}",
@@ -77,13 +81,16 @@ def _resolve_directory_or_400(
     return path
 
 
-def _settings_response(
+async def _settings_response(
     directory: str | None, source: str | None
 ) -> LibrarySettingsRead:
+    exists = False
+    if directory:
+        exists = await run_in_threadpool(Path(directory).is_dir)
     return LibrarySettingsRead(
         music_dir=directory,
         source=source,
-        exists=bool(directory and Path(directory).is_dir()),
+        exists=exists,
     )
 
 
@@ -93,7 +100,7 @@ async def _run_refresh(
     allowed: list[Path] | None = None,
     replace: bool = False,
 ) -> ImportResult:
-    root = _resolve_directory_or_400(directory, allowed)
+    root = await _resolve_directory_or_400(directory, allowed)
     return await run_importer(directory=str(root), replace=replace)
 
 
@@ -109,7 +116,7 @@ async def get_library_settings(
 ) -> LibrarySettingsRead:
     """Return the active music folder and whether it was saved or from env."""
     directory, source = await resolve_music_dir_with_source(session)
-    return _settings_response(directory, source)
+    return await _settings_response(directory, source)
 
 
 @router.put("/settings", response_model=LibrarySettingsRead)
@@ -119,10 +126,64 @@ async def update_library_settings(
 ) -> LibrarySettingsRead:
     """Persist a music folder chosen from the web UI."""
     allowed = await _active_allowed_roots(session)
-    path = _resolve_directory_or_400(data.directory, allowed)
+    path = await _resolve_directory_or_400(data.directory, allowed)
     saved = await save_music_dir(session, str(path))
     await session.commit()
-    return _settings_response(saved, "saved")
+    return await _settings_response(saved, "saved")
+
+
+def _default_folder(
+    active: str | None,
+    source: str | None,
+    allowed: list[Path] | None,
+    host_root: Path | None,
+) -> Path:
+    if active and Path(active).is_dir():
+        active_path = Path(active).expanduser().resolve()
+        if is_allowed(active_path, allowed) and (
+            host_root is None
+            or source == "saved"
+            or is_within(active_path, host_root)
+        ):
+            return active_path
+    if host_root is not None:
+        return host_root
+    return Path.home().resolve()
+
+
+def _ensure_folder(current: Path) -> None:
+    if not current.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Folder not found: {current}",
+        )
+    if not current.is_dir():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Not a folder: {current}",
+        )
+
+
+def _list_directories(current: Path) -> list[LibraryFolder]:
+    try:
+        entries = sorted(current.iterdir(), key=lambda entry: entry.name.casefold())
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Permission denied: {current}",
+        ) from exc
+
+    directories: list[LibraryFolder] = []
+    for entry in entries:
+        if entry.name.startswith("."):
+            continue
+        try:
+            is_dir = entry.is_dir()
+        except OSError:
+            continue
+        if is_dir:
+            directories.append(LibraryFolder(name=entry.name, path=str(entry)))
+    return directories
 
 
 @router.get("/folders", response_model=LibraryFolderListing)
@@ -132,13 +193,13 @@ async def list_library_folders(
 ) -> LibraryFolderListing:
     """List subdirectories available to the folder picker modal."""
     active, _source = await resolve_music_dir_with_source(session)
-    roots = available_roots(active)
-    allowed = allowed_roots(active)
-    host_root = configured_host_root()
+    roots = await run_in_threadpool(available_roots, active)
+    allowed = await run_in_threadpool(allowed_roots, active)
+    host_root = await run_in_threadpool(configured_host_root)
 
     if path is not None and path.strip():
         try:
-            current = Path(path).expanduser().resolve()
+            current = await run_in_threadpool(_resolve_path, path)
         except (OSError, RuntimeError) as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -150,49 +211,12 @@ async def list_library_folders(
                 detail="Folder is outside the available folders.",
             )
     else:
-        current = None
-        if active and Path(active).is_dir():
-            active_path = Path(active).expanduser().resolve()
-            if is_allowed(active_path, allowed) and (
-                host_root is None
-                or _source == "saved"
-                or is_within(active_path, host_root)
-            ):
-                current = active_path
-        if current is None:
-            if host_root is not None:
-                current = host_root
-            else:
-                current = Path.home().resolve()
-
-    if not current.exists():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Folder not found: {current}",
+        current = await run_in_threadpool(
+            _default_folder, active, _source, allowed, host_root
         )
-    if not current.is_dir():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Not a folder: {current}",
-        )
-    try:
-        entries = sorted(current.iterdir(), key=lambda entry: entry.name.casefold())
-    except PermissionError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Permission denied: {current}",
-        ) from exc
 
-    directories: list[LibraryFolderRead] = []
-    for entry in entries:
-        if entry.name.startswith("."):
-            continue
-        try:
-            is_dir = entry.is_dir()
-        except OSError:
-            continue
-        if is_dir:
-            directories.append(LibraryFolderRead(name=entry.name, path=str(entry)))
+    await run_in_threadpool(_ensure_folder, current)
+    directories = await run_in_threadpool(_list_directories, current)
 
     if allowed is not None and current in allowed:
         parent = None
@@ -200,7 +224,7 @@ async def list_library_folders(
         parent = str(current.parent) if current.parent != current else None
 
     root_entries = (
-        [LibraryFolderRoot(name=root.name, path=str(root.path)) for root in roots]
+        [LibraryFolder(name=root.name, path=str(root.path)) for root in roots]
         if roots
         else []
     )
@@ -231,8 +255,8 @@ async def refresh_library(
     async with _refresh_lock:
         allowed = await _active_allowed_roots(session)
         if payload is not None and payload.directory is not None:
-            path = _resolve_directory_or_400(payload.directory, allowed)
-            normalized = normalize_music_dir(str(path))
+            path = await _resolve_directory_or_400(payload.directory, allowed)
+            normalized = await run_in_threadpool(normalize_music_dir, str(path))
             previous, _source = await resolve_music_dir_with_source(session)
             saved = await save_music_dir(session, normalized)
             await session.commit()

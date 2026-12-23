@@ -1,10 +1,10 @@
 from datetime import date
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from src.api.v1.albums.schemas import ArtistBrief
 from src.api.v1.playlists.schemas import PlaylistRead
+from src.api.v1.schemas import ArtistBrief
 
 
 class LibraryRefreshRead(BaseModel):
@@ -41,12 +41,7 @@ class LibraryFolderUpdate(BaseModel):
     directory: str
 
 
-class LibraryFolderRead(BaseModel):
-    name: str
-    path: str
-
-
-class LibraryFolderRoot(BaseModel):
+class LibraryFolder(BaseModel):
     name: str
     path: str
 
@@ -54,8 +49,8 @@ class LibraryFolderRoot(BaseModel):
 class LibraryFolderListing(BaseModel):
     path: str
     parent: str | None = None
-    directories: list[LibraryFolderRead] = []
-    roots: list[LibraryFolderRoot] = []
+    directories: list[LibraryFolder] = Field(default_factory=list)
+    roots: list[LibraryFolder] = Field(default_factory=list)
 
 
 class LibraryOverviewCounts(BaseModel):
@@ -77,7 +72,7 @@ class OverviewAlbum(BaseModel):
     release_type: str
     release_date: date | None = None
     track_count: int = 0
-    artists: list[ArtistBrief] = []
+    artists: list[ArtistBrief] = Field(default_factory=list)
 
 
 class OverviewGenre(BaseModel):
@@ -92,8 +87,8 @@ class LibraryOverview(BaseModel):
     """Everything the home page needs in one request."""
 
     counts: LibraryOverviewCounts
-    slider_albums: list[OverviewAlbum] = []
-    recent_albums: list[OverviewAlbum] = []
-    album_picks: list[OverviewAlbum] = []
-    top_genres: list[OverviewGenre] = []
-    playlists: list[PlaylistRead] = []
+    slider_albums: list[OverviewAlbum] = Field(default_factory=list)
+    recent_albums: list[OverviewAlbum] = Field(default_factory=list)
+    album_picks: list[OverviewAlbum] = Field(default_factory=list)
+    top_genres: list[OverviewGenre] = Field(default_factory=list)
+    playlists: list[PlaylistRead] = Field(default_factory=list)
