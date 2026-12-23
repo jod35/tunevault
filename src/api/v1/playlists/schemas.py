@@ -10,7 +10,7 @@ class PlaylistCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     description: str | None = None
     # Ordered list of track ids that make up the initial playlist.
-    track_ids: list[UUID] = []
+    track_ids: list[UUID] = Field(default_factory=list)
 
 
 class PlaylistUpdate(BaseModel):
@@ -32,11 +32,11 @@ class PlaylistRead(BaseModel):
 
 
 class PlaylistDetail(PlaylistRead):
-    tracks: list[TrackRead] = []
+    tracks: list[TrackRead] = Field(default_factory=list)
 
 
 class PlaylistAddTracks(BaseModel):
-    track_ids: list[UUID] = []
+    track_ids: list[UUID] = Field(default_factory=list)
 
 
 class PlaylistReorder(BaseModel):

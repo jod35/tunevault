@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.api.v1.schemas import ArtistBrief
+
 
 class TrackCreate(BaseModel):
     album_id: UUID | None = None
@@ -45,15 +47,6 @@ class AlbumBrief(BaseModel):
     release_type: str
 
 
-class ArtistBrief(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    name: str
-    role: str = "primary"
-    position: int = 1
-
-
 class GenreBrief(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -82,5 +75,5 @@ class TrackRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     album: AlbumBrief | None = None
-    artists: list[ArtistBrief] = []
-    genres: list[GenreBrief] = []
+    artists: list[ArtistBrief] = Field(default_factory=list)
+    genres: list[GenreBrief] = Field(default_factory=list)
