@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.core.config import settings
+from src.lib.paths import is_within, resolve_path
 
 
 @dataclass(frozen=True)
@@ -26,13 +27,9 @@ def configured_host_root() -> Path | None:
     if not raw:
         return None
     try:
-        return Path(raw).expanduser().resolve()
+        return resolve_path(raw)
     except (OSError, RuntimeError):
         return None
-
-
-def is_within(path: Path, root: Path) -> bool:
-    return path.is_relative_to(root)
 
 
 def available_roots(active: str | None) -> list[FolderRoot] | None:
@@ -49,7 +46,7 @@ def available_roots(active: str | None) -> list[FolderRoot] | None:
     roots = [FolderRoot(name="Home", path=host_root)]
     if active:
         try:
-            active_path = Path(active).expanduser().resolve()
+            active_path = resolve_path(active)
         except (OSError, RuntimeError):
             active_path = None
         if (

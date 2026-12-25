@@ -4,6 +4,7 @@ from advanced_alchemy.extensions.fastapi import (
     AsyncSessionConfig,
     SQLAlchemyAsyncConfig,
 )
+from sqlalchemy import func, select
 
 # Import the models so their metadata is registered with advanced_alchemy.
 from src.api.v1 import (  # noqa: F401
@@ -43,6 +44,14 @@ async def session_factory(config):
 async def session(session_factory):
     async with session_factory() as db_session:
         yield db_session
+
+
+@pytest_asyncio.fixture
+async def count_rows(session):
+    async def _count(model):
+        return await session.scalar(select(func.count()).select_from(model))
+
+    return _count
 
 
 @pytest_asyncio.fixture
