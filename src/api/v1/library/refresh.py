@@ -15,6 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from src.db.setup import sqlal_config
 from src.lib.host_fs import allowed_roots, is_allowed
 from src.lib.importer import ImportResult, run_importer
+from src.lib.paths import resolve_path
 
 from .events import (
     new_refresh_id,
@@ -51,17 +52,13 @@ class InvalidMusicDirectory(Exception):
         self.status_code = status_code
 
 
-def _resolve_path(raw: str) -> Path:
-    return Path(raw).expanduser().resolve()
-
-
 async def resolve_directory(directory: str, allowed: list[Path] | None = None) -> Path:
     """Resolve ``directory`` and validate it, raising ``InvalidMusicDirectory``."""
     raw = directory.strip()
     if not raw:
         raise InvalidMusicDirectory("Music directory cannot be empty.")
     try:
-        path = await run_in_threadpool(_resolve_path, raw)
+        path = await run_in_threadpool(resolve_path, raw)
     except (OSError, RuntimeError) as exc:
         raise InvalidMusicDirectory(f"Invalid music directory: {raw}") from exc
     if not is_allowed(path, allowed):

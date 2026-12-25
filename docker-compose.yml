@@ -13,10 +13,10 @@ services:
       DB_URL: sqlite+aiosqlite:////data/project.db
       ARTWORK_DIR: /data/artwork
       MUSIC_DIR: /music
-      HOST_ROOT: ${TUNOVAULT_HOST_HOME:-${HOME}}
+      HOST_ROOT: ${TUNOVAULT_HOST_HOME:-${HOME:-${USERPROFILE}}}
     volumes:
       - ./data:/data
       - ${TUNOVAULT_MUSIC_DIR:-./music}:/music:ro
       # Host home mounted read-only at the same path so the web UI's folder
       # picker can browse and import local folders directly.
-      - ${TUNOVAULT_HOST_HOME:-${HOME}}:${TUNOVAULT_HOST_HOME:-${HOME}}:ro
+      - ${TUNOVAULT_HOST_HOME:-${HOME:-${USERPROFILE}}}:${TUNOVAULT_HOST_HOME:-${HOME:-${USERPROFILE}}}:ro

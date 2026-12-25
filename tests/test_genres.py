@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from src.api.v1 import Genre, TrackGenre
 from src.lib.importer import import_metadata
@@ -23,23 +23,19 @@ GENRE_COLLECTION = [
 ]
 
 
-async def _count(session, model):
-    return await session.scalar(select(func.count()).select_from(model))
-
-
 @pytest.mark.asyncio
-async def test_import_populates_genres(session):
+async def test_import_populates_genres(session, count_rows):
     result = await import_metadata(GENRE_COLLECTION, session, commit=True)
 
     assert result.genres_created == 2
-    assert await _count(session, Genre) == 2
-    assert await _count(session, TrackGenre) == 3
+    assert await count_rows(Genre) == 2
+    assert await count_rows(TrackGenre) == 3
 
     # Re-import is idempotent — no new genres or associations.
     second = await import_metadata(GENRE_COLLECTION, session, commit=True)
     assert second.genres_created == 0
-    assert await _count(session, Genre) == 2
-    assert await _count(session, TrackGenre) == 3
+    assert await count_rows(Genre) == 2
+    assert await count_rows(TrackGenre) == 3
 
 
 @pytest.mark.asyncio
@@ -67,7 +63,7 @@ async def test_filter_tracks_by_genre(client, session):
 
 
 @pytest.mark.asyncio
-async def test_combined_genre_tag_splits_into_multiple_genres(session):
+async def test_combined_genre_tag_splits_into_multiple_genres(session, count_rows):
     collection = [
         {
             "artist": "Adele",
@@ -81,14 +77,14 @@ async def test_combined_genre_tag_splits_into_multiple_genres(session):
     result = await import_metadata(collection, session, commit=True)
 
     assert result.genres_created == 2
-    assert await _count(session, Genre) == 2
-    assert await _count(session, TrackGenre) == 2
+    assert await count_rows(Genre) == 2
+    assert await count_rows(TrackGenre) == 2
     names = sorted(g.name for g in (await session.scalars(select(Genre))).all())
     assert names == ["Pop", "Soul"]
 
 
 @pytest.mark.asyncio
-async def test_genre_tag_list_imports_all_genres(session):
+async def test_genre_tag_list_imports_all_genres(session, count_rows):
     collection = [
         {
             "artist": "Adele",
@@ -102,11 +98,11 @@ async def test_genre_tag_list_imports_all_genres(session):
     result = await import_metadata(collection, session, commit=True)
 
     assert result.genres_created == 3
-    assert await _count(session, TrackGenre) == 3
+    assert await count_rows(TrackGenre) == 3
 
 
 @pytest.mark.asyncio
-async def test_reimport_reconciles_genres_and_removes_orphans(session):
+async def test_reimport_reconciles_genres_and_removes_orphans(session, count_rows):
     first = [
         {
             "artist": "Adele",
@@ -149,7 +145,7 @@ async def test_reimport_reconciles_genres_and_removes_orphans(session):
     assert result.associations_created == 1
     names = sorted(g.name for g in (await session.scalars(select(Genre))).all())
     assert names == ["Pop", "Rock"]
-    assert await _count(session, TrackGenre) == 3
+    assert await count_rows(TrackGenre) == 3
 
 
 @pytest.mark.asyncio

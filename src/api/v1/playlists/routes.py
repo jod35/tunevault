@@ -3,8 +3,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
 
-from src.api.v1 import Playlist, Track
-from src.api.v1.tracks.serializers import track_to_read
 from src.db.setup import alchemy
 
 from .schemas import (
@@ -17,6 +15,7 @@ from .schemas import (
 )
 from .serializers import playlist_to_read
 from .service import _LOAD, PlaylistService
+from .utils import to_playlist_detail
 
 playlist_service = alchemy.provide_service(PlaylistService, load=list(_LOAD))
 
@@ -24,26 +23,11 @@ router = APIRouter(prefix="/playlists", tags=["playlists"])
 
 ServiceDep = Annotated[PlaylistService, Depends(playlist_service)]
 
-_to_read = playlist_to_read
-
-
-def _to_detail(playlist: Playlist, tracks: list[Track]) -> PlaylistDetail:
-    return PlaylistDetail(
-        id=playlist.id,
-        name=playlist.name,
-        description=playlist.description,
-        created_at=playlist.created_at,
-        updated_at=playlist.updated_at,
-        track_count=len(tracks),
-        cover_album_id=tracks[0].album_id if tracks else None,
-        tracks=[track_to_read(t) for t in tracks],
-    )
-
 
 @router.get("", response_model=list[PlaylistRead])
 async def list_playlists(service: ServiceDep) -> list[PlaylistRead]:
     playlists = await service.list_with_counts()
-    return [_to_read(p) for p in playlists]
+    return [playlist_to_read(p) for p in playlists]
 
 
 @router.post("", response_model=PlaylistDetail, status_code=status.HTTP_201_CREATED)
@@ -54,14 +38,14 @@ async def create_playlist(
         data.name, data.description, list(data.track_ids)
     )
     tracks = await service.ordered_tracks(playlist)
-    return _to_detail(playlist, tracks)
+    return to_playlist_detail(playlist, tracks)
 
 
 @router.get("/{playlist_id}", response_model=PlaylistDetail)
 async def get_playlist(playlist_id: UUID, service: ServiceDep) -> PlaylistDetail:
     playlist = await service.get(playlist_id)
     tracks = await service.ordered_tracks(playlist)
-    return _to_detail(playlist, tracks)
+    return to_playlist_detail(playlist, tracks)
 
 
 @router.patch("/{playlist_id}", response_model=PlaylistRead)
@@ -71,7 +55,7 @@ async def update_playlist(
     updated = await service.update(
         data.model_dump(exclude_unset=True, exclude_none=True), item_id=playlist_id
     )
-    return _to_read(updated)
+    return playlist_to_read(updated)
 
 
 @router.delete("/{playlist_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -87,7 +71,7 @@ async def add_playlist_tracks(
     await service.get(playlist_id)
     await service.add_tracks(playlist_id, list(data.track_ids))
     count = await service.count_tracks(playlist_id)
-    return _to_read(await service.get(playlist_id), count=count)
+    return playlist_to_read(await service.get(playlist_id), count=count)
 
 
 @router.put("/{playlist_id}/tracks", response_model=PlaylistRead)
@@ -97,7 +81,7 @@ async def reorder_playlist_tracks(
     await service.get(playlist_id)
     await service.reorder_tracks(playlist_id, list(data.track_ids))
     count = await service.count_tracks(playlist_id)
-    return _to_read(await service.get(playlist_id), count=count)
+    return playlist_to_read(await service.get(playlist_id), count=count)
 
 
 @router.delete(

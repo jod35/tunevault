@@ -142,7 +142,7 @@ Handy environment variables:
 - `TUNOVAULT_MUSIC_DIR` — host folder mounted at `/music` in the container
   (default: `./music`).
 - `TUNOVAULT_HOST_HOME` — host folder exposed to the web UI folder picker
-  (default: `$HOME`).
+  (default: `$HOME`, then `%USERPROFILE%`).
 - `TUNOVAULT_PORT` — port to serve on, bound to `127.0.0.1` only
   (default: `8000`).
 
