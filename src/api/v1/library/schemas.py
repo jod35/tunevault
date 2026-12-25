@@ -10,6 +10,9 @@ from src.api.v1.schemas import ArtistBrief
 class LibraryRefreshRead(BaseModel):
     """Summary of a music library refresh."""
 
+    # Identifies the SSE event published for this refresh, so the tab that
+    # triggered it can ignore its own library-refreshed event.
+    refresh_id: str | None = None
     tracks_scanned: int = 0
     artists_created: int = 0
     albums_created: int = 0

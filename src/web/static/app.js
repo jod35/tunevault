@@ -55,6 +55,7 @@ const API = {
     genres: "/genres",
     playlists: "/playlists",
     overview: "/library/overview",
+    events: "/library/events",
 };
 
 // Page-size choices for paginated lists; 100 is the API's maximum limit.
@@ -579,6 +580,12 @@ const app = createApp({
             refreshing: false,
             refreshResult: null,
             refreshError: null,
+            libraryEvents: null,
+            handledRefreshIds: [],
+            libraryRefreshing: false,
+            libraryRefreshFlash: false,
+            libraryRefreshTimeout: null,
+            libraryRefreshFlashTimer: null,
             musicDir: null,
             librarySettingsSource: null,
             librarySettingsExists: false,
@@ -626,10 +633,14 @@ const app = createApp({
             }
         });
         this.loadLibrarySettings();
+        this.connectLibraryEvents();
         this.applyRoute();
     },
     beforeUnmount() {
         this.stopHomeSlider();
+        this.disconnectLibraryEvents();
+        this.clearLibraryRefreshing();
+        this.clearLibraryRefreshFlash();
     },
     computed: {
         queueTracks() {
@@ -1686,6 +1697,7 @@ const app = createApp({
                 }
                 const result = await res.json();
                 this.refreshResult = result;
+                this.rememberRefreshId(result.refresh_id);
                 if (directory) {
                     await this.loadLibrarySettings();
                     this.folderPickerOpen = false;
@@ -1693,6 +1705,7 @@ const app = createApp({
                 this.resetLibraryData();
                 const summary = this.refreshSummary(result);
                 this.showToast(summary);
+                this.flashLibraryRefreshDone();
                 await this.applyRoute();
             } catch (err) {
                 this.refreshResult = null;
@@ -1702,7 +1715,120 @@ const app = createApp({
                 }
             } finally {
                 this.refreshing = false;
+                this.clearLibraryRefreshing();
             }
+        },
+        // ---------- live library events (SSE) ----------
+        connectLibraryEvents() {
+            if (typeof EventSource === "undefined") {
+                return;
+            }
+            if (this.libraryEvents) {
+                return;
+            }
+            this.libraryEvents = new EventSource(API.events);
+            const handle = (event, fn) => {
+                let payload;
+                try {
+                    payload = JSON.parse(event.data);
+                } catch (err) {
+                    console.error("[TuneVault] Bad library event:", err);
+                    return;
+                }
+                fn(payload);
+            };
+            this.libraryEvents.addEventListener("library-refresh-started", (event) =>
+                handle(event, (payload) => this.onLibraryRefreshStarted(payload))
+            );
+            this.libraryEvents.addEventListener("library-refresh-failed", (event) =>
+                handle(event, (payload) => this.onLibraryRefreshFailed(payload))
+            );
+            this.libraryEvents.addEventListener("library-refreshed", (event) =>
+                handle(event, (payload) =>
+                    this.onLibraryRefreshed(payload).catch((err) => {
+                        console.error("[TuneVault] Library event handler failed:", err);
+                    })
+                )
+            );
+        },
+        disconnectLibraryEvents() {
+            if (this.libraryEvents) {
+                this.libraryEvents.close();
+                this.libraryEvents = null;
+            }
+        },
+        onLibraryRefreshStarted() {
+            this.libraryRefreshing = true;
+            this.libraryRefreshFlash = false;
+            if (this.libraryRefreshTimeout) {
+                clearTimeout(this.libraryRefreshTimeout);
+            }
+            // Safety net: never leave the spinner stuck if a finish event is lost.
+            this.libraryRefreshTimeout = setTimeout(() => {
+                this.clearLibraryRefreshing();
+            }, 60000);
+        },
+        onLibraryRefreshFailed(payload) {
+            this.clearLibraryRefreshing();
+            console.error(
+                "[TuneVault] Background library refresh failed:",
+                payload && payload.error
+            );
+        },
+        clearLibraryRefreshing() {
+            this.libraryRefreshing = false;
+            if (this.libraryRefreshTimeout) {
+                clearTimeout(this.libraryRefreshTimeout);
+                this.libraryRefreshTimeout = null;
+            }
+        },
+        clearLibraryRefreshFlash() {
+            this.libraryRefreshFlash = false;
+            if (this.libraryRefreshFlashTimer) {
+                clearTimeout(this.libraryRefreshFlashTimer);
+                this.libraryRefreshFlashTimer = null;
+            }
+        },
+        flashLibraryRefreshDone() {
+            this.clearLibraryRefreshing();
+            this.libraryRefreshFlash = true;
+            if (this.libraryRefreshFlashTimer) {
+                clearTimeout(this.libraryRefreshFlashTimer);
+            }
+            this.libraryRefreshFlashTimer = setTimeout(() => {
+                this.clearLibraryRefreshFlash();
+            }, 2500);
+        },
+        rememberRefreshId(refreshId) {
+            if (!refreshId || this.handledRefreshIds.includes(refreshId)) {
+                return;
+            }
+            this.handledRefreshIds.push(refreshId);
+            if (this.handledRefreshIds.length > 20) {
+                this.handledRefreshIds.splice(
+                    0,
+                    this.handledRefreshIds.length - 20
+                );
+            }
+        },
+        async onLibraryRefreshed(payload) {
+            this.clearLibraryRefreshing();
+            // Own manual refresh covers this tab; ignore its SSE echo.
+            if (this.refreshing) {
+                return;
+            }
+            const refreshId = payload && payload.refresh_id;
+            if (refreshId && this.handledRefreshIds.includes(refreshId)) {
+                return;
+            }
+            this.rememberRefreshId(refreshId);
+            const result = (payload && payload.result) || {};
+            this.refreshResult = result;
+            this.resetLibraryData();
+            this.showToast(this.refreshSummary(result));
+            this.flashLibraryRefreshDone();
+            await this.loadLibrarySettings();
+            await this.applyRoute();
         },
         refreshSummary(result) {
             const total = Number(result.tracks_scanned) || 0;

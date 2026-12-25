@@ -5,8 +5,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.api.v1.library.events import (
+    library_event_stream,
+    new_refresh_id,
+    publish_refresh,
+    publish_refresh_failed,
+    publish_refresh_started,
+)
 from src.api.v1.library.overview import build_library_overview
 from src.api.v1.library.refresh import (
     InvalidMusicDirectory,
@@ -251,6 +259,19 @@ async def list_library_folders(
     )
 
 
+@router.get("/events")
+async def library_events() -> StreamingResponse:
+    """Stream library-refreshed events so open tabs live-update (SSE)."""
+    return StreamingResponse(
+        library_event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @router.post("/refresh", response_model=LibraryRefreshRead)
 async def refresh_library(
     session: LibrarySessionDep,
@@ -288,7 +309,20 @@ async def refresh_library(
                     detail=("No music folder configured. Choose a folder in Settings."),
                 )
             replace = False
-        result = await _run_refresh(directory, allowed=allowed, replace=replace)
+        refresh_id = new_refresh_id()
+        publish_refresh_started(
+            directory=directory, source="manual", refresh_id=refresh_id
+        )
+        try:
+            result = await _run_refresh(directory, allowed=allowed, replace=replace)
+        except Exception as exc:
+            publish_refresh_failed(
+                exc, directory=directory, source="manual", refresh_id=refresh_id
+            )
+            raise
     if watch_directory is not None:
         await _retarget_watcher(request, watch_directory)
-    return LibraryRefreshRead(**asdict(result))
+    publish_refresh(
+        result, directory=directory, source="manual", refresh_id=refresh_id
+    )
+    return LibraryRefreshRead(**asdict(result), refresh_id=refresh_id)

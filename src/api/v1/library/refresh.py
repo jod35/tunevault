@@ -16,6 +16,12 @@ from src.db.setup import sqlal_config
 from src.lib.host_fs import allowed_roots, is_allowed
 from src.lib.importer import ImportResult, run_importer
 
+from .events import (
+    new_refresh_id,
+    publish_refresh,
+    publish_refresh_failed,
+    publish_refresh_started,
+)
 from .service import resolve_music_dir_with_source
 
 # Shared by the refresh route and the filesystem watcher so a background
@@ -95,5 +101,19 @@ async def refresh_active_library(session_maker=None) -> ImportResult:
             "No music folder configured. Choose a folder in Settings."
         )
     allowed = await run_in_threadpool(allowed_roots, directory)
+    refresh_id = new_refresh_id()
     async with refresh_lock:
-        return await run_refresh(directory, allowed=allowed, replace=False)
+        publish_refresh_started(
+            directory=directory, source="watcher", refresh_id=refresh_id
+        )
+        try:
+            result = await run_refresh(directory, allowed=allowed, replace=False)
+        except Exception as exc:
+            publish_refresh_failed(
+                exc, directory=directory, source="watcher", refresh_id=refresh_id
+            )
+            raise
+    publish_refresh(
+        result, directory=directory, source="watcher", refresh_id=refresh_id
+    )
+    return result
