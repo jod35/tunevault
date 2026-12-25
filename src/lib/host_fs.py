@@ -1,9 +1,8 @@
 """Helpers for exposing host folders to the folder picker when running in Docker.
 
-Inside the container the host's folder is bind-mounted at the same absolute
-path (for example ``/home/you:/home/you:ro``) and ``HOST_ROOT`` is set to that
-path. All paths then look identical to the host, so no translation is needed;
-we only confine browsing and folder selection to the exposed roots.
+Inside the container the host's folder is bind-mounted read-only at a fixed
+path (for example ``/host-home``) and ``HOST_ROOT`` is set to that container
+path. Browsing and folder selection are confined to the exposed roots.
 """
 
 from __future__ import annotations

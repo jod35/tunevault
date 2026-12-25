@@ -13,10 +13,19 @@ services:
       DB_URL: sqlite+aiosqlite:////data/project.db
       ARTWORK_DIR: /data/artwork
       MUSIC_DIR: /music
-      HOST_ROOT: ${TUNOVAULT_HOST_HOME:-${HOME:-${USERPROFILE}}}
+      HOST_ROOT: ${TUNOVAULT_HOST_MOUNT:-/host-home}
     volumes:
-      - ./data:/data
-      - ${TUNOVAULT_MUSIC_DIR:-./music}:/music:ro
-      # Host home mounted read-only at the same path so the web UI's folder
-      # picker can browse and import local folders directly.
-      - ${TUNOVAULT_HOST_HOME:-${HOME:-${USERPROFILE}}}:${TUNOVAULT_HOST_HOME:-${HOME:-${USERPROFILE}}}:ro
+      - type: bind
+        source: ./data
+        target: /data
+      - type: bind
+        source: ${TUNOVAULT_MUSIC_DIR:-./music}
+        target: /music
+        read_only: true
+      # Host home mounted read-only at a fixed container path so the web UI's
+      # folder picker can browse and import local folders directly. Long syntax
+      # avoids colon-splitting issues with Windows paths like C:\Users\you.
+      - type: bind
+        source: ${TUNOVAULT_HOST_HOME:-${HOME:-${USERPROFILE}}}
+        target: ${TUNOVAULT_HOST_MOUNT:-/host-home}
+        read_only: true
