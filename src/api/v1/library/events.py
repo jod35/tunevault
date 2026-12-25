@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 
@@ -31,7 +31,7 @@ def new_refresh_id() -> str:
 
 
 @asynccontextmanager
-async def subscribe() -> AsyncIterator[asyncio.Queue]:
+async def subscribe() -> AsyncGenerator[asyncio.Queue]:
     """Register a subscriber queue; always unregister on exit."""
     queue: asyncio.Queue = asyncio.Queue(maxsize=16)
     _subscribers.add(queue)
@@ -117,7 +117,7 @@ def publish_refresh_failed(
 
 async def library_event_stream(
     keepalive_seconds: float = 15.0,
-) -> AsyncIterator[str]:
+) -> AsyncGenerator[str]:
     """Yield SSE chunks for one connected client."""
     async with subscribe() as queue:
         yield ": connected\n\n"

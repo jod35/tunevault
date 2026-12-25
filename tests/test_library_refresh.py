@@ -85,7 +85,7 @@ async def test_refresh_conflicts_while_one_is_already_running(
         return ImportResult(tracks_scanned=1)
 
     monkeypatch.setattr(settings, "MUSIC_DIR", str(tmp_path))
-    monkeypatch.setattr(library_routes, "_run_refresh", slow_refresh)
+    monkeypatch.setattr(library_routes, "run_refresh_request", slow_refresh)
 
     first_task = asyncio.create_task(client.post("/library/refresh"))
     try:

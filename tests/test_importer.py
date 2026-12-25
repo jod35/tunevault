@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from src.api.v1 import Album, AlbumArtist, Artist, Track, TrackArtist
@@ -38,10 +38,6 @@ COLLECTION = [
 ]
 
 
-async def _count(session, model):
-    return await session.scalar(select(func.count()).select_from(model))
-
-
 async def _tracks_by_path(session):
     result = await session.execute(
         select(Track).options(selectinload(Track.artist_credits))
@@ -50,7 +46,7 @@ async def _tracks_by_path(session):
 
 
 @pytest.mark.asyncio
-async def test_import_collection(session):
+async def test_import_collection(session, count_rows):
     result = await import_metadata(COLLECTION, session, commit=True)
 
     assert result.tracks_scanned == 4
@@ -60,15 +56,15 @@ async def test_import_collection(session):
     # 4 track-artist credits (Adele x2, Drake+Future) + 2 album-artist credits.
     assert result.associations_created == 6
 
-    assert await _count(session, Artist) == 3
-    assert await _count(session, Album) == 2
-    assert await _count(session, Track) == 4
-    assert await _count(session, TrackArtist) == 4
-    assert await _count(session, AlbumArtist) == 2
+    assert await count_rows(Artist) == 3
+    assert await count_rows(Album) == 2
+    assert await count_rows(Track) == 4
+    assert await count_rows(TrackArtist) == 4
+    assert await count_rows(AlbumArtist) == 2
 
 
 @pytest.mark.asyncio
-async def test_reimport_is_idempotent(session):
+async def test_reimport_is_idempotent(session, count_rows):
     await import_metadata(COLLECTION, session, commit=True)
     result = await import_metadata(COLLECTION, session, commit=True)
 
@@ -78,11 +74,11 @@ async def test_reimport_is_idempotent(session):
     assert result.associations_created == 0
     assert result.tracks_updated == 4
 
-    assert await _count(session, Artist) == 3
-    assert await _count(session, Album) == 2
-    assert await _count(session, Track) == 4
-    assert await _count(session, TrackArtist) == 4
-    assert await _count(session, AlbumArtist) == 2
+    assert await count_rows(Artist) == 3
+    assert await count_rows(Album) == 2
+    assert await count_rows(Track) == 4
+    assert await count_rows(TrackArtist) == 4
+    assert await count_rows(AlbumArtist) == 2
 
 
 @pytest.mark.asyncio
@@ -122,7 +118,7 @@ async def test_missing_metadata_handled_gracefully(session):
 
 
 @pytest.mark.asyncio
-async def test_tracks_reuse_existing_artists_and_albums(session):
+async def test_tracks_reuse_existing_artists_and_albums(session, count_rows):
     first = COLLECTION[:2]  # Adele / 25
     await import_metadata(first, session, commit=True)
 
@@ -142,8 +138,8 @@ async def test_tracks_reuse_existing_artists_and_albums(session):
     assert result.tracks_created == 1
     assert result.associations_created == 1  # only the new track-artist credit
 
-    assert await _count(session, Artist) == 1
-    assert await _count(session, Album) == 1
+    assert await count_rows(Artist) == 1
+    assert await count_rows(Album) == 1
 
 
 @pytest.mark.asyncio
@@ -248,7 +244,7 @@ async def test_track_artist_falls_back_to_album_artist(session):
 
 
 @pytest.mark.asyncio
-async def test_reimport_keeps_compilation_grouped(session):
+async def test_reimport_keeps_compilation_grouped(session, count_rows):
     compilation = [
         {
             "artist": "Artist A",
@@ -271,11 +267,11 @@ async def test_reimport_keeps_compilation_grouped(session):
 
     assert result.albums_created == 0
     assert result.artists_created == 0
-    assert await _count(session, Album) == 1
+    assert await count_rows(Album) == 1
 
 
 @pytest.mark.asyncio
-async def test_failed_import_rolls_back(session, monkeypatch):
+async def test_failed_import_rolls_back(session, monkeypatch, count_rows):
     original = importer_module._derive_title
 
     def boom(meta):
@@ -294,11 +290,11 @@ async def test_failed_import_rolls_back(session, monkeypatch):
         await import_metadata(collection, session, commit=True)
 
     # Nothing from the failed import should be persisted.
-    assert await _count(session, Artist) == 0
-    assert await _count(session, Album) == 0
-    assert await _count(session, Track) == 0
-    assert await _count(session, TrackArtist) == 0
-    assert await _count(session, AlbumArtist) == 0
+    assert await count_rows(Artist) == 0
+    assert await count_rows(Album) == 0
+    assert await count_rows(Track) == 0
+    assert await count_rows(TrackArtist) == 0
+    assert await count_rows(AlbumArtist) == 0
 
 
 @pytest.mark.asyncio
@@ -496,7 +492,7 @@ async def _make_audio(tmp_path, name):
 
 
 @pytest.mark.asyncio
-async def test_directory_scan_deletes_missing_tracks(session, tmp_path):
+async def test_directory_scan_deletes_missing_tracks(session, tmp_path, count_rows):
     from src.api.v1 import Genre, Playlist
 
     hello = await _make_audio(tmp_path, "hello.mp3")
@@ -536,18 +532,18 @@ async def test_directory_scan_deletes_missing_tracks(session, tmp_path):
 
     assert result.tracks_deleted == 1
     assert result.tracks_scanned == 1
-    assert await _count(session, Track) == 1
-    assert await _count(session, PlaylistTrack) == 0
-    assert await _count(session, Album) == 1
-    assert await _count(session, Artist) == 1
-    assert await _count(session, Genre) == 1
+    assert await count_rows(Track) == 1
+    assert await count_rows(PlaylistTrack) == 0
+    assert await count_rows(Album) == 1
+    assert await count_rows(Artist) == 1
+    assert await count_rows(Genre) == 1
     tracks = await _tracks_by_path(session)
     assert list(tracks) == [wutb]
 
 
 @pytest.mark.asyncio
 async def test_directory_scan_deletes_empty_album_artist_genre_and_artwork(
-    session, tmp_path, monkeypatch
+    session, tmp_path, monkeypatch, count_rows
 ):
     from src.api.v1 import Genre
     from src.core.config import settings
@@ -582,10 +578,10 @@ async def test_directory_scan_deletes_empty_album_artist_genre_and_artwork(
     assert result.albums_deleted == 1
     assert result.artists_deleted == 1
     assert result.genres_deleted == 1
-    assert await _count(session, Track) == 0
-    assert await _count(session, Album) == 0
-    assert await _count(session, Artist) == 0
-    assert await _count(session, Genre) == 0
+    assert await count_rows(Track) == 0
+    assert await count_rows(Album) == 0
+    assert await count_rows(Artist) == 0
+    assert await count_rows(Genre) == 0
     assert not art_file.exists()
 
 
@@ -619,7 +615,9 @@ async def test_directory_scan_keeps_tracks_outside_directory_and_unreadable_file
 
 
 @pytest.mark.asyncio
-async def test_explicit_import_without_directory_never_prunes(session, tmp_path):
+async def test_explicit_import_without_directory_never_prunes(
+    session, tmp_path, count_rows
+):
     path = await _make_audio(tmp_path, "gone.mp3")
     collection = [
         {"artist": "A", "album": "LP", "title": "Gone", "filepath": path}
@@ -632,4 +630,4 @@ async def test_explicit_import_without_directory_never_prunes(session, tmp_path)
     result = await import_metadata([], session, commit=True)
 
     assert result.tracks_deleted == 0
-    assert await _count(session, Track) == 1
+    assert await count_rows(Track) == 1

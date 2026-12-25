@@ -39,7 +39,7 @@ async def test_artist_crud(session):
 
 
 @pytest.mark.asyncio
-async def test_artist_list_search_and_pagination(session):
+async def test_artist_service_list_search_and_pagination(session):
     service = ArtistService(session, load=list(ARTIST_LOAD))
     for name in ["Adele", "Alicia Keys", "Beyonce"]:
         await service.create(ArtistCreate(name=name).model_dump(), auto_commit=True)

@@ -28,6 +28,7 @@ from src.api.v1.library.refresh import (
     refresh_active_library,
 )
 from src.lib.importer import ImportResult
+from src.lib.paths import resolve_path
 from src.lib.scanner import AUDIO_EXTENSIONS
 
 logger = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ class LibraryWatcher:
     async def retarget(self, directory: str | Path | None) -> None:
         """Switch watching to ``directory`` (or stop watching if None)."""
         if directory is not None:
-            directory = str(Path(directory).expanduser().resolve())
+            directory = str(resolve_path(directory))
         if self._stopped or self._task is None:
             # Not started yet; just remember the folder for a later start is
             # unnecessary -- start() resolves the configured folder itself.
@@ -143,7 +144,7 @@ class LibraryWatcher:
         self.directory = None
         if not directory:
             return
-        path = str(Path(directory).expanduser().resolve())
+        path = str(resolve_path(directory))
         if not await run_in_threadpool(Path(path).is_dir):
             logger.warning("Library watcher: %s is not a directory", path)
             return

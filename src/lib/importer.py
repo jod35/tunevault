@@ -29,7 +29,7 @@ from src.core.config import protected_artist_groups, settings
 from src.db.setup import sqlal_config
 from src.lib.artist_credit import parse_artist_credits
 from src.lib.genre_credit import parse_genres
-from src.lib.paths import resolve_inside
+from src.lib.paths import is_within, resolve_inside
 from src.lib.scanner import iter_scanned_tracks
 
 logger = logging.getLogger(__name__)
@@ -603,13 +603,6 @@ def _remove_album_artwork(paths: list[str]) -> None:
             logger.warning("Could not delete album artwork: %s", resolved, exc_info=True)
 
 
-def _is_within(path: str, root: Path) -> bool:
-    try:
-        return Path(os.path.abspath(path)).is_relative_to(root)
-    except (OSError, ValueError):
-        return False
-
-
 async def _delete_missing_tracks(
     session: AsyncSession,
     directory: str,
@@ -627,7 +620,7 @@ async def _delete_missing_tracks(
     ).all()
     removed_ids = []
     for track_id, file_path in rows:
-        within = _is_within(file_path, root)
+        within = is_within(file_path, root)
         if (replace and not within) or (
             within and not os.path.exists(os.path.abspath(file_path))
         ):

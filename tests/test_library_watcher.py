@@ -162,7 +162,7 @@ async def test_watcher_ignores_non_audio_files(tmp_path):
 
 @pytest.mark.asyncio
 async def test_route_retarget_helper_moves_watcher(tmp_path):
-    from src.api.v1.library.routes import _retarget_watcher
+    from src.api.v1.library.utils import retarget_watcher
 
     dir_a = tmp_path / "a"
     dir_b = tmp_path / "b"
@@ -180,7 +180,7 @@ async def test_route_retarget_helper_moves_watcher(tmp_path):
                 state=SimpleNamespace(library_watcher=watcher)
             )
         )
-        await _retarget_watcher(request, str(dir_b))
+        await retarget_watcher(request, str(dir_b))
         assert watcher.directory == str(dir_b.resolve())
     finally:
         await watcher.stop()
