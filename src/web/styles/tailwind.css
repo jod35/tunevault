@@ -349,6 +349,25 @@
     @apply text-primary;
   }
 
+  .sidebar-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* Small activity indicator shown while the library is refreshing. */
+  .library-sync {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-primary);
+    flex: none;
+  }
+
+  .library-sync-done {
+    color: var(--color-success);
+  }
+
   /* Compact light/dark switch kept at the top of the sidebar. */
   .mode-toggle {
     display: inline-flex;

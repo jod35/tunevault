@@ -104,8 +104,9 @@ existing tracks are updated instead of duplicated.
 
 The server also watches the music folder automatically: adding, retagging, or
 removing audio files triggers the same refresh in the background, so you
-rarely need the button. Open pages pick up the new library on their next
-navigation or reload. Set `WATCH_MUSIC_DIR=false` to disable the watcher.
+rarely need the button. Open pages update live via a Server-Sent Events
+stream (`/library/events`) when a refresh completes. Set
+`WATCH_MUSIC_DIR=false` to disable the watcher.
 
 - To expose a different host folder instead of your home folder, set
   `TUNOVAULT_HOST_HOME=/path/on/host`.

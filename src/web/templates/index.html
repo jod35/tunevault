@@ -4,7 +4,26 @@
     <aside class="sidebar">
         <div class="sidebar-head">
             <h1><lucide-icon name="audio-lines" :size="20"></lucide-icon> TuneVault</h1>
-            <div class="mode-toggle" role="group" aria-label="Color mode">
+            <div class="sidebar-head-actions">
+                <span
+                    v-if="refreshing || libraryRefreshing"
+                    class="library-sync"
+                    role="status"
+                    aria-label="Refreshing library"
+                    title="Refreshing library"
+                >
+                    <lucide-icon name="refresh-cw" :size="14" class="refresh-spinner"></lucide-icon>
+                </span>
+                <span
+                    v-else-if="libraryRefreshFlash"
+                    class="library-sync library-sync-done"
+                    role="status"
+                    aria-label="Library updated"
+                    title="Library updated"
+                >
+                    <lucide-icon name="check" :size="14"></lucide-icon>
+                </span>
+                <div class="mode-toggle" role="group" aria-label="Color mode">
                 <button
                     type="button"
                     class="mode-toggle-btn"
@@ -27,6 +46,7 @@
                 >
                     <lucide-icon name="sun" :size="16"></lucide-icon>
                 </button>
+                </div>
             </div>
         </div>
         <nav>
