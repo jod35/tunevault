@@ -31,7 +31,9 @@ def _patch_importer(monkeypatch, config, tmp_path, metadata_by_name):
     monkeypatch.setattr(importer_module, "sqlal_config", config)
 
     def fake_extract(filepath):
-        return metadata_by_name[filepath.rsplit("/", 1)[-1]]
+        from pathlib import Path
+
+        return metadata_by_name[Path(filepath).name]
 
     monkeypatch.setattr(scanner, "extract_metadata_from_file", fake_extract)
 

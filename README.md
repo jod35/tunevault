@@ -102,6 +102,11 @@ the library with that folder's contents. After that, **Refresh library** rescans
 the saved folder to pick up new, changed or removed files. Re-importing is safe:
 existing tracks are updated instead of duplicated.
 
+The server also watches the music folder automatically: adding, retagging, or
+removing audio files triggers the same refresh in the background, so you
+rarely need the button. Open pages pick up the new library on their next
+navigation or reload. Set `WATCH_MUSIC_DIR=false` to disable the watcher.
+
 - To expose a different host folder instead of your home folder, set
   `TUNOVAULT_HOST_HOME=/path/on/host`.
 - To expose folders outside your home folder (for example an external drive),
@@ -155,8 +160,9 @@ Handy environment variables:
 - **Themes**: open **Settings** to choose a theme family, and use the moon/sun
   toggle at the top of the sidebar to switch dark/light mode. Your choice is
   remembered and applied instantly on reload.
-- **Refreshing**: after adding or retagging files, open **Settings → Library**
-  and click **Refresh library** (or re-run the importer).
+- **Refreshing**: adding, retagging, or removing audio files in the music
+  folder refreshes the library automatically. You can also open
+  **Settings → Library** and click **Refresh library** (or re-run the importer).
 
 ## How it works
 
@@ -187,6 +193,7 @@ mainly useful for local development or customization:
 | `ARTWORK_DIR` | Where extracted album artwork is stored (default `artwork`) |
 | `ARTIST_GROUPS` | Semicolon-separated band names that should never be split on "&", e.g. `ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"` |
 | `HOST_ROOT` | Folder the web UI folder picker is limited to (set automatically in Docker) |
+| `WATCH_MUSIC_DIR` | Set to `false` to disable automatically refreshing when audio files change in the music folder (default `true`). |
 
 ## Troubleshooting
 

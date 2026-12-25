@@ -10,6 +10,7 @@ dependencies = [
     "fastapi[standard]>=0.165.1",
     "mutagen>=1.48.1",
     "pydantic-settings>=2.16.4",
+    "watchdog>=7.1.1",
 ]
 
 

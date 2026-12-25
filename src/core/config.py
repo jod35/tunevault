@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     # Optional host folder exposed to the web UI's folder picker (set to the
     # mounted host home, e.g. /host/home/you or the same path as on the host).
     HOST_ROOT: str | None = None
+    # Automatically refresh the library when audio files change in MUSIC_DIR.
+    WATCH_MUSIC_DIR: bool = True
+    WATCH_DEBOUNCE_SECONDS: float = 2.0
+    WATCH_POLL_INTERVAL_SECONDS: float = 1.0
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"

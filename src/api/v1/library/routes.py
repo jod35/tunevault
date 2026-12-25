@@ -1,13 +1,21 @@
-import asyncio
+import logging
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.v1.library.overview import build_library_overview
+from src.api.v1.library.refresh import (
+    InvalidMusicDirectory,
+    refresh_lock,
+    resolve_directory,
+)
+from src.api.v1.library.refresh import (
+    run_refresh as _shared_run_refresh,
+)
 from src.api.v1.library.service import (
     normalize_music_dir,
     resolve_music_dir_with_source,
@@ -21,7 +29,7 @@ from src.lib.host_fs import (
     is_allowed,
     is_within,
 )
-from src.lib.importer import ImportResult, run_importer
+from src.lib.importer import ImportResult
 
 from .schemas import (
     LibraryFolder,
@@ -33,9 +41,12 @@ from .schemas import (
     LibrarySettingsRead,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/library", tags=["library"])
 
-_refresh_lock = asyncio.Lock()
+# Shared with the filesystem watcher; see ``refresh.py``.
+_refresh_lock = refresh_lock
 
 
 library_session = alchemy.provide_session()
@@ -55,30 +66,24 @@ def _resolve_path(raw: str) -> Path:
 async def _resolve_directory_or_400(
     directory: str, allowed: list[Path] | None = None
 ) -> Path:
-    raw = directory.strip()
-    if not raw:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Music directory cannot be empty.",
-        )
     try:
-        path = await run_in_threadpool(_resolve_path, raw)
-    except (OSError, RuntimeError) as exc:
+        return await resolve_directory(directory, allowed)
+    except InvalidMusicDirectory as exc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid music directory: {raw}",
+            status_code=exc.status_code,
+            detail=exc.detail,
         ) from exc
-    if not is_allowed(path, allowed):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Music directory is outside the available folders.",
-        )
-    if not await run_in_threadpool(path.is_dir):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Music directory not found: {path}",
-        )
-    return path
+
+
+async def _retarget_watcher(request: Request, directory: str | None) -> None:
+    """Point the background watcher at ``directory`` if one is running."""
+    watcher = getattr(request.app.state, "library_watcher", None)
+    if watcher is None:
+        return
+    try:
+        await watcher.retarget(directory)
+    except Exception:
+        logger.warning("Failed to retarget library watcher", exc_info=True)
 
 
 async def _settings_response(
@@ -101,7 +106,15 @@ async def _run_refresh(
     replace: bool = False,
 ) -> ImportResult:
     root = await _resolve_directory_or_400(directory, allowed)
-    return await run_importer(directory=str(root), replace=replace)
+    try:
+        return await _shared_run_refresh(
+            str(root), allowed=allowed, replace=replace
+        )
+    except InvalidMusicDirectory as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=exc.detail,
+        ) from exc
 
 
 @router.get("/overview", response_model=LibraryOverview)
@@ -123,12 +136,14 @@ async def get_library_settings(
 async def update_library_settings(
     data: LibraryFolderUpdate,
     session: LibrarySessionDep,
+    request: Request,
 ) -> LibrarySettingsRead:
     """Persist a music folder chosen from the web UI."""
     allowed = await _active_allowed_roots(session)
     path = await _resolve_directory_or_400(data.directory, allowed)
     saved = await save_music_dir(session, str(path))
     await session.commit()
+    await _retarget_watcher(request, saved)
     return await _settings_response(saved, "saved")
 
 
@@ -239,6 +254,7 @@ async def list_library_folders(
 @router.post("/refresh", response_model=LibraryRefreshRead)
 async def refresh_library(
     session: LibrarySessionDep,
+    request: Request,
     payload: Annotated[LibraryRefreshRequest | None, Body()] = None,
 ) -> LibraryRefreshRead:
     """Import new, changed, or removed tracks from the active music folder.
@@ -252,6 +268,7 @@ async def refresh_library(
             status_code=status.HTTP_409_CONFLICT,
             detail="A library refresh is already in progress.",
         )
+    watch_directory: str | None = None
     async with _refresh_lock:
         allowed = await _active_allowed_roots(session)
         if payload is not None and payload.directory is not None:
@@ -261,6 +278,7 @@ async def refresh_library(
             saved = await save_music_dir(session, normalized)
             await session.commit()
             directory = saved
+            watch_directory = saved
             replace = previous is not None and previous != saved
         else:
             directory, _source = await resolve_music_dir_with_source(session)
@@ -271,4 +289,6 @@ async def refresh_library(
                 )
             replace = False
         result = await _run_refresh(directory, allowed=allowed, replace=replace)
+    if watch_directory is not None:
+        await _retarget_watcher(request, watch_directory)
     return LibraryRefreshRead(**asdict(result))
