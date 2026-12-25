@@ -71,7 +71,9 @@ async def test_refresh_rejects_missing_music_directory(client, tmp_path, monkeyp
 
 
 @pytest.mark.asyncio
-async def test_refresh_conflicts_while_one_is_already_running(client, monkeypatch):
+async def test_refresh_conflicts_while_one_is_already_running(
+    client, tmp_path, monkeypatch
+):
     from src.api.v1.library import routes as library_routes
 
     started = asyncio.Event()
@@ -82,6 +84,7 @@ async def test_refresh_conflicts_while_one_is_already_running(client, monkeypatc
         await release.wait()
         return ImportResult(tracks_scanned=1)
 
+    monkeypatch.setattr(settings, "MUSIC_DIR", str(tmp_path))
     monkeypatch.setattr(library_routes, "_run_refresh", slow_refresh)
 
     first_task = asyncio.create_task(client.post("/library/refresh"))

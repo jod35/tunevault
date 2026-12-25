@@ -234,8 +234,12 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=13" in response.text
-    assert "/static/app.js?v=11" in response.text
+    assert "/static/styles.css?v=14" in response.text
+    assert "/static/app.js?v=13" in response.text
+    assert 'class="sidebar-head-actions"' in response.text
+    assert 'class="library-sync"' in response.text
+    assert "libraryRefreshFlash" in response.text
+    assert "libraryRefreshing" in response.text
     # Tables use .data-grid, not .grid, which would collide with Tailwind's
     # display:grid utility and break table layout.
     assert 'class="data-grid"' in response.text
@@ -385,6 +389,25 @@ async def test_app_js_has_artist_helpers(client):
     assert "settingsTab: SETTINGS_TABS[0]" in body
     assert "refreshLibrary() {" in body
     assert "runLibraryRefresh(directory = null) {" in body
+    assert 'events: "/library/events"' in body
+    assert "connectLibraryEvents() {" in body
+    assert "disconnectLibraryEvents() {" in body
+    assert "onLibraryRefreshed(payload) {" in body
+    assert "onLibraryRefreshStarted() {" in body
+    assert "onLibraryRefreshFailed(payload) {" in body
+    assert "flashLibraryRefreshDone() {" in body
+    assert "clearLibraryRefreshing() {" in body
+    assert "clearLibraryRefreshFlash() {" in body
+    assert 'addEventListener("library-refreshed"' in body
+    assert 'addEventListener("library-refresh-started"' in body
+    assert 'addEventListener("library-refresh-failed"' in body
+    assert "new EventSource(API.events)" in body
+    assert "libraryEvents: null," in body
+    assert "libraryRefreshing: false," in body
+    assert "libraryRefreshFlash: false," in body
+    assert "handledRefreshIds: []" in body
+    assert "rememberRefreshId(result.refresh_id)" in body
+    assert "flashLibraryRefreshDone()" in body
     assert "refreshSummary(result) {" in body
     assert "resetLibraryData() {" in body
     assert 'fetch("/library/refresh", { method: "POST" })' in body
@@ -478,6 +501,9 @@ async def test_theme_styles_are_built(client):
     assert ".card-size-value" in body
     assert ".refresh-library-btn" in body
     assert ".refresh-spinner" in body
+    assert ".library-sync" in body
+    assert ".library-sync-done" in body
+    assert ".sidebar-head-actions" in body
     assert ".folder-choose-btn" in body
     assert ".library-folder-summary" in body
     assert ".folder-modal" in body
