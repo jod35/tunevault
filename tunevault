@@ -105,6 +105,7 @@ Commands:
 Environment:
   TUNOVAULT_MUSIC_DIR  Host music folder to mount at /music (default: ./music)
   TUNOVAULT_HOST_HOME  Host folder exposed to the web UI folder picker (default: $HOME)
+  TUNOVAULT_HOST_MOUNT Container path for TUNOVAULT_HOST_HOME (default: /host-home)
   TUNOVAULT_PORT       Host port to bind on 127.0.0.1 (default: 8000)
 EOF
         ;;

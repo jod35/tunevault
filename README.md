@@ -109,7 +109,9 @@ stream (`/library/events`) when a refresh completes. Set
 `WATCH_MUSIC_DIR=false` to disable the watcher.
 
 - To expose a different host folder instead of your home folder, set
-  `TUNOVAULT_HOST_HOME=/path/on/host`.
+  `TUNOVAULT_HOST_HOME=/path/on/host` (Windows paths such as
+  `C:\Users\you` work too). It is mounted at `/host-home` in the container;
+  override with `TUNOVAULT_HOST_MOUNT` if needed.
 - To expose folders outside your home folder (for example an external drive),
   add a read-only bind mount at the same path in `docker-compose.yml`:
 
@@ -143,6 +145,8 @@ Handy environment variables:
   (default: `./music`).
 - `TUNOVAULT_HOST_HOME` — host folder exposed to the web UI folder picker
   (default: `$HOME`, then `%USERPROFILE%`).
+- `TUNOVAULT_HOST_MOUNT` — container path where `TUNOVAULT_HOST_HOME` is
+  mounted (default: `/host-home`).
 - `TUNOVAULT_PORT` — port to serve on, bound to `127.0.0.1` only
   (default: `8000`).
 
