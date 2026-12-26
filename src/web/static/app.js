@@ -621,25 +621,13 @@ const app = createApp({
     },
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
-        window.addEventListener("keydown", (e) => {
-            if (e.key !== "Escape") {
-                return;
-            }
-            if (this.folderPickerOpen) {
-                this.closeFolderPicker();
-            } else if (this.addToPlaylistOpen) {
-                this.closeAddToPlaylist();
-            } else if (this.playlistModalOpen) {
-                this.closePlaylistModal();
-            } else if (this.lyricsOpen) {
-                this.closeLyrics();
-            }
-        });
+        window.addEventListener("keydown", this.handleGlobalKeydown);
         this.loadLibrarySettings();
         this.connectLibraryEvents();
         this.applyRoute();
     },
     beforeUnmount() {
+        window.removeEventListener("keydown", this.handleGlobalKeydown);
         this.stopHomeSlider();
         this.stopLyricsSync();
         this.disconnectLibraryEvents();
@@ -2107,6 +2095,136 @@ const app = createApp({
             this.playedList.push(track);
             if (this.isShuffled) {
                 this.shuffleOrder.push(track);
+            }
+        },
+        handleGlobalKeydown(event) {
+            if (event.key === "Escape") {
+                if (this.folderPickerOpen) {
+                    this.closeFolderPicker();
+                } else if (this.addToPlaylistOpen) {
+                    this.closeAddToPlaylist();
+                } else if (this.playlistModalOpen) {
+                    this.closePlaylistModal();
+                } else if (this.lyricsOpen) {
+                    this.closeLyrics();
+                }
+                return;
+            }
+            if (
+                event.defaultPrevented ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey
+            ) {
+                return;
+            }
+            const target = event.target;
+            if (
+                target &&
+                (target.isContentEditable ||
+                    /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ""))
+            ) {
+                return;
+            }
+            if (
+                this.folderPickerOpen ||
+                this.addToPlaylistOpen ||
+                this.playlistModalOpen
+            ) {
+                return;
+            }
+            const audio = this.$refs.audio;
+            if (!this.currentTrack || !audio || !audio.src) {
+                return;
+            }
+            const key =
+                event.key.length === 1 ? event.key.toLowerCase() : event.key;
+            const isSpace = event.code === "Space" || event.key === " ";
+            if (isSpace || key === "k") {
+                if (event.repeat) {
+                    return;
+                }
+                event.preventDefault();
+                this.togglePlay();
+                return;
+            }
+            if (key === "ArrowLeft" || key === "ArrowRight") {
+                event.preventDefault();
+                if (event.shiftKey) {
+                    if (event.repeat) {
+                        return;
+                    }
+                    if (key === "ArrowLeft") {
+                        this.prev();
+                    } else {
+                        this.next();
+                    }
+                } else {
+                    this.seekBy(key === "ArrowLeft" ? -5 : 5);
+                }
+                return;
+            }
+            if (key === "ArrowUp" || key === "ArrowDown") {
+                event.preventDefault();
+                this.changeVolume(key === "ArrowUp" ? 0.05 : -0.05);
+                return;
+            }
+            if (key === "m") {
+                if (event.repeat) {
+                    return;
+                }
+                event.preventDefault();
+                this.toggleMute();
+                return;
+            }
+            if (key === "n" || key === "p") {
+                if (event.repeat) {
+                    return;
+                }
+                event.preventDefault();
+                if (key === "n") {
+                    this.next();
+                } else {
+                    this.prev();
+                }
+            }
+        },
+        seekBy(seconds) {
+            const audio = this.$refs.audio;
+            if (!audio) {
+                return;
+            }
+            const duration = Number.isFinite(audio.duration)
+                ? audio.duration
+                : this.duration;
+            let nextTime = Math.max(0, audio.currentTime + seconds);
+            if (Number.isFinite(duration) && duration > 0) {
+                nextTime = Math.min(duration, nextTime);
+            }
+            audio.currentTime = nextTime;
+            this.currentTime = nextTime;
+            if (this.lyricsOpen) {
+                this.updateActiveLyric(nextTime);
+            }
+        },
+        changeVolume(delta) {
+            const next = Math.min(
+                1,
+                Math.max(0, Math.round((this.volume + delta) * 100) / 100)
+            );
+            this.volume = next;
+            const audio = this.$refs.audio;
+            if (audio) {
+                audio.volume = next;
+                if (delta > 0 && next > 0) {
+                    audio.muted = false;
+                }
+            }
+        },
+        toggleMute() {
+            const audio = this.$refs.audio;
+            if (audio) {
+                audio.muted = !audio.muted;
             }
         },
         togglePlay() {

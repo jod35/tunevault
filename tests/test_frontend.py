@@ -250,7 +250,7 @@ async def test_home_renders_template(client):
         in response.text
     )
     assert "/static/styles.css?v=17" in response.text
-    assert "/static/app.js?v=16" in response.text
+    assert "/static/app.js?v=17" in response.text
     assert 'class="sidebar-head-actions"' in response.text
     assert 'class="library-sync"' in response.text
     assert "libraryRefreshFlash" in response.text
@@ -372,6 +372,12 @@ async def test_app_js_has_artist_helpers(client):
     assert "lyricsCache" in body
     assert "lyricsBeforeSlots() {" in body
     assert "lyricsAfterSlots() {" in body
+    # Global keyboard shortcuts.
+    assert "handleGlobalKeydown(event) {" in body
+    assert "seekBy(seconds) {" in body
+    assert "changeVolume(delta) {" in body
+    assert "toggleMute() {" in body
+    assert 'event.code === "Space"' in body
     # Page-size selector helpers.
     assert "setPageSize(value) {" in body
     assert "PAGE_SIZES" in body
