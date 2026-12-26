@@ -122,9 +122,14 @@ async def test_home_renders_template(client):
     assert 'ref="lyricsBody"' in response.text
     assert 'class="lyric-line"' in response.text
     assert 'class="lyrics-now"' in response.text
+    assert 'class="lyrics-context"' in response.text
+    assert 'class="lyrics-context-line lyrics-before far"' in response.text
+    assert 'class="lyrics-context-line lyrics-after near"' in response.text
     assert "lyricsSynced && lyricsLines.length" in response.text
     assert "lyricsNowPlaying" in response.text
     assert "currentLyricLine.text" in response.text
+    assert "lyricsBeforeSlots" in response.text
+    assert "lyricsAfterSlots" in response.text
     assert "seekToLyric(line)" in response.text
     assert "No lyrics available for this track." in response.text
     # Artists navigation, grid, detail view, and linked artist names.
@@ -244,8 +249,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=16" in response.text
-    assert "/static/app.js?v=15" in response.text
+    assert "/static/styles.css?v=17" in response.text
+    assert "/static/app.js?v=16" in response.text
     assert 'class="sidebar-head-actions"' in response.text
     assert 'class="library-sync"' in response.text
     assert "libraryRefreshFlash" in response.text
@@ -365,6 +370,8 @@ async def test_app_js_has_artist_helpers(client):
     assert "closeLyrics() {" in body
     assert "loadLyrics(track) {" in body
     assert "lyricsCache" in body
+    assert "lyricsBeforeSlots() {" in body
+    assert "lyricsAfterSlots() {" in body
     # Page-size selector helpers.
     assert "setPageSize(value) {" in body
     assert "PAGE_SIZES" in body

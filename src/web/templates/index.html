@@ -2073,13 +2073,37 @@
                     <div
                         v-if="lyricsNowPlaying"
                         class="lyrics-now"
-                        aria-live="polite"
                     >
                         <transition name="lyric-swap" mode="out-in">
-                            <p
+                            <div
                                 :key="lyricsActiveIndex"
-                                class="lyrics-now-line"
-                            >[[ currentLyricLine.text ]]</p>
+                                class="lyrics-context"
+                            >
+                                <p
+                                    class="lyrics-context-line lyrics-before far"
+                                    :class="{ 'lyrics-ghost': !lyricsBeforeSlots[0] }"
+                                    aria-hidden="true"
+                                >[[ lyricsBeforeSlots[0] ? lyricsBeforeSlots[0].text : ' ' ]]</p>
+                                <p
+                                    class="lyrics-context-line lyrics-before near"
+                                    :class="{ 'lyrics-ghost': !lyricsBeforeSlots[1] }"
+                                    aria-hidden="true"
+                                >[[ lyricsBeforeSlots[1] ? lyricsBeforeSlots[1].text : ' ' ]]</p>
+                                <p
+                                    class="lyrics-now-line"
+                                    aria-live="polite"
+                                >[[ currentLyricLine.text ]]</p>
+                                <p
+                                    class="lyrics-context-line lyrics-after near"
+                                    :class="{ 'lyrics-ghost': !lyricsAfterSlots[0] }"
+                                    aria-hidden="true"
+                                >[[ lyricsAfterSlots[0] ? lyricsAfterSlots[0].text : ' ' ]]</p>
+                                <p
+                                    class="lyrics-context-line lyrics-after far"
+                                    :class="{ 'lyrics-ghost': !lyricsAfterSlots[1] }"
+                                    aria-hidden="true"
+                                >[[ lyricsAfterSlots[1] ? lyricsAfterSlots[1].text : ' ' ]]</p>
+                            </div>
                         </transition>
                     </div>
                     <div v-else class="lyrics-lines">

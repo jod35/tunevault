@@ -704,6 +704,23 @@ const app = createApp({
             }
             return this.lyricsLines[this.lyricsActiveIndex] || this.lyricsLines[0];
         },
+        lyricsBeforeSlots() {
+            const lines = this.lyricsLines;
+            const index = this.lyricsActiveIndex;
+            const slots = [null, null];
+            if (index > 1) {
+                slots[0] = lines[index - 2] || null;
+            }
+            if (index > 0) {
+                slots[1] = lines[index - 1] || null;
+            }
+            return slots;
+        },
+        lyricsAfterSlots() {
+            const lines = this.lyricsLines;
+            const start = Math.max(this.lyricsActiveIndex + 1, 0);
+            return [lines[start] || null, lines[start + 1] || null];
+        },
         playlistModalTitle() {
             if (this.playlistModalMode === "save-queue") {
                 return "Save current queue";
