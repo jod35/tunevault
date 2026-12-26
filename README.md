@@ -23,10 +23,11 @@ cloud, no uploading your library anywhere.
 - **A full music player** - play tracks, albums, artists, genres or playlists;
   build a queue; seek, skip and control volume; see what's playing in the bar
   at the bottom.
-- **Lyrics straight from your files** - click the song in
-  the player to open a lyrics view. Lyrics come from the tags already embedded
-  in your audio files (no extra data entry); tracks without lyrics simply say
-  so.
+- **Synced lyrics** - click the song in the player to open a full-screen
+  lyrics view. Timed lyrics embedded in your files are used as-is; when a file
+  only has plain lyrics, TuneVault fetches synced lyrics from the free LRCLIB
+  database and caches them locally. The current line highlights in real time
+  while playing, and the full list stays clickable when paused.
 - **Playlists that stay put** - create playlists, save the current queue as a
   playlist, add the queue or a single song to an existing playlist, reorder or
   remove tracks, rename or delete playlists. Everything is saved in the local
@@ -196,6 +197,8 @@ mainly useful for local development or customization:
 | `DB_URL` | Database connection string, e.g. `sqlite+aiosqlite:///project.db` |
 | `MUSIC_DIR` | Optional default music folder. A folder chosen in the web UI overrides it. |
 | `ARTWORK_DIR` | Where extracted album artwork is stored (default `artwork`) |
+| `LYRICS_CACHE_DIR` | Where synced lyrics fetched from LRCLIB are cached (default `lyrics_cache`) |
+| `FETCH_SYNCED_LYRICS` | Set to `false` to disable the LRCLIB lookup and only use lyrics embedded in files (default `true`) |
 | `ARTIST_GROUPS` | Semicolon-separated band names that should never be split on "&", e.g. `ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"` |
 | `HOST_ROOT` | Folder the web UI folder picker is limited to (set automatically in Docker) |
 | `WATCH_MUSIC_DIR` | Set to `false` to disable automatically refreshing when audio files change in the music folder (default `true`). |

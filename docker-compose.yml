@@ -12,6 +12,7 @@ services:
     environment:
       DB_URL: sqlite+aiosqlite:////data/project.db
       ARTWORK_DIR: /data/artwork
+      LYRICS_CACHE_DIR: /data/lyrics_cache
       MUSIC_DIR: /music
       HOST_ROOT: ${TUNOVAULT_HOST_MOUNT:-/host-home}
     volumes:

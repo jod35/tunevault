@@ -609,6 +609,9 @@ const app = createApp({
             lyricsLoading: false,
             lyricsText: null,
             lyricsError: null,
+            lyricsSynced: false,
+            lyricsLines: [],
+            lyricsActiveIndex: -1,
             lyricsCache: {},
         };
     },
@@ -618,26 +621,15 @@ const app = createApp({
     },
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
-        window.addEventListener("keydown", (e) => {
-            if (e.key !== "Escape") {
-                return;
-            }
-            if (this.folderPickerOpen) {
-                this.closeFolderPicker();
-            } else if (this.addToPlaylistOpen) {
-                this.closeAddToPlaylist();
-            } else if (this.playlistModalOpen) {
-                this.closePlaylistModal();
-            } else if (this.lyricsOpen) {
-                this.closeLyrics();
-            }
-        });
+        window.addEventListener("keydown", this.handleGlobalKeydown);
         this.loadLibrarySettings();
         this.connectLibraryEvents();
         this.applyRoute();
     },
     beforeUnmount() {
+        window.removeEventListener("keydown", this.handleGlobalKeydown);
         this.stopHomeSlider();
+        this.stopLyricsSync();
         this.disconnectLibraryEvents();
         this.clearLibraryRefreshing();
         this.clearLibraryRefreshFlash();
@@ -683,6 +675,40 @@ const app = createApp({
             }
             return this.homeSlideAlbums[this.homeSlideIndex % this.homeSlideAlbums.length];
         },
+        lyricsNowPlaying() {
+            return (
+                this.lyricsOpen &&
+                this.lyricsSynced &&
+                this.lyricsLines.length > 0 &&
+                this.isPlaying
+            );
+        },
+        currentLyricLine() {
+            if (!this.lyricsLines.length) {
+                return null;
+            }
+            if (this.lyricsActiveIndex < 0) {
+                return { time: this.lyricsLines[0].time, text: "…" };
+            }
+            return this.lyricsLines[this.lyricsActiveIndex] || this.lyricsLines[0];
+        },
+        lyricsBeforeSlots() {
+            const lines = this.lyricsLines;
+            const index = this.lyricsActiveIndex;
+            const slots = [null, null];
+            if (index > 1) {
+                slots[0] = lines[index - 2] || null;
+            }
+            if (index > 0) {
+                slots[1] = lines[index - 1] || null;
+            }
+            return slots;
+        },
+        lyricsAfterSlots() {
+            const lines = this.lyricsLines;
+            const start = Math.max(this.lyricsActiveIndex + 1, 0);
+            return [lines[start] || null, lines[start + 1] || null];
+        },
         playlistModalTitle() {
             if (this.playlistModalMode === "save-queue") {
                 return "Save current queue";
@@ -716,6 +742,7 @@ const app = createApp({
     watch: {
         "currentTrack.id"() {
             if (this.lyricsOpen && this.currentTrack) {
+                this.lyricsActiveIndex = -1;
                 this.loadLyrics(this.currentTrack);
             }
         },
@@ -1890,9 +1917,20 @@ const app = createApp({
             }
             this.lyricsOpen = true;
             this.loadLyrics(this.currentTrack);
+            this.startLyricsSync();
         },
         closeLyrics() {
             this.lyricsOpen = false;
+            this.stopLyricsSync();
+        },
+        applyLyrics(entry) {
+            this.lyricsText = entry.text;
+            this.lyricsError = entry.error;
+            this.lyricsSynced = Boolean(entry.synced);
+            this.lyricsLines = entry.lines || [];
+            this.lyricsLoading = false;
+            this.lyricsActiveIndex = -1;
+            this.updateActiveLyric(this.currentTime);
         },
         async loadLyrics(track) {
             if (!track) {
@@ -1900,14 +1938,15 @@ const app = createApp({
             }
             const cached = this.lyricsCache[track.id];
             if (cached) {
-                this.lyricsText = cached.text;
-                this.lyricsError = cached.error;
-                this.lyricsLoading = false;
+                this.applyLyrics(cached);
                 return;
             }
             this.lyricsLoading = true;
             this.lyricsText = null;
             this.lyricsError = null;
+            this.lyricsSynced = false;
+            this.lyricsLines = [];
+            this.lyricsActiveIndex = -1;
             try {
                 const res = await fetch(`/tracks/${track.id}/lyrics`);
                 if (!res.ok) {
@@ -1918,14 +1957,100 @@ const app = createApp({
                     );
                 }
                 const data = await res.json();
-                this.lyricsText = data.lyrics;
-                this.lyricsCache[track.id] = { text: data.lyrics, error: null };
+                const entry = {
+                    text: data.lyrics,
+                    synced: Boolean(data.synced),
+                    lines: Array.isArray(data.lines) ? data.lines : [],
+                    error: null,
+                };
+                this.lyricsCache[track.id] = entry;
+                if (this.currentTrack && this.currentTrack.id === track.id) {
+                    this.applyLyrics(entry);
+                }
             } catch (err) {
-                this.lyricsError = err.message;
-                this.lyricsCache[track.id] = { text: null, error: err.message };
-            } finally {
-                this.lyricsLoading = false;
+                const entry = {
+                    text: null,
+                    synced: false,
+                    lines: [],
+                    error: err.message,
+                };
+                this.lyricsCache[track.id] = entry;
+                if (this.currentTrack && this.currentTrack.id === track.id) {
+                    this.applyLyrics(entry);
+                }
             }
+        },
+        startLyricsSync() {
+            this.stopLyricsSync();
+            const tick = () => {
+                if (!this.lyricsOpen) {
+                    this._lyricsRaf = null;
+                    return;
+                }
+                const audio = this.$refs.audio;
+                if (audio && this.lyricsSynced && this.lyricsLines.length) {
+                    this.updateActiveLyric(audio.currentTime);
+                }
+                this._lyricsRaf = window.requestAnimationFrame(tick);
+            };
+            this._lyricsRaf = window.requestAnimationFrame(tick);
+        },
+        stopLyricsSync() {
+            if (this._lyricsRaf != null) {
+                window.cancelAnimationFrame(this._lyricsRaf);
+                this._lyricsRaf = null;
+            }
+        },
+        updateActiveLyric(time) {
+            if (!this.lyricsLines.length) {
+                if (this.lyricsActiveIndex !== -1) {
+                    this.lyricsActiveIndex = -1;
+                }
+                return;
+            }
+            let index = -1;
+            for (let i = 0; i < this.lyricsLines.length; i++) {
+                if (this.lyricsLines[i].time <= time + 0.05) {
+                    index = i;
+                } else {
+                    break;
+                }
+            }
+            if (index !== this.lyricsActiveIndex) {
+                this.lyricsActiveIndex = index;
+                this.$nextTick(() => this.scrollActiveLyric());
+            }
+        },
+        scrollActiveLyric() {
+            const container = this.$refs.lyricsBody;
+            if (!container) {
+                return;
+            }
+            const active = container.querySelector(".lyric-line.active");
+            if (!active) {
+                return;
+            }
+            const reduce =
+                window.matchMedia &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const top =
+                active.offsetTop -
+                container.clientHeight / 2 +
+                active.offsetHeight / 2;
+            container.scrollTo({
+                top: Math.max(0, top),
+                behavior: reduce ? "auto" : "smooth",
+            });
+        },
+        seekToLyric(line) {
+            const audio = this.$refs.audio;
+            if (!audio || !line || !Number.isFinite(Number(line.time))) {
+                return;
+            }
+            const time = Number(line.time);
+            audio.currentTime = time;
+            this.currentTime = time;
+            this.updateActiveLyric(time);
         },
 
         // ---------- playback ----------
@@ -1972,6 +2097,136 @@ const app = createApp({
                 this.shuffleOrder.push(track);
             }
         },
+        handleGlobalKeydown(event) {
+            if (event.key === "Escape") {
+                if (this.folderPickerOpen) {
+                    this.closeFolderPicker();
+                } else if (this.addToPlaylistOpen) {
+                    this.closeAddToPlaylist();
+                } else if (this.playlistModalOpen) {
+                    this.closePlaylistModal();
+                } else if (this.lyricsOpen) {
+                    this.closeLyrics();
+                }
+                return;
+            }
+            if (
+                event.defaultPrevented ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey
+            ) {
+                return;
+            }
+            const target = event.target;
+            if (
+                target &&
+                (target.isContentEditable ||
+                    /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ""))
+            ) {
+                return;
+            }
+            if (
+                this.folderPickerOpen ||
+                this.addToPlaylistOpen ||
+                this.playlistModalOpen
+            ) {
+                return;
+            }
+            const audio = this.$refs.audio;
+            if (!this.currentTrack || !audio || !audio.src) {
+                return;
+            }
+            const key =
+                event.key.length === 1 ? event.key.toLowerCase() : event.key;
+            const isSpace = event.code === "Space" || event.key === " ";
+            if (isSpace || key === "k") {
+                if (event.repeat) {
+                    return;
+                }
+                event.preventDefault();
+                this.togglePlay();
+                return;
+            }
+            if (key === "ArrowLeft" || key === "ArrowRight") {
+                event.preventDefault();
+                if (event.shiftKey) {
+                    if (event.repeat) {
+                        return;
+                    }
+                    if (key === "ArrowLeft") {
+                        this.prev();
+                    } else {
+                        this.next();
+                    }
+                } else {
+                    this.seekBy(key === "ArrowLeft" ? -5 : 5);
+                }
+                return;
+            }
+            if (key === "ArrowUp" || key === "ArrowDown") {
+                event.preventDefault();
+                this.changeVolume(key === "ArrowUp" ? 0.05 : -0.05);
+                return;
+            }
+            if (key === "m") {
+                if (event.repeat) {
+                    return;
+                }
+                event.preventDefault();
+                this.toggleMute();
+                return;
+            }
+            if (key === "n" || key === "p") {
+                if (event.repeat) {
+                    return;
+                }
+                event.preventDefault();
+                if (key === "n") {
+                    this.next();
+                } else {
+                    this.prev();
+                }
+            }
+        },
+        seekBy(seconds) {
+            const audio = this.$refs.audio;
+            if (!audio) {
+                return;
+            }
+            const duration = Number.isFinite(audio.duration)
+                ? audio.duration
+                : this.duration;
+            let nextTime = Math.max(0, audio.currentTime + seconds);
+            if (Number.isFinite(duration) && duration > 0) {
+                nextTime = Math.min(duration, nextTime);
+            }
+            audio.currentTime = nextTime;
+            this.currentTime = nextTime;
+            if (this.lyricsOpen) {
+                this.updateActiveLyric(nextTime);
+            }
+        },
+        changeVolume(delta) {
+            const next = Math.min(
+                1,
+                Math.max(0, Math.round((this.volume + delta) * 100) / 100)
+            );
+            this.volume = next;
+            const audio = this.$refs.audio;
+            if (audio) {
+                audio.volume = next;
+                if (delta > 0 && next > 0) {
+                    audio.muted = false;
+                }
+            }
+        },
+        toggleMute() {
+            const audio = this.$refs.audio;
+            if (audio) {
+                audio.muted = !audio.muted;
+            }
+        },
         togglePlay() {
             const audio = this.$refs.audio;
             if (!this.currentTrack || !audio.src) {
@@ -2014,6 +2269,9 @@ const app = createApp({
         },
         onTimeUpdate() {
             this.currentTime = this.$refs.audio.currentTime;
+            if (this.lyricsOpen && this.lyricsSynced) {
+                this.updateActiveLyric(this.currentTime);
+            }
         },
         onLoadedMeta() {
             this.duration = this.$refs.audio.duration;
@@ -2024,6 +2282,9 @@ const app = createApp({
             if (Number.isFinite(value)) {
                 audio.currentTime = value;
                 this.currentTime = value;
+                if (this.lyricsOpen) {
+                    this.updateActiveLyric(value);
+                }
             }
         },
         setVolume() {
