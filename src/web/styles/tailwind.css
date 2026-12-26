@@ -1536,20 +1536,17 @@
 
   /* ---------- Lyrics modal ---------- */
   .lyrics-backdrop {
-    @apply fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-6;
+    @apply fixed inset-0 z-30 flex bg-black/50;
   }
 
   .lyrics-modal {
-    @apply relative w-[min(560px,100%)] overflow-y-auto rounded-xl border border-base-300 bg-base-200;
-    max-height: calc(100vh - 7rem);
-    padding: 1.4rem 1.6rem;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    @apply relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-base-200;
   }
 
   .lyrics-close {
-    @apply absolute right-[0.6rem] top-[0.6rem] inline-flex cursor-pointer items-center justify-center rounded-full border border-base-300 bg-transparent text-base-content;
-    width: 2.1rem;
-    height: 2.1rem;
+    @apply absolute right-4 top-4 z-10 inline-flex cursor-pointer items-center justify-center rounded-full border border-base-300 bg-base-200 text-base-content;
+    width: 2.2rem;
+    height: 2.2rem;
   }
 
   .lyrics-close:hover {
@@ -1557,11 +1554,10 @@
   }
 
   .lyrics-head {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    padding-right: 2.2rem;
-    margin-bottom: 1.1rem;
+    @apply flex flex-none items-center gap-3 border-b border-base-300 bg-base-200 px-6 py-4;
+    padding-right: 4.5rem;
+    position: relative;
+    z-index: 1;
   }
 
   .lyrics-cover {
@@ -1574,17 +1570,117 @@
   .lyrics-meta {
     display: flex;
     flex-direction: column;
+    gap: 0.1rem;
     min-width: 0;
   }
 
   .lyrics-meta strong {
-    font-size: 1.05rem;
+    font-size: 1.1rem;
   }
 
   .lyrics-meta .muted {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .lyrics-album {
+    color: var(--color-primary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lyrics-scroll {
+    @apply relative flex-1 overflow-y-auto px-6;
+    padding-top: 2rem;
+    padding-bottom: 45vh;
+  }
+
+  .lyrics-scroll-now {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 2rem;
+  }
+
+  .lyrics-now {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    text-align: center;
+  }
+
+  .lyrics-now-line {
+    max-width: 900px;
+    margin: 0;
+    color: var(--color-primary);
+    font-size: clamp(1.5rem, 3.4vw, 2.8rem);
+    font-weight: 800;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  .lyric-swap-enter-active,
+  .lyric-swap-leave-active {
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  .lyric-swap-enter-from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  .lyric-swap-leave-to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  .lyrics-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+  }
+
+  .lyric-line {
+    display: block;
+    width: 100%;
+    padding: 0.35rem 0.75rem;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: var(--color-base-content);
+    font: inherit;
+    font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    opacity: 0.55;
+    transform-origin: left center;
+    transition: color 0.2s, opacity 0.2s, transform 0.2s, background-color 0.2s;
+  }
+
+  .lyric-line:hover {
+    opacity: 0.85;
+  }
+
+  .lyric-line.past {
+    opacity: 0.4;
+  }
+
+  .lyric-line.active {
+    color: var(--color-primary);
+    opacity: 1;
+    transform: scale(1.03);
   }
 
   .lyrics-body {
@@ -1594,14 +1690,40 @@
   }
 
   .lyrics-text {
-    margin: 0;
+    max-width: 820px;
+    margin: 0 auto;
     padding: 0.25rem 0;
     font-family: inherit;
-    font-size: 0.95rem;
-    line-height: 1.6;
+    font-size: 1rem;
+    line-height: 1.7;
     white-space: pre-wrap;
     word-break: break-word;
     color: var(--color-base-content);
+  }
+
+  @media (max-width: 560px) {
+    .lyrics-head {
+      padding-left: 1rem;
+      padding-right: 3.8rem;
+    }
+
+    .lyrics-cover {
+      width: 44px;
+      height: 44px;
+    }
+
+    .lyrics-scroll {
+      padding-left: 1rem;
+      padding-right: 1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lyric-line,
+    .lyric-swap-enter-active,
+    .lyric-swap-leave-active {
+      transition: none;
+    }
   }
 
   /* ---------- Playlists ---------- */

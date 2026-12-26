@@ -9,6 +9,7 @@ __pycache__
 .env
 *.db
 artwork
+lyrics_cache
 data
 music
 migrations

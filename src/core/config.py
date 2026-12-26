@@ -5,6 +5,10 @@ class Settings(BaseSettings):
     DB_URL: str
     MUSIC_DIR: str | None = None
     ARTWORK_DIR: str = "artwork"
+    # Folder where fetched synced lyrics are cached.
+    LYRICS_CACHE_DIR: str = "lyrics_cache"
+    # Fall back to LRCLIB when a file only has unsynced lyrics.
+    FETCH_SYNCED_LYRICS: bool = True
     # Semicolon-separated artist names that should never be split, e.g.
     # ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"
     ARTIST_GROUPS: str = ""

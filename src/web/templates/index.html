@@ -2033,37 +2033,74 @@
             aria-modal="true"
             :aria-label="currentTrack ? `Lyrics — ${currentTrack.title}` : 'Lyrics'"
         >
-            <button
-                type="button"
-                class="lyrics-close"
-                @click="closeLyrics()"
-                aria-label="Close lyrics"
-                title="Close lyrics"
-            >
-                <lucide-icon name="x"></lucide-icon>
-            </button>
-            <div v-if="currentTrack" class="lyrics-head">
-                <img
-                    v-if="albumArtwork(currentTrack)"
-                    class="lyrics-cover"
-                    :src="albumArtwork(currentTrack)"
-                    alt=""
-                    @error="onArtworkError"
+            <div class="lyrics-head">
+                <button
+                    type="button"
+                    class="lyrics-close"
+                    @click="closeLyrics()"
+                    aria-label="Close lyrics"
+                    title="Close lyrics"
                 >
-                <div class="lyrics-meta">
-                    <strong>[[ currentTrack.title ]]</strong>
-                    <span class="muted">[[ artistsOf(currentTrack) ]] · [[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
+                    <lucide-icon name="x"></lucide-icon>
+                </button>
+                <template v-if="currentTrack">
+                    <img
+                        v-if="albumArtwork(currentTrack)"
+                        class="lyrics-cover"
+                        :src="albumArtwork(currentTrack)"
+                        alt=""
+                        @error="onArtworkError"
+                    >
+                    <div class="lyrics-meta">
+                        <strong class="lyrics-track-title">[[ currentTrack.title ]]</strong>
+                        <span class="muted lyrics-artist">[[ artistsOf(currentTrack) ]]</span>
+                        <span class="lyrics-album">[[ (currentTrack.album && currentTrack.album.title) || '—' ]]</span>
+                    </div>
+                </template>
+            </div>
+            <div
+                ref="lyricsBody"
+                class="lyrics-scroll"
+                :class="{ 'lyrics-scroll-now': lyricsNowPlaying }"
+            >
+                <div v-if="lyricsLoading" class="lyrics-body">
+                    <p class="muted">Loading lyrics…</p>
                 </div>
-            </div>
-            <div v-if="lyricsLoading" class="lyrics-body">
-                <p class="muted">Loading lyrics…</p>
-            </div>
-            <div v-else-if="lyricsError" class="lyrics-body">
-                <p class="muted">[[ lyricsError ]]</p>
-            </div>
-            <pre v-else-if="lyricsText" class="lyrics-text">[[ lyricsText ]]</pre>
-            <div v-else class="lyrics-body">
-                <p class="muted">No lyrics available for this track.</p>
+                <div v-else-if="lyricsError" class="lyrics-body">
+                    <p class="muted">[[ lyricsError ]]</p>
+                </div>
+                <template v-else-if="lyricsSynced && lyricsLines.length">
+                    <div
+                        v-if="lyricsNowPlaying"
+                        class="lyrics-now"
+                        aria-live="polite"
+                    >
+                        <transition name="lyric-swap" mode="out-in">
+                            <p
+                                :key="lyricsActiveIndex"
+                                class="lyrics-now-line"
+                            >[[ currentLyricLine.text ]]</p>
+                        </transition>
+                    </div>
+                    <div v-else class="lyrics-lines">
+                        <button
+                            v-for="(line, index) in lyricsLines"
+                            :key="index"
+                            type="button"
+                            class="lyric-line"
+                            :class="{
+                                active: index === lyricsActiveIndex,
+                                past: index < lyricsActiveIndex,
+                            }"
+                            :aria-current="index === lyricsActiveIndex ? 'true' : null"
+                            @click="seekToLyric(line)"
+                        >[[ line.text ]]</button>
+                    </div>
+                </template>
+                <pre v-else-if="lyricsText" class="lyrics-text">[[ lyricsText ]]</pre>
+                <div v-else class="lyrics-body">
+                    <p class="muted">No lyrics available for this track.</p>
+                </div>
             </div>
         </div>
     </div>

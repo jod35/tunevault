@@ -54,11 +54,19 @@ class GenreBrief(BaseModel):
     name: str
 
 
+class LyricLine(BaseModel):
+    """A single lyric line and its start time in seconds."""
+
+    time: float
+    text: str
+
+
 class LyricsRead(BaseModel):
     """Embedded lyrics for a track."""
 
     lyrics: str
     synced: bool = False
+    lines: list[LyricLine] = Field(default_factory=list)
 
 
 class TrackRead(BaseModel):

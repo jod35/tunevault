@@ -116,6 +116,16 @@ async def test_home_renders_template(client):
     assert "openLyrics()" in response.text
     assert 'class="lyrics-backdrop"' in response.text
     assert 'class="lyrics-modal"' in response.text
+    assert 'class="lyrics-head"' in response.text
+    assert 'class="lyrics-album"' in response.text
+    assert 'class="lyrics-scroll"' in response.text
+    assert 'ref="lyricsBody"' in response.text
+    assert 'class="lyric-line"' in response.text
+    assert 'class="lyrics-now"' in response.text
+    assert "lyricsSynced && lyricsLines.length" in response.text
+    assert "lyricsNowPlaying" in response.text
+    assert "currentLyricLine.text" in response.text
+    assert "seekToLyric(line)" in response.text
     assert "No lyrics available for this track." in response.text
     # Artists navigation, grid, detail view, and linked artist names.
     assert "goArtists()" in response.text
@@ -234,8 +244,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=14" in response.text
-    assert "/static/app.js?v=13" in response.text
+    assert "/static/styles.css?v=16" in response.text
+    assert "/static/app.js?v=15" in response.text
     assert 'class="sidebar-head-actions"' in response.text
     assert 'class="library-sync"' in response.text
     assert "libraryRefreshFlash" in response.text
