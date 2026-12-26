@@ -5,7 +5,7 @@
 <h1 align="center">TuneVault</h1>
 
 <p align="center">
-  <strong>Your own private music streaming service — for the music you already own.</strong>
+  <strong>Your own private music streaming service - for the music you already own.</strong>
 </p>
 
 TuneVault turns a folder of music files into a beautiful, Spotify-style library
@@ -16,27 +16,27 @@ cloud, no uploading your library anywhere.
 
 ## What you get
 
-- **A home dashboard for your collection** — total tracks, albums, artists and
+- **A home dashboard for your collection** - total tracks, albums, artists and
   playtime, a rotating random album slider, recently added albums, your
   playlists, random album picks, and top genres, plus one-click buttons to play
   an album or shuffle the whole library.
-- **A full music player** — play tracks, albums, artists, genres or playlists;
+- **A full music player** - play tracks, albums, artists, genres or playlists;
   build a queue; seek, skip and control volume; see what's playing in the bar
   at the bottom.
-- **Lyrics straight from your files** — click the song in
+- **Lyrics straight from your files** - click the song in
   the player to open a lyrics view. Lyrics come from the tags already embedded
   in your audio files (no extra data entry); tracks without lyrics simply say
   so.
-- **Playlists that stay put** — create playlists, save the current queue as a
+- **Playlists that stay put** - create playlists, save the current queue as a
   playlist, add the queue or a single song to an existing playlist, reorder or
   remove tracks, rename or delete playlists. Everything is saved in the local
   database.
-- **Smart artist and album handling** — combined artist tags like
+- **Smart artist and album handling** - combined artist tags like
   "Artist A feat. Artist B" or "Artist A & Artist B" are automatically split
   into separate artists with their own pages. Albums are grouped by their album
   artist, and re-importing cleans up duplicate or orphaned artists and albums.
   Bands with "&" in their name can be protected with a simple setting.
-- **Browse your way** — list or card views on list pages (remembered across
+- **Browse your way** - list or card views on list pages (remembered across
   pages and reloads), plus search and filters while browsing songs, albums,
   artists and genres.
 - **Eight gorgeous themes**, each with a dark and light variant: Catppuccin,
@@ -61,7 +61,7 @@ cloud, no uploading your library anywhere.
 
 *Settings: pick a theme and card size, or switch to the Library tab to choose your music folder and refresh your library.*
 
-## Quick start (Docker — recommended)
+## Quick start (Docker - recommended)
 
 You only need [Docker](https://docs.docker.com/get-docker/) with Compose v2.
 Python, Node, and configuration files are all handled for you.
@@ -141,13 +141,13 @@ starting the container, and your tracks, playlists and artwork will be there.
 
 Handy environment variables:
 
-- `TUNOVAULT_MUSIC_DIR` — host folder mounted at `/music` in the container
+- `TUNOVAULT_MUSIC_DIR` - host folder mounted at `/music` in the container
   (default: `./music`).
-- `TUNOVAULT_HOST_HOME` — host folder exposed to the web UI folder picker
+- `TUNOVAULT_HOST_HOME` - host folder exposed to the web UI folder picker
   (default: `$HOME`, then `%USERPROFILE%`).
-- `TUNOVAULT_HOST_MOUNT` — container path where `TUNOVAULT_HOST_HOME` is
+- `TUNOVAULT_HOST_MOUNT` - container path where `TUNOVAULT_HOST_HOME` is
   mounted (default: `/host-home`).
-- `TUNOVAULT_PORT` — port to serve on, bound to `127.0.0.1` only
+- `TUNOVAULT_PORT` - port to serve on, bound to `127.0.0.1` only
   (default: `8000`).
 
 ## Using TuneVault
@@ -176,7 +176,7 @@ TuneVault is a small self-hosted web app made of a few well-known pieces:
 - **Backend:** [FastAPI](https://fastapi.tiangolo.com/) (Python) serves the web
   UI, a JSON API and audio streaming. Interactive API docs are available at
   `/docs` while the app is running.
-- **Database:** SQLite — a single local file (`project.db` in the repo, or
+- **Database:** SQLite - a single local file (`project.db` in the repo, or
   `/data/project.db` in Docker) stores tracks, albums, artists, genres,
   playlists and settings. No database server to manage.
 - **Frontend:** [Vue 3](https://vuejs.org/) and
@@ -202,16 +202,16 @@ mainly useful for local development or customization:
 
 ## Troubleshooting
 
-- **"Docker daemon is not running"** — start Docker (for example
+- **"Docker daemon is not running"** - start Docker (for example
   `sudo systemctl start docker`) and run `./tunevault` again.
-- **Port 8000 is already in use** — pick another port:
+- **Port 8000 is already in use** - pick another port:
   `TUNOVAULT_PORT=8080 ./tunevault`, then open <http://127.0.0.1:8080>.
-- **My music folder isn't visible in the picker** — if it's outside your home
+- **My music folder isn't visible in the picker** - if it's outside your home
   folder, add a same-path read-only bind mount to `docker-compose.yml` as shown
   above.
-- **The picker has no folders** — the mounted folder may be empty or not
+- **The picker has no folders** - the mounted folder may be empty or not
   readable. Check the path and run `./tunevault logs` for details.
-- **Something looks stuck** — run `./tunevault logs`, then
+- **Something looks stuck** - run `./tunevault logs`, then
   `./tunevault restart`. Your library and playlists live in `./data` and are
   not affected by restarts.
 
@@ -281,14 +281,14 @@ The eight theme families are defined in `src/web/static/app.js` (`THEMES`) and
 applied before first paint via `src/web/templates/base.html`, so reloads never
 flash the default palette.
 
-- Catppuccin — Mocha / Latte (default: Mocha)
-- Tokyo Night — Night / Day
-- Dracula — Dracula / Alucard
-- Emerald — forest / emerald
-- Sunset — sunset / autumn
-- Neon — synthwave / cupcake
-- Coffee — coffee / caramellatte
-- Nord — night / nord
+- Catppuccin - Mocha / Latte (default: Mocha)
+- Tokyo Night - Night / Day
+- Dracula - Dracula / Alucard
+- Emerald - forest / emerald
+- Sunset - sunset / autumn
+- Neon - synthwave / cupcake
+- Coffee - coffee / caramellatte
+- Nord - night / nord
 
 Catppuccin, Tokyo Night and Dracula are custom palettes defined in
 `src/web/styles/tailwind.css`; the others pair built-in daisyUI themes enabled
@@ -302,12 +302,12 @@ in the same file. To add a theme:
 
 ### Project layout
 
-- `src/api/v1/` — FastAPI routes, models, schemas, services and repositories
+- `src/api/v1/` - FastAPI routes, models, schemas, services and repositories
   (tracks, albums, artists, genres, playlists, library settings)
-- `src/lib/` — music scanner, importer, lyrics extraction, artist/genre credit
+- `src/lib/` - music scanner, importer, lyrics extraction, artist/genre credit
   parsing, filesystem helpers
-- `src/web/` — HTML templates, Vue app, styles and compiled assets
-- `src/cli.py` — command-line importer (`python -m src.cli import`)
-- `src/config.py` — settings loaded from environment / `.env`
-- `Dockerfile`, `docker-compose.yml`, `tunevault` — Docker service setup
-- `tests/` — pytest suite
+- `src/web/` - HTML templates, Vue app, styles and compiled assets
+- `src/cli.py` - command-line importer (`python -m src.cli import`)
+- `src/config.py` - settings loaded from environment / `.env`
+- `Dockerfile`, `docker-compose.yml`, `tunevault` - Docker service setup
+- `tests/` - pytest suite
