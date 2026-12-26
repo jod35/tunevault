@@ -7,9 +7,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
+from src.lib.lrclib import fetch_synced_lyrics
 from src.lib.lyrics import extract_lyrics
 
 from .schemas import (
+    LyricLine,
     LyricsRead,
     TrackCreate,
     TrackQueryParams,
@@ -58,14 +60,52 @@ async def get_track_lyrics(track_id: UUID, service: ServiceDep) -> LyricsRead:
     track = await service.get(track_id)
     path = await resolve_track_file(track, service)
 
-    lyrics, synced = await run_in_threadpool(extract_lyrics, path)
-    if not lyrics:
+    result = await run_in_threadpool(extract_lyrics, path)
+
+    # Prefer embedded timing data; otherwise ask LRCLIB for synced lyrics and
+    # fall back to the file's plain lyrics when nothing better is available.
+    if not result.lines:
+        credits = list(track.artist_credits or [])
+        primary = [
+            credit.artist.name
+            for credit in credits
+            if credit.artist and credit.role == "primary"
+        ]
+        artists: list[str] = []
+        if len(primary) > 1:
+            artists.append(" & ".join(primary))
+        artists.extend(primary)
+        if not artists and credits and credits[0].artist:
+            artists.append(credits[0].artist.name)
+        if artists and track.title:
+            try:
+                duration = float(track.duration) if track.duration is not None else None
+            except (TypeError, ValueError):
+                duration = None
+            remote = await run_in_threadpool(
+                fetch_synced_lyrics,
+                track.id,
+                title=track.title,
+                artist=artists,
+                album=track.album.title if track.album else None,
+                duration=duration,
+            )
+            if remote and remote.text and (remote.synced or not result.text):
+                result = remote
+
+    if not result.text:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No lyrics available for this track",
         )
 
-    return LyricsRead(lyrics=lyrics, synced=synced)
+    return LyricsRead(
+        lyrics=result.text,
+        synced=result.synced,
+        lines=[
+            LyricLine(time=line.time, text=line.text) for line in result.lines
+        ],
+    )
 
 
 @router.get("", response_model=list[TrackRead])
