@@ -1199,6 +1199,19 @@
     margin: 0;
   }
 
+  /* ---------- Multi-disc albums ---------- */
+  .album-disc + .album-disc {
+    margin-top: 1.5rem;
+  }
+
+  .album-disc-title {
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--tv-muted);
+  }
+
   .artist-link,
   .text-link {
     color: inherit;

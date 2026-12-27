@@ -1,5 +1,6 @@
 from src.api.v1 import Album, Track
 from src.api.v1.serializers import artist_brief_from_credit
+from src.api.v1.tracks.sorting import track_sort_key
 
 from .schemas import AlbumRead, TrackBrief
 
@@ -25,5 +26,7 @@ def album_to_read(album: Album) -> AlbumRead:
         created_at=album.created_at,
         updated_at=album.updated_at,
         artists=[artist_brief_from_credit(c) for c in album.artist_credits],
-        tracks=[track_to_brief(t) for t in album.tracks],
+        tracks=[
+            track_to_brief(t) for t in sorted(album.tracks, key=track_sort_key)
+        ],
     )

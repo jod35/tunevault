@@ -485,8 +485,8 @@ async def _import_track(
         track.format = meta.get("format") or track.format
         track.duration = meta.get("duration") or track.duration
         track.file_size = meta.get("file_size") or track.file_size
-        track.track_number = meta.get("track_number") or track.track_number
-        track.disc_number = meta.get("disc_number") or track.disc_number
+        track.track_number = meta.get("track_number")
+        track.disc_number = meta.get("disc_number")
         result.tracks_updated += 1
         if album is not None and track.album_id != album.id:
             old_album_id = track.album_id
