@@ -150,6 +150,76 @@ const DEFAULT_THEME_MODE = "dark";
 // Sections shown as tabs on the Settings page.
 const SETTINGS_TABS = ["themes", "library"];
 
+// Command palette search tuning: limit each library group and debounce typing.
+const PALETTE_SEARCH_LIMIT = 5;
+const PALETTE_DEBOUNCE_MS = 140;
+const CHORD_TIMEOUT_MS = 1200;
+
+// Keyboard shortcut cheat sheet shown with "?" or from the palette.
+const SHORTCUT_GROUPS = [
+    {
+        title: "General",
+        shortcuts: [
+            { keys: ["Ctrl/Cmd", "K"], label: "Open command palette" },
+            { keys: ["/"], label: "Open command palette" },
+            { keys: ["?"], label: "Show keyboard shortcuts" },
+            { keys: ["Esc"], label: "Close palette or dialog" },
+        ],
+    },
+    {
+        title: "Playback",
+        shortcuts: [
+            { keys: ["Space"], label: "Play or pause" },
+            { keys: ["Shift", "Right"], label: "Next track" },
+            { keys: ["Shift", "Left"], label: "Previous track" },
+            { keys: ["Right"], label: "Seek forward 5 seconds" },
+            { keys: ["Left"], label: "Seek back 5 seconds" },
+            { keys: ["Up"], label: "Volume up" },
+            { keys: ["Down"], label: "Volume down" },
+            { keys: ["S"], label: "Toggle shuffle" },
+            { keys: ["L"], label: "Show or hide lyrics" },
+        ],
+    },
+    {
+        title: "Navigate",
+        shortcuts: [
+            { keys: ["G", "H"], label: "Home" },
+            { keys: ["G", "S"], label: "Songs" },
+            { keys: ["G", "A"], label: "Albums" },
+            { keys: ["G", "R"], label: "Artists" },
+            { keys: ["G", "G"], label: "Genres" },
+            { keys: ["G", "P"], label: "Playlists" },
+            { keys: ["G", ","], label: "Settings" },
+        ],
+    },
+    {
+        title: "Appearance",
+        shortcuts: [{ keys: ["T"], label: "Toggle light and dark mode" }],
+    },
+];
+
+function paletteMatchScore(item, query) {
+    const title = (item.title || "").toLowerCase();
+    const subtitle = (item.subtitle || "").toLowerCase();
+    const keywords = (item.keywords || "").toLowerCase();
+    if (`${title} ${subtitle} ${keywords}`.indexOf(query) === -1) {
+        return 0;
+    }
+    if (title === query) {
+        return 5;
+    }
+    if (title.startsWith(query)) {
+        return 4;
+    }
+    if (title.split(/\s+/).some((word) => word.startsWith(query))) {
+        return 3;
+    }
+    if (title.indexOf(query) !== -1) {
+        return 2;
+    }
+    return 1;
+}
+
 function loadPageSize() {
     const stored = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
     return PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE;
@@ -613,6 +683,22 @@ const app = createApp({
             lyricsLines: [],
             lyricsActiveIndex: -1,
             lyricsCache: {},
+            shortcutGroups: SHORTCUT_GROUPS,
+            shortcutsOpen: false,
+            shortcutsLastFocus: null,
+            paletteOpen: false,
+            paletteQuery: "",
+            paletteSelectedIndex: 0,
+            paletteLoading: false,
+            paletteError: null,
+            paletteTrackResults: [],
+            paletteAlbumResults: [],
+            paletteArtistResults: [],
+            paletteRequestId: 0,
+            paletteSearchTimer: null,
+            paletteLastFocus: null,
+            chordPending: null,
+            chordTimer: null,
         };
     },
     created() {
@@ -621,18 +707,30 @@ const app = createApp({
     },
     mounted() {
         window.addEventListener("hashchange", () => this.applyRoute());
-        window.addEventListener("keydown", this.handleGlobalKeydown);
+        window.addEventListener("keydown", this.onGlobalKeydown);
         this.loadLibrarySettings();
         this.connectLibraryEvents();
         this.applyRoute();
     },
     beforeUnmount() {
-        window.removeEventListener("keydown", this.handleGlobalKeydown);
+        window.removeEventListener("keydown", this.onGlobalKeydown);
         this.stopHomeSlider();
         this.stopLyricsSync();
         this.disconnectLibraryEvents();
         this.clearLibraryRefreshing();
         this.clearLibraryRefreshFlash();
+        if (this.paletteSearchTimer) {
+            clearTimeout(this.paletteSearchTimer);
+            this.paletteSearchTimer = null;
+        }
+        if (this.chordTimer) {
+            clearTimeout(this.chordTimer);
+            this.chordTimer = null;
+        }
+        if (this.toastTimer) {
+            clearTimeout(this.toastTimer);
+            this.toastTimer = null;
+        }
     },
     computed: {
         queueTracks() {
@@ -738,12 +836,388 @@ const app = createApp({
                 this.view.kind === "playlist" ? this.view.id : null;
             return this.playlists.filter((pl) => pl.id !== currentPlaylistId);
         },
+        paletteCommands() {
+            const commands = [
+                {
+                    key: "nav-home",
+                    category: "Navigate",
+                    title: "Go to Home",
+                    subtitle: "Open your library dashboard",
+                    icon: "house",
+                    keywords: "home dashboard overview",
+                    shortcut: "G then H",
+                    always: true,
+                    run: () => this.goHome(),
+                },
+                {
+                    key: "nav-songs",
+                    category: "Navigate",
+                    title: "Go to Songs",
+                    subtitle: "Browse every track in your library",
+                    icon: "music",
+                    keywords: "songs tracks music library all",
+                    shortcut: "G then S",
+                    always: true,
+                    run: () => this.goSongs(),
+                },
+                {
+                    key: "nav-albums",
+                    category: "Navigate",
+                    title: "Go to Albums",
+                    subtitle: "Browse albums and releases",
+                    icon: "disc-3",
+                    keywords: "albums releases records",
+                    shortcut: "G then A",
+                    always: true,
+                    run: () => this.goAlbums(),
+                },
+                {
+                    key: "nav-artists",
+                    category: "Navigate",
+                    title: "Go to Artists",
+                    subtitle: "Browse artists in your library",
+                    icon: "mic-vocal",
+                    keywords: "artists bands singers performers",
+                    shortcut: "G then R",
+                    always: true,
+                    run: () => this.goArtists(),
+                },
+                {
+                    key: "nav-genres",
+                    category: "Navigate",
+                    title: "Go to Genres",
+                    subtitle: "Browse music by genre",
+                    icon: "music-2",
+                    keywords: "genres styles categories",
+                    shortcut: "G then G",
+                    always: true,
+                    run: () => this.goGenres(),
+                },
+                {
+                    key: "nav-playlists",
+                    category: "Navigate",
+                    title: "Go to Playlists",
+                    subtitle: "Browse your saved playlists",
+                    icon: "list-music",
+                    keywords: "playlists mixes collections",
+                    shortcut: "G then P",
+                    always: true,
+                    run: () => this.goPlaylists(),
+                },
+                {
+                    key: "nav-settings",
+                    category: "Navigate",
+                    title: "Go to Settings",
+                    subtitle: "Themes, library folder and refresh controls",
+                    icon: "settings",
+                    keywords: "settings preferences options themes library",
+                    shortcut: "G then ,",
+                    always: true,
+                    run: () => this.goSettings(),
+                },
+                {
+                    key: "playback-toggle",
+                    category: "Playback",
+                    title: "Play / Pause",
+                    subtitle: this.currentTrack
+                        ? `Now playing: ${this.currentTrack.title}`
+                        : "Nothing playing",
+                    icon: this.isPlaying ? "pause" : "play",
+                    keywords: "play pause toggle music playback stop start",
+                    shortcut: "Space",
+                    always: true,
+                    run: () => this.togglePlay(),
+                },
+                {
+                    key: "playback-next",
+                    category: "Playback",
+                    title: "Next track",
+                    subtitle: "Skip to the next track in the queue",
+                    icon: "skip-forward",
+                    keywords: "next skip forward track",
+                    shortcut: "Shift+Right",
+                    always: true,
+                    run: () => this.next(),
+                },
+                {
+                    key: "playback-prev",
+                    category: "Playback",
+                    title: "Previous track",
+                    subtitle: "Go back to the previous track",
+                    icon: "skip-back",
+                    keywords: "previous prev back track",
+                    shortcut: "Shift+Left",
+                    always: true,
+                    run: () => this.prev(),
+                },
+                {
+                    key: "playback-shuffle",
+                    category: "Playback",
+                    title: "Toggle shuffle",
+                    subtitle: this.isShuffled ? "Shuffle is on" : "Shuffle is off",
+                    icon: "shuffle",
+                    keywords: "shuffle random toggle playback",
+                    shortcut: "S",
+                    always: true,
+                    run: () => this.toggleShuffle(),
+                },
+                {
+                    key: "playback-lyrics",
+                    category: "Playback",
+                    title: "Show lyrics",
+                    subtitle: this.currentTrack
+                        ? this.currentTrack.title
+                        : "Start a track to read its lyrics",
+                    icon: "scroll-text",
+                    keywords: "lyrics words text karaoke",
+                    shortcut: "L",
+                    always: true,
+                    run: () => this.openLyrics(),
+                },
+                {
+                    key: "playback-shuffle-all",
+                    category: "Playback",
+                    title: "Shuffle all tracks",
+                    subtitle: "Play your whole library in random order",
+                    icon: "dices",
+                    keywords: "shuffle all random library play everything",
+                    always: true,
+                    run: () => this.shuffleAll(),
+                },
+                {
+                    key: "library-refresh",
+                    category: "Library",
+                    title: "Refresh library",
+                    subtitle: "Rescan your music folder for changes",
+                    icon: "refresh-cw",
+                    keywords: "refresh rescan reload update library",
+                    always: true,
+                    run: () => this.refreshLibrary(),
+                },
+                {
+                    key: "library-folder",
+                    category: "Library",
+                    title: "Choose music folder",
+                    subtitle: "Browse and import a different folder",
+                    icon: "folder-open",
+                    keywords: "choose folder directory import library music",
+                    always: true,
+                    run: () => this.openFolderPicker(),
+                },
+                {
+                    key: "playlist-new",
+                    category: "Playlists",
+                    title: "New playlist",
+                    subtitle: "Create an empty playlist",
+                    icon: "plus",
+                    keywords: "new create playlist",
+                    always: true,
+                    run: () => this.openCreatePlaylist(),
+                },
+            ];
+
+            if (this.queueTracks.length) {
+                commands.push({
+                    key: "playlist-save-queue",
+                    category: "Playlists",
+                    title: "Save queue as playlist",
+                    subtitle: `${this.countLabel(this.queueTracks.length, "track")} in the queue`,
+                    icon: "bookmark-plus",
+                    keywords: "save queue playlist current",
+                    run: () => this.saveCurrentQueue(),
+                });
+            }
+            if (this.currentTrack) {
+                commands.push({
+                    key: "playlist-add-current",
+                    category: "Playlists",
+                    title: "Add current track to playlist",
+                    subtitle: this.currentTrack.title,
+                    icon: "list-plus",
+                    keywords: "add current track playlist song",
+                    run: () => this.openAddToPlaylist(this.currentTrack),
+                });
+            }
+            for (const playlist of this.playlists) {
+                commands.push({
+                    key: `open-playlist-${playlist.id}`,
+                    kind: "playlist-open",
+                    category: "Playlists",
+                    title: playlist.name,
+                    subtitle: `${this.countLabel(playlist.track_count || 0, "track")}${
+                        playlist.description ? ` · ${playlist.description}` : ""
+                    }`,
+                    icon: "list-music",
+                    keywords: `playlist ${playlist.name} ${playlist.description || ""}`,
+                    run: () => this.openPlaylist(playlist.id),
+                });
+            }
+
+            commands.push({
+                key: "appearance-toggle-mode",
+                category: "Appearance",
+                title: "Toggle light/dark mode",
+                subtitle: `Current mode: ${this.themeMode === "dark" ? "Dark" : "Light"}`,
+                icon: this.themeMode === "dark" ? "sun" : "moon",
+                keywords: "toggle theme appearance dark light mode",
+                shortcut: "T",
+                always: true,
+                run: () => this.toggleThemeMode(),
+            });
+            for (const theme of THEMES) {
+                commands.push({
+                    key: `theme-${theme.id}`,
+                    category: "Appearance",
+                    title: `Use theme: ${theme.label}`,
+                    subtitle: theme.description,
+                    icon: "palette",
+                    keywords: `theme palette color appearance ${theme.id} ${theme.label}`,
+                    run: () => this.setTheme(theme.id),
+                });
+            }
+
+            commands.push({
+                key: "help-shortcuts",
+                category: "Help",
+                title: "Show keyboard shortcuts",
+                subtitle: "See every shortcut available in TuneVault",
+                icon: "keyboard",
+                keywords: "help keyboard shortcuts hotkeys keys",
+                shortcut: "?",
+                always: true,
+                run: () => this.openShortcuts(),
+            });
+            return commands;
+        },
+        paletteItems() {
+            const query = (this.paletteQuery || "").trim().toLowerCase();
+            const commands = this.paletteCommands;
+            let items;
+            if (!query) {
+                items = commands.filter((item) => item.always);
+            } else {
+                const matched = commands
+                    .map((item) => ({ item, score: paletteMatchScore(item, query) }))
+                    .filter((entry) => entry.score > 0)
+                    .sort((a, b) => b.score - a.score)
+                    .map((entry) => entry.item);
+                const playlistMatches = [];
+                items = [];
+                for (const item of matched) {
+                    if (item.kind === "playlist-open") {
+                        if (playlistMatches.length < PALETTE_SEARCH_LIMIT) {
+                            playlistMatches.push(item);
+                        }
+                    } else {
+                        items.push(item);
+                    }
+                }
+                items.push(...playlistMatches);
+
+                const trackResults = this.paletteTrackResults;
+                for (const track of trackResults) {
+                    const subtitle = [
+                        this.artistsOf(track),
+                        track.album && track.album.title,
+                    ]
+                        .filter(Boolean)
+                        .join(" · ");
+                    items.push({
+                        key: `track-${track.id}`,
+                        category: "Tracks",
+                        title: track.title,
+                        subtitle: subtitle || "Track",
+                        icon: "music",
+                        run: () => this.playTrack(track, trackResults),
+                    });
+                }
+                for (const album of this.paletteAlbumResults) {
+                    items.push({
+                        key: `album-${album.id}`,
+                        category: "Albums",
+                        title: album.title,
+                        subtitle: `Album · ${this.albumByline(album)}`,
+                        icon: "disc-3",
+                        run: () => this.openAlbum(album.id),
+                    });
+                }
+                for (const artist of this.paletteArtistResults) {
+                    items.push({
+                        key: `artist-${artist.id}`,
+                        category: "Artists",
+                        title: artist.name,
+                        subtitle: "Artist",
+                        icon: "mic-vocal",
+                        run: () => this.openArtist(artist.id),
+                    });
+                }
+                const genreMatches = (this.genres || [])
+                    .filter((genre) =>
+                        (genre.name || "").toLowerCase().includes(query)
+                    )
+                    .slice(0, PALETTE_SEARCH_LIMIT);
+                for (const genre of genreMatches) {
+                    items.push({
+                        key: `genre-${genre.id || genre.name}`,
+                        category: "Genres",
+                        title: genre.name,
+                        subtitle: this.countLabel(
+                            genre.track_count || 0,
+                            "track"
+                        ),
+                        icon: "music-2",
+                        run: () => this.openGenre(genre.name),
+                    });
+                }
+            }
+            return items.map((item, index) => ({ ...item, index }));
+        },
+        paletteSections() {
+            const sections = [];
+            const byCategory = new Map();
+            for (const item of this.paletteItems) {
+                let section = byCategory.get(item.category);
+                if (!section) {
+                    section = { category: item.category, items: [] };
+                    byCategory.set(item.category, section);
+                    sections.push(section);
+                }
+                section.items.push(item);
+            }
+            return sections;
+        },
+        paletteItemCount() {
+            return this.paletteItems.length;
+        },
+        paletteActiveDescendant() {
+            if (!this.paletteOpen || !this.paletteItems.length) {
+                return null;
+            }
+            const index = Math.min(
+                this.paletteSelectedIndex,
+                this.paletteItems.length - 1
+            );
+            return `palette-option-${index}`;
+        },
     },
     watch: {
         "currentTrack.id"() {
             if (this.lyricsOpen && this.currentTrack) {
                 this.lyricsActiveIndex = -1;
                 this.loadLyrics(this.currentTrack);
+            }
+        },
+        paletteItemCount(count) {
+            if (this.paletteSelectedIndex >= count) {
+                this.paletteSelectedIndex = Math.max(0, count - 1);
+            }
+            if (this.paletteOpen) {
+                this.scrollPaletteSelection();
+            }
+        },
+        paletteSelectedIndex() {
+            if (this.paletteOpen) {
+                this.scrollPaletteSelection();
             }
         },
     },
@@ -773,6 +1247,9 @@ const app = createApp({
             }
             this.themeMode = mode;
             this.applyTheme();
+        },
+        toggleThemeMode() {
+            this.setThemeMode(this.themeMode === "dark" ? "light" : "dark");
         },
 
         // ---------- card grid size ----------
@@ -861,6 +1338,12 @@ const app = createApp({
             return { kind: "welcome", id: null };
         },
         async applyRoute() {
+            if (this.paletteOpen) {
+                this.closePalette(false);
+            }
+            if (this.shortcutsOpen) {
+                this.closeShortcuts(false);
+            }
             if (this.addToPlaylistOpen) {
                 this.closeAddToPlaylist();
             }
@@ -920,6 +1403,452 @@ const app = createApp({
         },
         goSettings() {
             window.location.hash = "#/settings";
+        },
+
+        // ---------- command palette & keyboard shortcuts ----------
+        openPalette() {
+            if (this.paletteOpen) {
+                return;
+            }
+            this.paletteLastFocus = document.activeElement;
+            if (this.shortcutsOpen) {
+                this.closeShortcuts(false);
+            }
+            if (this.folderPickerOpen) {
+                this.closeFolderPicker();
+            }
+            if (this.addToPlaylistOpen) {
+                this.closeAddToPlaylist();
+            }
+            if (this.playlistModalOpen) {
+                this.closePlaylistModal();
+            }
+            if (this.lyricsOpen) {
+                this.closeLyrics();
+            }
+            this.cancelChord();
+            if (this.paletteSearchTimer) {
+                clearTimeout(this.paletteSearchTimer);
+                this.paletteSearchTimer = null;
+            }
+            this.paletteRequestId += 1;
+            this.paletteOpen = true;
+            this.paletteQuery = "";
+            this.paletteSelectedIndex = 0;
+            this.paletteLoading = false;
+            this.paletteError = null;
+            this.paletteTrackResults = [];
+            this.paletteAlbumResults = [];
+            this.paletteArtistResults = [];
+            this.ensureGenres();
+            this.ensurePlaylists();
+            this.$nextTick(() => {
+                const input = this.$refs.paletteInput;
+                if (input && typeof input.focus === "function") {
+                    input.focus();
+                }
+            });
+        },
+        closePalette(restoreFocus = true) {
+            this.paletteOpen = false;
+            if (this.paletteSearchTimer) {
+                clearTimeout(this.paletteSearchTimer);
+                this.paletteSearchTimer = null;
+            }
+            this.paletteRequestId += 1;
+            this.paletteQuery = "";
+            this.paletteSelectedIndex = 0;
+            this.paletteLoading = false;
+            this.paletteError = null;
+            this.paletteTrackResults = [];
+            this.paletteAlbumResults = [];
+            this.paletteArtistResults = [];
+            const target = this.paletteLastFocus;
+            this.paletteLastFocus = null;
+            if (
+                restoreFocus &&
+                target &&
+                target.isConnected &&
+                typeof target.focus === "function"
+            ) {
+                this.$nextTick(() => {
+                    if (target.isConnected) {
+                        target.focus();
+                    }
+                });
+            }
+        },
+        onPaletteInput(event) {
+            const value = event && event.target ? event.target.value : "";
+            this.paletteQuery = value;
+            this.paletteSelectedIndex = 0;
+            this.paletteError = null;
+            if (this.paletteSearchTimer) {
+                clearTimeout(this.paletteSearchTimer);
+                this.paletteSearchTimer = null;
+            }
+            this.paletteRequestId += 1;
+            this.paletteTrackResults = [];
+            this.paletteAlbumResults = [];
+            this.paletteArtistResults = [];
+            const query = value.trim();
+            if (!query) {
+                this.paletteLoading = false;
+                return;
+            }
+            this.paletteLoading = true;
+            this.paletteSearchTimer = setTimeout(() => {
+                this.paletteSearchTimer = null;
+                this.searchPaletteContent(query);
+            }, PALETTE_DEBOUNCE_MS);
+        },
+        async searchPaletteContent(query) {
+            const requestId = ++this.paletteRequestId;
+            this.paletteLoading = true;
+            this.paletteError = null;
+            try {
+                const [tracksRes, albumsRes, artistsRes] = await Promise.all([
+                    fetch(
+                        buildUrl("tracks", {
+                            search: query,
+                            limit: PALETTE_SEARCH_LIMIT,
+                        })
+                    ),
+                    fetch(
+                        buildUrl("albums", {
+                            search: query,
+                            limit: PALETTE_SEARCH_LIMIT,
+                        })
+                    ),
+                    fetch(
+                        buildUrl("artists", {
+                            search: query,
+                            limit: PALETTE_SEARCH_LIMIT,
+                        })
+                    ),
+                ]);
+                if (requestId !== this.paletteRequestId) {
+                    return;
+                }
+                const failed = [tracksRes, albumsRes, artistsRes].find(
+                    (res) => !res.ok
+                );
+                if (failed) {
+                    throw new Error(`Search failed (${failed.status})`);
+                }
+                const [tracks, albums, artists] = await Promise.all([
+                    tracksRes.json(),
+                    albumsRes.json(),
+                    artistsRes.json(),
+                ]);
+                if (requestId !== this.paletteRequestId) {
+                    return;
+                }
+                this.paletteTrackResults = tracks;
+                this.paletteAlbumResults = albums;
+                this.paletteArtistResults = artists;
+            } catch (err) {
+                if (requestId !== this.paletteRequestId) {
+                    return;
+                }
+                this.paletteTrackResults = [];
+                this.paletteAlbumResults = [];
+                this.paletteArtistResults = [];
+                this.paletteError = err.message;
+            } finally {
+                if (requestId === this.paletteRequestId) {
+                    this.paletteLoading = false;
+                }
+            }
+        },
+        setPaletteIndex(index) {
+            if (typeof index !== "number") {
+                return;
+            }
+            if (index !== this.paletteSelectedIndex) {
+                this.paletteSelectedIndex = index;
+            }
+        },
+        onPaletteKeydown(event) {
+            if (event.isComposing) {
+                return;
+            }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                const count = this.paletteItems.length;
+                if (!count) {
+                    return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                const delta = event.key === "ArrowDown" ? 1 : -1;
+                this.paletteSelectedIndex =
+                    (this.paletteSelectedIndex + delta + count) % count;
+                return;
+            }
+            if (event.key === "Enter") {
+                const item = this.paletteItems[this.paletteSelectedIndex];
+                if (item) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.selectPaletteItem(item);
+                }
+                return;
+            }
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                this.closePalette();
+                return;
+            }
+            if (event.key === "Tab") {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        },
+        selectPaletteItem(item) {
+            if (!item) {
+                return;
+            }
+            const run = item.run;
+            this.closePalette(false);
+            if (typeof run === "function") {
+                run();
+            }
+        },
+        scrollPaletteSelection() {
+            this.$nextTick(() => {
+                const container = this.$refs.paletteResults;
+                if (!container) {
+                    return;
+                }
+                const option = container.querySelector(
+                    `#palette-option-${this.paletteSelectedIndex}`
+                );
+                if (option && typeof option.scrollIntoView === "function") {
+                    option.scrollIntoView({ block: "nearest" });
+                }
+            });
+        },
+        openShortcuts() {
+            if (this.shortcutsOpen) {
+                return;
+            }
+            this.cancelChord();
+            this.shortcutsLastFocus = document.activeElement;
+            this.shortcutsOpen = true;
+            this.$nextTick(() => {
+                const close = this.$refs.shortcutsClose;
+                if (close && typeof close.focus === "function") {
+                    close.focus();
+                }
+            });
+        },
+        closeShortcuts(restoreFocus = true) {
+            this.shortcutsOpen = false;
+            const target = this.shortcutsLastFocus;
+            this.shortcutsLastFocus = null;
+            if (
+                restoreFocus &&
+                target &&
+                target.isConnected &&
+                typeof target.focus === "function"
+            ) {
+                this.$nextTick(() => {
+                    if (target.isConnected) {
+                        target.focus();
+                    }
+                });
+            }
+        },
+        startChord() {
+            if (this.chordTimer) {
+                clearTimeout(this.chordTimer);
+            }
+            this.chordPending = "g";
+            this.chordTimer = setTimeout(() => {
+                this.chordPending = null;
+                this.chordTimer = null;
+            }, CHORD_TIMEOUT_MS);
+        },
+        cancelChord() {
+            if (this.chordTimer) {
+                clearTimeout(this.chordTimer);
+                this.chordTimer = null;
+            }
+            this.chordPending = null;
+        },
+        isEditableTarget(target) {
+            if (!target || !target.tagName) {
+                return false;
+            }
+            const tag = target.tagName.toLowerCase();
+            return (
+                tag === "input" ||
+                tag === "textarea" ||
+                tag === "select" ||
+                !!target.isContentEditable
+            );
+        },
+        isActivatableTarget(target) {
+            if (!target || !target.tagName) {
+                return false;
+            }
+            const tag = target.tagName.toLowerCase();
+            return (
+                tag === "button" ||
+                tag === "a" ||
+                target.getAttribute("role") === "button"
+            );
+        },
+        onGlobalKeydown(event) {
+            if (event.isComposing) {
+                return;
+            }
+            const key = (event.key || "").toLowerCase();
+            const mod = event.ctrlKey || event.metaKey;
+            if (mod && !event.altKey && key === "k") {
+                event.preventDefault();
+                if (this.paletteOpen) {
+                    this.closePalette();
+                } else {
+                    this.openPalette();
+                }
+                return;
+            }
+            if (this.paletteOpen) {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    this.closePalette();
+                }
+                return;
+            }
+            if (event.key === "Escape") {
+                this.cancelChord();
+                if (this.shortcutsOpen) {
+                    this.closeShortcuts();
+                } else if (this.folderPickerOpen) {
+                    this.closeFolderPicker();
+                } else if (this.addToPlaylistOpen) {
+                    this.closeAddToPlaylist();
+                } else if (this.playlistModalOpen) {
+                    this.closePlaylistModal();
+                } else if (this.lyricsOpen) {
+                    this.closeLyrics();
+                }
+                return;
+            }
+            if (this.shortcutsOpen) {
+                if (event.key === "?") {
+                    event.preventDefault();
+                    this.closeShortcuts();
+                }
+                return;
+            }
+            const target = event.target;
+            if (this.isEditableTarget(target)) {
+                return;
+            }
+            if (event.ctrlKey || event.metaKey || event.altKey) {
+                return;
+            }
+            if (
+                this.folderPickerOpen ||
+                this.addToPlaylistOpen ||
+                this.playlistModalOpen ||
+                this.lyricsOpen
+            ) {
+                return;
+            }
+            if (this.chordPending === "g") {
+                this.cancelChord();
+                const destinations = {
+                    h: () => this.goHome(),
+                    s: () => this.goSongs(),
+                    a: () => this.goAlbums(),
+                    r: () => this.goArtists(),
+                    g: () => this.goGenres(),
+                    p: () => this.goPlaylists(),
+                    ",": () => this.goSettings(),
+                };
+                const destination = destinations[key];
+                if (destination) {
+                    event.preventDefault();
+                    destination();
+                }
+                return;
+            }
+            if (key === "g" && !event.shiftKey) {
+                this.startChord();
+                return;
+            }
+            if (event.key === "?") {
+                event.preventDefault();
+                this.openShortcuts();
+                return;
+            }
+            if (key === "/") {
+                event.preventDefault();
+                this.openPalette();
+                return;
+            }
+            if (event.key === " " || event.code === "Space") {
+                if (this.isActivatableTarget(target)) {
+                    return;
+                }
+                event.preventDefault();
+                this.togglePlay();
+                return;
+            }
+            if (event.shiftKey && event.key === "ArrowRight") {
+                event.preventDefault();
+                this.next();
+                return;
+            }
+            if (event.shiftKey && event.key === "ArrowLeft") {
+                event.preventDefault();
+                this.prev();
+                return;
+            }
+            if (!event.shiftKey && event.key === "ArrowRight") {
+                if (this.currentTrack) {
+                    event.preventDefault();
+                    this.seekBy(5);
+                }
+                return;
+            }
+            if (!event.shiftKey && event.key === "ArrowLeft") {
+                if (this.currentTrack) {
+                    event.preventDefault();
+                    this.seekBy(-5);
+                }
+                return;
+            }
+            if (event.key === "ArrowUp") {
+                event.preventDefault();
+                this.adjustVolume(0.05);
+                return;
+            }
+            if (event.key === "ArrowDown") {
+                event.preventDefault();
+                this.adjustVolume(-0.05);
+                return;
+            }
+            if (key === "l") {
+                if (this.currentTrack || this.lyricsOpen) {
+                    event.preventDefault();
+                    this.toggleLyrics();
+                }
+                return;
+            }
+            if (key === "s") {
+                event.preventDefault();
+                this.toggleShuffle();
+                return;
+            }
+            if (key === "t") {
+                event.preventDefault();
+                this.toggleThemeMode();
+            }
         },
 
         // ---------- home / overview ----------
@@ -1932,6 +2861,13 @@ const app = createApp({
             this.lyricsActiveIndex = -1;
             this.updateActiveLyric(this.currentTime);
         },
+        toggleLyrics() {
+            if (this.lyricsOpen) {
+                this.closeLyrics();
+            } else {
+                this.openLyrics();
+            }
+        },
         async loadLyrics(track) {
             if (!track) {
                 return;
@@ -2286,6 +3222,35 @@ const app = createApp({
                     this.updateActiveLyric(value);
                 }
             }
+        },
+        seekBy(seconds) {
+            const audio = this.$refs.audio;
+            if (!this.currentTrack || !audio) {
+                return;
+            }
+            const duration = Number.isFinite(audio.duration)
+                ? audio.duration
+                : this.duration;
+            if (!Number.isFinite(duration) || duration <= 0) {
+                return;
+            }
+            const target = Math.min(
+                Math.max(0, audio.currentTime + seconds),
+                duration
+            );
+            audio.currentTime = target;
+            this.currentTime = target;
+        },
+        adjustVolume(delta) {
+            const next = Math.min(
+                1,
+                Math.max(0, Math.round((this.volume + delta) * 100) / 100)
+            );
+            if (next === this.volume) {
+                return;
+            }
+            this.volume = next;
+            this.setVolume();
         },
         setVolume() {
             const audio = this.$refs.audio;
