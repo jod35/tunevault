@@ -562,6 +562,82 @@ async def test_theme_styles_are_built(client):
 
 
 @pytest.mark.asyncio
+async def test_command_palette_and_keyboard_shortcuts(client):
+    page = (await client.get("/")).text
+    assert "openPalette()" in page
+    assert 'class="palette-trigger"' in page
+    assert 'class="palette-backdrop"' in page
+    assert 'class="palette-modal"' in page
+    assert 'role="combobox"' in page
+    assert 'role="listbox"' in page
+    assert ':aria-activedescendant="paletteActiveDescendant"' in page
+    assert "onPaletteInput($event)" in page
+    assert "onPaletteKeydown($event)" in page
+    assert "selectPaletteItem(entry)" in page
+    assert "paletteSections" in page
+    assert "paletteLoading" in page
+    assert "paletteError" in page
+    # Shortcut cheat sheet modal.
+    assert "closeShortcuts()" in page
+    assert 'class="shortcuts-modal"' in page
+    assert "shortcutGroups" in page
+    assert "shortcutsOpen" in page
+    assert 'aria-labelledby="shortcuts-title"' in page
+
+    js = (await client.get("/static/app.js")).text
+    assert "const PALETTE_SEARCH_LIMIT = 5;" in js
+    assert "const SHORTCUT_GROUPS" in js
+    assert "function paletteMatchScore(item, query) {" in js
+    assert "paletteOpen: false," in js
+    assert "paletteQuery: \"\"," in js
+    assert "shortcutsOpen: false," in js
+    assert "paletteCommands() {" in js
+    assert "paletteItems() {" in js
+    assert "paletteSections() {" in js
+    assert "paletteActiveDescendant() {" in js
+    assert "openPalette() {" in js
+    assert "closePalette(restoreFocus = true) {" in js
+    assert "onPaletteInput(event) {" in js
+    assert "searchPaletteContent(query) {" in js
+    assert "onPaletteKeydown(event) {" in js
+    assert "selectPaletteItem(item) {" in js
+    assert "scrollPaletteSelection() {" in js
+    assert "openShortcuts() {" in js
+    assert "closeShortcuts(restoreFocus = true) {" in js
+    assert "onGlobalKeydown(event) {" in js
+    assert "toggleThemeMode() {" in js
+    assert "toggleLyrics() {" in js
+    assert "seekBy(seconds) {" in js
+    assert "adjustVolume(delta) {" in js
+    assert 'window.addEventListener("keydown", this.onGlobalKeydown);' in js
+    assert 'window.removeEventListener("keydown", this.onGlobalKeydown);' in js
+    # Playback, navigation and appearance shortcuts are wired.
+    assert 'key === "k"' in js
+    assert 'key === "/"' in js
+    assert 'event.key === "?"' in js
+    assert 'event.code === "Space"' in js
+    assert 'event.key === "ArrowRight"' in js
+    assert 'event.key === "ArrowLeft"' in js
+    assert 'event.key === "ArrowUp"' in js
+    assert 'event.key === "ArrowDown"' in js
+    assert "this.chordPending === \"g\"" in js
+    assert "this.isEditableTarget(target)" in js
+
+    css = (await client.get("/static/styles.css")).text
+    for selector in (
+        ".palette-trigger",
+        ".palette-backdrop",
+        ".palette-modal",
+        ".palette-search",
+        ".palette-item",
+        ".palette-footer",
+        ".shortcuts-modal",
+        ".shortcut-keys",
+    ):
+        assert selector in css
+
+
+@pytest.mark.asyncio
 async def test_ping_health(client):
     response = await client.get("/ping")
     assert response.status_code == 200

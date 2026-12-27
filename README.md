@@ -82,7 +82,9 @@ Python, Node, and configuration files are all handled for you.
 
    The first run builds the Docker image (this takes a minute or two). After
    that TuneVault runs as a background service and automatically restarts if it
-   crashes or your computer reboots.
+   crashes or your computer reboots. On native Windows PowerShell, run
+   `docker compose up -d --build` instead (the `./tunevault` helper is a Bash
+   script for Linux, macOS, WSL or Git Bash).
 
 3. **Open <http://127.0.0.1:8000>** in your browser. The first time, choose a
    folder and import your music (see below).
@@ -93,10 +95,10 @@ are stored in `./data` so they survive restarts and updates.
 ### Picking a music folder from the web UI
 
 Open **Settings → Library** and click **Choose folder**. Your home directory is
-mounted read-only into the container, so you can browse any folder under your
-home folder (Music, Downloads, etc.) right from the picker, just like a normal
-desktop app. Use the **Home** and **Mounted library** buttons to jump between
-your home folder and the `/music` mount.
+mounted read-only into the container at `/host-home`, so you can browse any
+folder under your home folder (Music, Downloads, etc.) right from the picker,
+just like a normal desktop app. Use the **Home** and **Mounted library** buttons
+to jump between your home folder and the `/music` mount.
 
 Click **Import this folder** to scan it. Importing a different folder replaces
 the library with that folder's contents. After that, **Refresh library** rescans
@@ -111,17 +113,15 @@ stream (`/library/events`) when a refresh completes. Set
 
 - To expose a different host folder instead of your home folder, set
   `TUNOVAULT_HOST_HOME=/path/on/host` (Windows paths such as
-  `C:\Users\you` work too). It is mounted at `/host-home` in the container;
-  override with `TUNOVAULT_HOST_MOUNT` if needed.
-- To expose folders outside your home folder (for example an external drive),
-  add a read-only bind mount at the same path in `docker-compose.yml`:
-
-  ```yaml
-  volumes:
-    - /media/you/ExternalDrive:/media/you/ExternalDrive:ro
-  ```
-
-  Then browse to that path in the folder picker.
+  `C:\Users\you` work too). It is mounted read-only at `/host-home` and used as
+  the folder picker's root; override the container path with
+  `TUNOVAULT_HOST_MOUNT` if needed.
+- To use a music library on an external drive, point `TUNOVAULT_MUSIC_DIR` at
+  it, for example `TUNOVAULT_MUSIC_DIR=D:\Music` on Windows or
+  `TUNOVAULT_MUSIC_DIR=/media/you/ExternalDrive` on Linux.
+- The folder picker displays container paths such as `/host-home/Music` rather
+  than the host path. After upgrading from the old same-path mount, re-import
+  your folder from the picker if your saved library path is stale.
 
 ### Already have a TuneVault library?
 
