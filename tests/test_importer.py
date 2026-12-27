@@ -106,6 +106,75 @@ async def test_import_populates_track_technical_metadata(session):
 
 
 @pytest.mark.asyncio
+async def test_import_keeps_multiple_discs_in_one_album(session, count_rows):
+    collection = [
+        {
+            "artist": "X",
+            "album": "Double LP",
+            "title": "First on Disc 1",
+            "filepath": "/m/d1t1.mp3",
+            "discnumber": "1/2",
+            "tracknumber": "1/10",
+        },
+        {
+            "artist": "X",
+            "album": "Double LP",
+            "title": "Second on Disc 1",
+            "filepath": "/m/d1t2.mp3",
+            "discnumber": "1/2",
+            "tracknumber": "2/10",
+        },
+        {
+            "artist": "X",
+            "album": "Double LP",
+            "title": "First on Disc 2",
+            "filepath": "/m/d2t1.mp3",
+            "discnumber": "2/2",
+            "tracknumber": "1/8",
+        },
+    ]
+
+    await import_metadata(collection, session, commit=True)
+
+    assert await count_rows(Album) == 1
+    tracks = await _tracks_by_path(session)
+    d1t1 = tracks["/m/d1t1.mp3"]
+    d1t2 = tracks["/m/d1t2.mp3"]
+    d2t1 = tracks["/m/d2t1.mp3"]
+    assert (d1t1.disc_number, d1t1.track_number) == (1, 1)
+    assert (d1t2.disc_number, d1t2.track_number) == (1, 2)
+    assert (d2t1.disc_number, d2t1.track_number) == (2, 1)
+
+
+@pytest.mark.asyncio
+async def test_reimport_updates_and_clears_disc_and_track_numbers(session):
+    base = {
+        "artist": "X",
+        "album": "LP",
+        "title": "T",
+        "filepath": "/m/t.mp3",
+    }
+    await import_metadata(
+        [{**base, "discnumber": "2/3", "tracknumber": "4/10"}],
+        session,
+        commit=True,
+    )
+    track = (await session.execute(select(Track))).scalar_one()
+    assert (track.disc_number, track.track_number) == (2, 4)
+
+    await import_metadata(
+        [{**base, "discnumber": "1/2", "tracknumber": "7/10"}],
+        session,
+        commit=True,
+    )
+    assert (track.disc_number, track.track_number) == (1, 7)
+
+    await import_metadata([base], session, commit=True)
+    assert track.disc_number is None
+    assert track.track_number is None
+
+
+@pytest.mark.asyncio
 async def test_missing_metadata_handled_gracefully(session):
     await import_metadata(COLLECTION, session, commit=True)
 

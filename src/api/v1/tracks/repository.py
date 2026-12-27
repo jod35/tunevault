@@ -1,7 +1,7 @@
 import uuid
 
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import selectinload
 
 from src.api.v1 import Artist, Genre, Track, TrackArtist, TrackGenre
@@ -56,6 +56,25 @@ class TrackRepository(SQLAlchemyAsyncRepository[Track]):
                 )
             )
 
+        if album_id is not None:
+            disc_number = case(
+                (Track.disc_number > 0, Track.disc_number),
+                else_=1,
+            )
+            track_number = case(
+                (Track.track_number >= 0, Track.track_number),
+                else_=None,
+            )
+            order_by = (
+                disc_number,
+                track_number.is_(None),
+                track_number,
+                Track.title,
+                Track.id,
+            )
+        else:
+            order_by = (Track.title, Track.id)
+
         total = await self.session.scalar(
             select(func.count()).select_from(Track).where(*conditions)
         )
@@ -64,7 +83,7 @@ class TrackRepository(SQLAlchemyAsyncRepository[Track]):
                 select(Track)
                 .where(*conditions)
                 .options(*_LOAD)
-                .order_by(Track.title, Track.id)
+                .order_by(*order_by)
                 .offset(offset)
                 .limit(limit)
             )

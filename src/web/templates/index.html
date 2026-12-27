@@ -878,94 +878,106 @@
                     ></view-toggle>
                 </div>
 
-                <table v-if="layout === 'list'" class="data-grid">
-                    <thead>
-                        <tr><th>#</th><th>Title</th><th>Artists</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="t in albumDetail.tracks"
-                            :key="t.id"
-                            class="track-row"
-                            :class="{ active: currentTrack && currentTrack.id === t.id }"
-                            @click="playTrack(t, albumDetail.tracks)"
-                        >
-                            <td>
-                                <span
-                                    v-if="currentTrack && currentTrack.id === t.id"
-                                    class="now-playing"
-                                    role="img"
-                                    aria-label="Now playing"
-                                ><lucide-icon name="play" :size="14"></lucide-icon></span>
-                                <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
-                            </td>
-                            <td>
-                                <div class="track-title">
-                                    <span class="track-cover">
-                                        <lucide-icon name="disc-3" :size="16"></lucide-icon>
-                                        <img
-                                            v-if="albumArtwork(t)"
-                                            :src="albumArtwork(t)"
-                                            alt=""
-                                            loading="lazy"
-                                            @error="onArtworkError"
-                                        >
-                                    </span>
-                                    <span>[[ t.title ]]</span>
-                                </div>
-                            </td>
-                            <td class="muted">
-                                <template v-if="(t.artists || []).length">
-                                    <template v-for="(a, index) in t.artists" :key="a.id">
-                                        <span v-if="index">, </span>
-                                        <a
-                                            class="artist-link"
-                                            href="#"
-                                            @click.prevent.stop="openArtist(a.id)"
-                                        >[[ a.name ]]</a>
-                                    </template>
-                                </template>
-                                <span v-else>—</span>
-                            </td>
-                            <td class="track-actions">
-                                <div class="row-actions">
-                                    <button
-                                        class="playlist-add-btn"
-                                        title="Add to playlist"
-                                        aria-label="Add to playlist"
-                                        @click.stop="openAddToPlaylist(t)"
-                                    >
-                                        <lucide-icon name="list-music" :size="16"></lucide-icon>
-                                    </button>
-                                    <button
-                                        class="enqueue-btn"
-                                        :class="{ queued: isQueued(t) }"
-                                        :disabled="isQueued(t)"
-                                        :title="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                        :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                        @click.stop="enqueue(t)"
-                                    >
-                                        <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                <div v-else class="track-grid">
-                    <track-card
-                        v-for="t in albumDetail.tracks"
-                        :key="t.id"
-                        :track="t"
-                        :active="isActive(t)"
-                        :queued="isQueued(t)"
-                        :show-album="false"
-                        :show-number="true"
-                        @play="playTrack(t, albumDetail.tracks)"
-                        @add-to-playlist="openAddToPlaylist(t)"
-                        @enqueue="enqueue(t)"
-                        @open-artist="openArtist"
-                    ></track-card>
+                <div v-if="albumDetail.tracks.length" class="album-discs">
+                    <section
+                        v-for="group in albumDiscGroups"
+                        :key="group.number"
+                        class="album-disc"
+                    >
+                        <h3
+                            v-if="albumHasMultipleDiscs"
+                            class="album-disc-title"
+                        >Disc [[ group.number ]]</h3>
+                        <table v-if="layout === 'list'" class="data-grid">
+                            <thead>
+                                <tr><th>#</th><th>Title</th><th>Artists</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="t in group.tracks"
+                                    :key="t.id"
+                                    class="track-row"
+                                    :class="{ active: currentTrack && currentTrack.id === t.id }"
+                                    @click="playTrack(t, albumDetail.tracks)"
+                                >
+                                    <td>
+                                        <span
+                                            v-if="currentTrack && currentTrack.id === t.id"
+                                            class="now-playing"
+                                            role="img"
+                                            aria-label="Now playing"
+                                        ><lucide-icon name="play" :size="14"></lucide-icon></span>
+                                        <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
+                                    </td>
+                                    <td>
+                                        <div class="track-title">
+                                            <span class="track-cover">
+                                                <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                                                <img
+                                                    v-if="albumArtwork(t)"
+                                                    :src="albumArtwork(t)"
+                                                    alt=""
+                                                    loading="lazy"
+                                                    @error="onArtworkError"
+                                                >
+                                            </span>
+                                            <span>[[ t.title ]]</span>
+                                        </div>
+                                    </td>
+                                    <td class="muted">
+                                        <template v-if="(t.artists || []).length">
+                                            <template v-for="(a, index) in t.artists" :key="a.id">
+                                                <span v-if="index">, </span>
+                                                <a
+                                                    class="artist-link"
+                                                    href="#"
+                                                    @click.prevent.stop="openArtist(a.id)"
+                                                >[[ a.name ]]</a>
+                                            </template>
+                                        </template>
+                                        <span v-else>—</span>
+                                    </td>
+                                    <td class="track-actions">
+                                        <div class="row-actions">
+                                            <button
+                                                class="playlist-add-btn"
+                                                title="Add to playlist"
+                                                aria-label="Add to playlist"
+                                                @click.stop="openAddToPlaylist(t)"
+                                            >
+                                                <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                            </button>
+                                            <button
+                                                class="enqueue-btn"
+                                                :class="{ queued: isQueued(t) }"
+                                                :disabled="isQueued(t)"
+                                                :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                                :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                                @click.stop="enqueue(t)"
+                                            >
+                                                <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="track-grid">
+                            <track-card
+                                v-for="t in group.tracks"
+                                :key="t.id"
+                                :track="t"
+                                :active="isActive(t)"
+                                :queued="isQueued(t)"
+                                :show-album="false"
+                                :show-number="true"
+                                @play="playTrack(t, albumDetail.tracks)"
+                                @add-to-playlist="openAddToPlaylist(t)"
+                                @enqueue="enqueue(t)"
+                                @open-artist="openArtist"
+                            ></track-card>
+                        </div>
+                    </section>
                 </div>
             </template>
         </section>

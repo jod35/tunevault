@@ -164,6 +164,14 @@ async def test_home_renders_template(client):
     assert response.text.count('class="sticky-controls"') == 4
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
+    # Multi-disc albums group tracks under per-disc headings.
+    assert 'class="album-discs"' in response.text
+    assert 'v-for="group in albumDiscGroups"' in response.text
+    assert "albumHasMultipleDiscs" in response.text
+    assert 'class="album-disc-title"' in response.text
+    assert "Disc [[ group.number ]]" in response.text
+    assert 'v-for="t in group.tracks"' in response.text
+    assert 'playTrack(t, albumDetail.tracks)' in response.text
     # Enqueue controls are present on every track row.
     assert response.text.count('class="enqueue-btn"') == 5
     assert "enqueue(t)" in response.text
@@ -249,8 +257,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=17" in response.text
-    assert "/static/app.js?v=17" in response.text
+    assert "/static/styles.css?v=18" in response.text
+    assert "/static/app.js?v=18" in response.text
     assert 'class="sidebar-head-actions"' in response.text
     assert 'class="library-sync"' in response.text
     assert "libraryRefreshFlash" in response.text
@@ -344,6 +352,13 @@ async def test_app_js_has_home_helpers(client):
     assert "playAlbum(id) {" in body
     assert "loadAlbumDetail(id) {" in body
     assert "await this.fetchAlbum(id)" in body
+    assert "normalizedDiscNumber(track) {" in body
+    assert "compareAlbumTracks(a, b) {" in body
+    assert "sortAlbumTracks(tracks) {" in body
+    assert "sortAlbumTracks(album.tracks)" in body
+    assert "sortByTrackNumber" not in body
+    assert "albumDiscGroups() {" in body
+    assert "albumHasMultipleDiscs() {" in body
     assert 'return { kind: "songs", id: null };' in body
     assert 'return { kind: "welcome", id: null };' in body
     assert "goSongs() {" in body
@@ -538,6 +553,8 @@ async def test_theme_styles_are_built(client):
     assert ".theme-grid" in body
     assert ".theme-card" in body
     assert ".data-grid" in body
+    assert ".album-disc" in body
+    assert ".album-disc-title" in body
     assert ".playlist-add-btn" in body
     assert ".playlist-picker" in body
     assert ".app-toast" in body

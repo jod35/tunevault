@@ -311,16 +311,48 @@ function formatTime(seconds) {
     return `${minutes}:${secs}`;
 }
 
-function sortByTrackNumber(tracks) {
-    return [...tracks].sort((a, b) => {
-        const an = a.track_number ?? Infinity;
-        const bn = b.track_number ?? Infinity;
-        return an - bn;
-    });
+function normalizedDiscNumber(track) {
+    const raw = track ? track.disc_number : null;
+    const number = raw == null ? NaN : Number(raw);
+    return Number.isInteger(number) && number > 0 ? number : 1;
+}
+
+function normalizedTrackNumber(track) {
+    const raw = track ? track.track_number : null;
+    const number = raw == null ? NaN : Number(raw);
+    return Number.isInteger(number) && number >= 0 ? number : null;
 }
 
 function compareNames(a, b) {
     return (a || "").localeCompare(b || "", undefined, { sensitivity: "base" });
+}
+
+function compareTrackNumbers(a, b) {
+    const an = normalizedTrackNumber(a);
+    const bn = normalizedTrackNumber(b);
+    if (an === bn) {
+        return 0;
+    }
+    if (an === null) {
+        return 1;
+    }
+    if (bn === null) {
+        return -1;
+    }
+    return an - bn;
+}
+
+function compareAlbumTracks(a, b) {
+    return (
+        normalizedDiscNumber(a) - normalizedDiscNumber(b) ||
+        compareTrackNumbers(a, b) ||
+        compareNames(a && a.title, b && b.title) ||
+        String((a && a.id) || "").localeCompare(String((b && b.id) || ""))
+    );
+}
+
+function sortAlbumTracks(tracks) {
+    return [...tracks].sort(compareAlbumTracks);
 }
 
 function sortReleases(albums) {
@@ -340,9 +372,10 @@ function sortArtistTracks(tracks) {
         const albumB = b.album ? b.album.title : "";
         return (
             compareNames(albumA, albumB) ||
-            (a.disc_number ?? 1) - (b.disc_number ?? 1) ||
-            (a.track_number ?? Infinity) - (b.track_number ?? Infinity) ||
-            compareNames(a.title, b.title)
+            normalizedDiscNumber(a) - normalizedDiscNumber(b) ||
+            compareTrackNumbers(a, b) ||
+            compareNames(a.title, b.title) ||
+            String(a.id || "").localeCompare(String(b.id || ""))
         );
     });
 }
@@ -772,6 +805,25 @@ const app = createApp({
                 return null;
             }
             return this.homeSlideAlbums[this.homeSlideIndex % this.homeSlideAlbums.length];
+        },
+        albumDiscGroups() {
+            const tracks = (this.albumDetail && this.albumDetail.tracks) || [];
+            const groups = [];
+            const byDisc = new Map();
+            for (const track of tracks) {
+                const disc = normalizedDiscNumber(track);
+                let group = byDisc.get(disc);
+                if (!group) {
+                    group = { number: disc, tracks: [] };
+                    byDisc.set(disc, group);
+                    groups.push(group);
+                }
+                group.tracks.push(track);
+            }
+            return groups;
+        },
+        albumHasMultipleDiscs() {
+            return this.albumDiscGroups.length > 1;
         },
         lyricsNowPlaying() {
             return (
@@ -1968,7 +2020,7 @@ const app = createApp({
             };
             // Album tracks do not include album metadata themselves, so
             // attach it for queue entries, artwork, and the player.
-            album.tracks = sortByTrackNumber(album.tracks).map((track) => ({
+            album.tracks = sortAlbumTracks(album.tracks).map((track) => ({
                 ...track,
                 album_id: album.id,
                 album: albumBrief,
