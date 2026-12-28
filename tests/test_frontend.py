@@ -92,10 +92,12 @@ async def test_home_renders_template(client):
     assert 'class="queue"' in response.text
     # Artists column headers present in track tables.
     assert "<th>Artists</th>" in response.text
-    # Genres section present; format column removed.
+    # Genres section present; every track list shows file type.
     assert 'class="genre-grid"' in response.text
     assert ">Genres</h2>" in response.text
-    assert "<th>Format</th>" not in response.text
+    assert response.text.count("<th>File type</th>") == 5
+    assert response.text.count("formatFileType(t.format)") == 5
+    assert "bitrate" not in response.text.lower()
     # Shuffle control present in the player.
     assert "toggleShuffle()" in response.text
     assert 'class="shuffle"' in response.text
@@ -214,6 +216,10 @@ async def test_home_renders_template(client):
     assert 'class="theme-card"' in response.text
     assert "setTheme(t.id)" in response.text
     assert 'data-theme="catppuccin-dark"' in response.text
+    assert 'black: { dark: "black", light: "black" }' in response.text
+    assert 'autumn: { dark: "autumn", light: "autumn" }' in response.text
+    assert 'luxury: { dark: "luxury", light: "luxury" }' in response.text
+    assert "themeFixedMode" in response.text
     assert "tunevault.theme" in response.text
     assert "tunevault.mode" in response.text
     # Appearance card-size slider controls the global grid density.
@@ -257,8 +263,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=18" in response.text
-    assert "/static/app.js?v=18" in response.text
+    assert "/static/styles.css?v=20" in response.text
+    assert "/static/app.js?v=20" in response.text
     assert 'class="sidebar-head-actions"' in response.text
     assert 'class="library-sync"' in response.text
     assert "libraryRefreshFlash" in response.text
@@ -411,6 +417,15 @@ async def test_app_js_has_artist_helpers(client):
     assert "applyTheme() {" in body
     assert "setTheme(familyId) {" in body
     assert "setThemeMode(mode) {" in body
+    assert 'id: "black"' in body
+    assert 'id: "autumn"' in body
+    assert 'id: "luxury"' in body
+    assert "fixedMode:" in body
+    assert "themeFixedMode()" in body
+    # Technical track metadata formatting.
+    assert "function formatFileType(format) {" in body
+    assert "formatFileType(track.format)" in body
+    assert "bitrate" not in body.lower()
     # Global card grid density preference.
     assert 'CARD_COLUMNS_KEY = "tunevault.cardColumns"' in body
     assert "CARD_COLUMN_OPTIONS = [3, 6, 12]" in body
@@ -486,6 +501,8 @@ async def test_app_js_has_artist_helpers(client):
         "coffee",
         "nord",
         "night",
+        "black",
+        "luxury",
     ):
         assert theme in body
 
@@ -527,6 +544,8 @@ async def test_theme_styles_are_built(client):
         "coffee",
         "nord",
         "night",
+        "black",
+        "luxury",
     ):
         assert f"data-theme={theme}" in body or f'data-theme="{theme}"' in body
     assert "--color-base-100" in body
