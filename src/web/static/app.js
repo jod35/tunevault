@@ -81,9 +81,9 @@ const DEFAULT_CARD_COLUMNS = 6;
 // English alphabet used by the artist A–Z filter.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
-// Theme families; each has a dark and light daisyUI theme. The first three are
-// custom palettes in tailwind.css; the rest pair built-in daisyUI themes. Keep
-// the inline pre-paint map in base.html in sync with these IDs.
+// Theme families; most pair dark and light daisyUI themes. Standalone families
+// use one fixed built-in palette and a fixed color mode. Keep the inline
+// pre-paint map in base.html in sync with these IDs.
 const THEMES = [
     {
         id: "catppuccin",
@@ -140,6 +140,27 @@ const THEMES = [
         description: "Cool arctic blue-gray",
         dark: "night",
         light: "nord",
+    },
+    {
+        id: "black",
+        label: "Black",
+        description: "Pure monochrome dark",
+        theme: "black",
+        fixedMode: "dark",
+    },
+    {
+        id: "autumn",
+        label: "Autumn",
+        description: "Warm fall colors",
+        theme: "autumn",
+        fixedMode: "light",
+    },
+    {
+        id: "luxury",
+        label: "Luxury",
+        description: "Rich gold on black",
+        theme: "luxury",
+        fixedMode: "dark",
     },
 ];
 const THEME_KEY = "tunevault.theme";
@@ -257,6 +278,10 @@ function loadThemeSelection() {
         if (storedMode === "dark" || storedMode === "light") {
             mode = storedMode;
         }
+        const selected = THEMES.find((theme) => theme.id === family);
+        if (selected && selected.fixedMode) {
+            mode = selected.fixedMode;
+        }
     } catch (err) {
         // Keep defaults when storage is unavailable.
     }
@@ -311,16 +336,56 @@ function formatTime(seconds) {
     return `${minutes}:${secs}`;
 }
 
-function sortByTrackNumber(tracks) {
-    return [...tracks].sort((a, b) => {
-        const an = a.track_number ?? Infinity;
-        const bn = b.track_number ?? Infinity;
-        return an - bn;
-    });
+function formatFileType(format) {
+    if (format == null) {
+        return "—";
+    }
+    const value = String(format).trim().toUpperCase();
+    return value || "—";
+}
+
+function normalizedDiscNumber(track) {
+    const raw = track ? track.disc_number : null;
+    const number = raw == null ? NaN : Number(raw);
+    return Number.isInteger(number) && number > 0 ? number : 1;
+}
+
+function normalizedTrackNumber(track) {
+    const raw = track ? track.track_number : null;
+    const number = raw == null ? NaN : Number(raw);
+    return Number.isInteger(number) && number >= 0 ? number : null;
 }
 
 function compareNames(a, b) {
     return (a || "").localeCompare(b || "", undefined, { sensitivity: "base" });
+}
+
+function compareTrackNumbers(a, b) {
+    const an = normalizedTrackNumber(a);
+    const bn = normalizedTrackNumber(b);
+    if (an === bn) {
+        return 0;
+    }
+    if (an === null) {
+        return 1;
+    }
+    if (bn === null) {
+        return -1;
+    }
+    return an - bn;
+}
+
+function compareAlbumTracks(a, b) {
+    return (
+        normalizedDiscNumber(a) - normalizedDiscNumber(b) ||
+        compareTrackNumbers(a, b) ||
+        compareNames(a && a.title, b && b.title) ||
+        String((a && a.id) || "").localeCompare(String((b && b.id) || ""))
+    );
+}
+
+function sortAlbumTracks(tracks) {
+    return [...tracks].sort(compareAlbumTracks);
 }
 
 function sortReleases(albums) {
@@ -340,9 +405,10 @@ function sortArtistTracks(tracks) {
         const albumB = b.album ? b.album.title : "";
         return (
             compareNames(albumA, albumB) ||
-            (a.disc_number ?? 1) - (b.disc_number ?? 1) ||
-            (a.track_number ?? Infinity) - (b.track_number ?? Infinity) ||
-            compareNames(a.title, b.title)
+            normalizedDiscNumber(a) - normalizedDiscNumber(b) ||
+            compareTrackNumbers(a, b) ||
+            compareNames(a.title, b.title) ||
+            String(a.id || "").localeCompare(String(b.id || ""))
         );
     });
 }
@@ -481,6 +547,9 @@ const TrackCard = {
                 ? formatTime(Number(track.duration))
                 : "—";
         },
+        fileTypeLabel(track) {
+            return formatFileType(track.format);
+        },
     },
     template: `
         <article class="track-card" :class="{ active }">
@@ -584,6 +653,9 @@ const TrackCard = {
                     <span v-if="showDuration" class="track-card-duration">
                         [[ durationLabel(track) ]]
                     </span>
+                </span>
+                <span class="track-card-line track-card-quality">
+                    [[ fileTypeLabel(track) ]]
                 </span>
             </div>
         </article>
@@ -758,6 +830,10 @@ const app = createApp({
                 }
             },
         },
+        themeFixedMode() {
+            const family = THEMES.find((theme) => theme.id === this.theme) || THEMES[0];
+            return family.fixedMode || null;
+        },
         cardColumnsIndex() {
             const index = CARD_COLUMN_OPTIONS.indexOf(this.cardColumns);
             return index === -1
@@ -772,6 +848,25 @@ const app = createApp({
                 return null;
             }
             return this.homeSlideAlbums[this.homeSlideIndex % this.homeSlideAlbums.length];
+        },
+        albumDiscGroups() {
+            const tracks = (this.albumDetail && this.albumDetail.tracks) || [];
+            const groups = [];
+            const byDisc = new Map();
+            for (const track of tracks) {
+                const disc = normalizedDiscNumber(track);
+                let group = byDisc.get(disc);
+                if (!group) {
+                    group = { number: disc, tracks: [] };
+                    byDisc.set(disc, group);
+                    groups.push(group);
+                }
+                group.tracks.push(track);
+            }
+            return groups;
+        },
+        albumHasMultipleDiscs() {
+            return this.albumDiscGroups.length > 1;
         },
         lyricsNowPlaying() {
             return (
@@ -1053,17 +1148,19 @@ const app = createApp({
                 });
             }
 
-            commands.push({
-                key: "appearance-toggle-mode",
-                category: "Appearance",
-                title: "Toggle light/dark mode",
-                subtitle: `Current mode: ${this.themeMode === "dark" ? "Dark" : "Light"}`,
-                icon: this.themeMode === "dark" ? "sun" : "moon",
-                keywords: "toggle theme appearance dark light mode",
-                shortcut: "T",
-                always: true,
-                run: () => this.toggleThemeMode(),
-            });
+            if (!this.themeFixedMode) {
+                commands.push({
+                    key: "appearance-toggle-mode",
+                    category: "Appearance",
+                    title: "Toggle light/dark mode",
+                    subtitle: `Current mode: ${this.themeMode === "dark" ? "Dark" : "Light"}`,
+                    icon: this.themeMode === "dark" ? "sun" : "moon",
+                    keywords: "toggle theme appearance dark light mode",
+                    shortcut: "T",
+                    always: true,
+                    run: () => this.toggleThemeMode(),
+                });
+            }
             for (const theme of THEMES) {
                 commands.push({
                     key: `theme-${theme.id}`,
@@ -1225,7 +1322,12 @@ const app = createApp({
         // ---------- theme ----------
         applyTheme() {
             const family = THEMES.find((theme) => theme.id === this.theme) || THEMES[0];
-            const themeId = family[this.themeMode] || family.dark;
+            if (family.fixedMode) {
+                this.themeMode = family.fixedMode;
+            }
+            const themeId = family.fixedMode
+                ? family.theme
+                : family[this.themeMode] || family.dark;
             document.documentElement.dataset.theme = themeId;
             try {
                 window.localStorage.setItem(THEME_KEY, family.id);
@@ -1235,14 +1337,18 @@ const app = createApp({
             }
         },
         setTheme(familyId) {
-            if (!THEMES.some((theme) => theme.id === familyId)) {
+            const family = THEMES.find((theme) => theme.id === familyId);
+            if (!family) {
                 return;
             }
             this.theme = familyId;
+            if (family.fixedMode) {
+                this.themeMode = family.fixedMode;
+            }
             this.applyTheme();
         },
         setThemeMode(mode) {
-            if (mode !== "dark" && mode !== "light") {
+            if (this.themeFixedMode || (mode !== "dark" && mode !== "light")) {
                 return;
             }
             this.themeMode = mode;
@@ -1968,7 +2074,7 @@ const app = createApp({
             };
             // Album tracks do not include album metadata themselves, so
             // attach it for queue entries, artwork, and the player.
-            album.tracks = sortByTrackNumber(album.tracks).map((track) => ({
+            album.tracks = sortAlbumTracks(album.tracks).map((track) => ({
                 ...track,
                 album_id: album.id,
                 album: albumBrief,
@@ -3274,6 +3380,7 @@ const app = createApp({
             return primaryText || featuredText;
         },
         formatTime,
+        formatFileType,
     },
 });
 

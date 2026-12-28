@@ -141,7 +141,12 @@ async def test_artist_detail_includes_albums_and_tracks(client, session):
             AlbumArtist(album_id=single.id, artist_id=artist.id),
         ]
     )
-    album_track = Track(title="Hello", file_path="/m/hello.mp3", album_id=album.id)
+    album_track = Track(
+        title="Hello",
+        file_path="/m/hello.mp3",
+        album_id=album.id,
+        format="FLAC",
+    )
     single_track = Track(
         title="Easy On Me", file_path="/m/easy-on-me.mp3", album_id=single.id
     )
@@ -172,7 +177,9 @@ async def test_artist_detail_includes_albums_and_tracks(client, session):
         str(album.id),
         str(single.id),
     }
-    # Track briefs also expose an album brief for titles/artwork on the page.
+    # Track briefs also expose file type and an album brief.
+    hello = next(track for track in body["tracks"] if track["title"] == "Hello")
+    assert hello["format"] == "FLAC"
     assert all(track["album"]["id"] == track["album_id"] for track in body["tracks"])
     assert {track["album"]["title"] for track in body["tracks"]} == {
         "25",
@@ -188,15 +195,23 @@ async def test_album_track_relationship_api(client):
 
     r = await client.post(
         "/tracks",
-        json={"title": "Hello", "file_path": "/m/hello.mp3", "album_id": album["id"]},
+        json={
+            "title": "Hello",
+            "file_path": "/m/hello.mp3",
+            "album_id": album["id"],
+            "format": "MP3",
+        },
     )
     track = r.json()
     assert r.status_code == 201
     assert track["album_id"] == album["id"]
+    assert track["format"] == "MP3"
 
     r = await client.get(f"/albums/{album['id']}")
     assert r.status_code == 200
-    assert [t["title"] for t in r.json()["tracks"]] == ["Hello"]
+    album_tracks = r.json()["tracks"]
+    assert [t["title"] for t in album_tracks] == ["Hello"]
+    assert album_tracks[0]["format"] == "MP3"
 
     r = await client.get(f"/tracks/{track['id']}")
     assert r.status_code == 200
@@ -219,6 +234,76 @@ async def test_track_list_filter_by_album(client):
     r = await client.get("/tracks", params={"search": "Wor"})
     assert r.status_code == 200
     assert [t["title"] for t in r.json()] == ["World"]
+
+
+@pytest.mark.asyncio
+async def test_album_and_album_track_list_sort_by_disc_then_track(client):
+    album = (await client.post("/albums", json={"title": "Double LP"})).json()
+    entries = [
+        ("Disc 2 Track 1", 2, 1),
+        ("Disc 1 Track 2", 1, 2),
+        ("Disc 1 Track 1", 1, 1),
+        ("Disc 1 Bonus", 1, None),
+        ("Disc 2 Track 2", 2, 2),
+    ]
+    for index, (title, disc_number, track_number) in enumerate(entries):
+        response = await client.post(
+            "/tracks",
+            json={
+                "title": title,
+                "file_path": f"/m/multi-{index}.mp3",
+                "album_id": album["id"],
+                "disc_number": disc_number,
+                "track_number": track_number,
+            },
+        )
+        assert response.status_code == 201
+
+    expected = [
+        ("Disc 1 Track 1", 1, 1),
+        ("Disc 1 Track 2", 1, 2),
+        ("Disc 1 Bonus", 1, None),
+        ("Disc 2 Track 1", 2, 1),
+        ("Disc 2 Track 2", 2, 2),
+    ]
+
+    response = await client.get(f"/albums/{album['id']}")
+    assert response.status_code == 200
+    assert [
+        (track["title"], track["disc_number"], track["track_number"])
+        for track in response.json()["tracks"]
+    ] == expected
+
+    response = await client.get("/tracks", params={"album_id": album["id"]})
+    assert response.status_code == 200
+    assert [
+        (track["title"], track["disc_number"], track["track_number"])
+        for track in response.json()
+    ] == expected
+
+
+@pytest.mark.asyncio
+async def test_single_disc_album_sorting_ignores_missing_disc_numbers(client):
+    album = (await client.post("/albums", json={"title": "Single LP"})).json()
+    for index, track_number in enumerate([3, 1, 2]):
+        response = await client.post(
+            "/tracks",
+            json={
+                "title": f"Track {track_number}",
+                "file_path": f"/m/single-{index}.mp3",
+                "album_id": album["id"],
+                "track_number": track_number,
+            },
+        )
+        assert response.status_code == 201
+
+    response = await client.get(f"/albums/{album['id']}")
+    assert response.status_code == 200
+    assert [track["title"] for track in response.json()["tracks"]] == [
+        "Track 1",
+        "Track 2",
+        "Track 3",
+    ]
 
 
 @pytest.mark.asyncio

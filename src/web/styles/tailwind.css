@@ -17,7 +17,7 @@
 
 @plugin "daisyui" {
   themes: emerald, forest, autumn, sunset, cupcake, synthwave, caramellatte,
-    coffee, nord, night;
+    coffee, nord, night, black, luxury;
   exclude: themecontroller;
 }
 
@@ -391,12 +391,18 @@
     transition: color 0.15s ease, background-color 0.15s ease;
   }
 
-  .mode-toggle-btn:hover {
+  .mode-toggle-btn:hover:not(:disabled) {
     color: var(--color-base-content);
+  }
+
+  .mode-toggle-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
   }
 
   .mode-toggle-btn.active {
     @apply bg-primary text-primary-content;
+    opacity: 1;
   }
 
   .sidebar nav {
@@ -572,6 +578,11 @@
     font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+  }
+
+  .data-grid .track-quality {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   /* ---------- Album / track / playlist / artist grids ---------- */
@@ -979,6 +990,10 @@
     color: var(--tv-muted);
   }
 
+  .track-card-quality {
+    font-variant-numeric: tabular-nums;
+  }
+
   /* ---------- Playlist cards ---------- */
   .playlist-card {
     display: flex;
@@ -1197,6 +1212,19 @@
 
   .section-head .section-title {
     margin: 0;
+  }
+
+  /* ---------- Multi-disc albums ---------- */
+  .album-disc + .album-disc {
+    margin-top: 1.5rem;
+  }
+
+  .album-disc-title {
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--tv-muted);
   }
 
   .artist-link,
@@ -2532,12 +2560,18 @@
     transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
   }
 
-  .theme-mode-btn:hover {
+  .theme-mode-btn:hover:not(:disabled) {
     @apply border-primary text-base-content;
+  }
+
+  .theme-mode-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
   }
 
   .theme-mode-btn.active {
     @apply border-primary bg-primary text-primary-content;
+    opacity: 1;
   }
 
   .theme-grid {
@@ -2582,6 +2616,10 @@
     gap: 0.35rem;
   }
 
+  .theme-preview.single {
+    grid-template-columns: 1fr;
+  }
+
   .theme-preview-pane {
     display: flex;
     align-items: flex-end;
@@ -2619,6 +2657,10 @@
     font-size: 0.65rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+  }
+
+  .theme-preview-labels.single {
+    grid-template-columns: 1fr;
   }
 
   .theme-preview-labels span {

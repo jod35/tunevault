@@ -29,7 +29,8 @@
                     class="mode-toggle-btn"
                     :class="{ active: themeMode === 'dark' }"
                     :aria-pressed="themeMode === 'dark'"
-                    title="Dark mode"
+                    :disabled="!!themeFixedMode"
+                    :title="themeFixedMode ? 'Color mode is fixed by this theme' : 'Dark mode'"
                     aria-label="Dark mode"
                     @click="setThemeMode('dark')"
                 >
@@ -40,7 +41,8 @@
                     class="mode-toggle-btn"
                     :class="{ active: themeMode === 'light' }"
                     :aria-pressed="themeMode === 'light'"
-                    title="Light mode"
+                    :disabled="!!themeFixedMode"
+                    :title="themeFixedMode ? 'Color mode is fixed by this theme' : 'Light mode'"
                     aria-label="Light mode"
                     @click="setThemeMode('light')"
                 >
@@ -413,7 +415,7 @@
 
             <table v-if="views.tracks.items.length && layout === 'list'" class="data-grid">
                 <thead>
-                    <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
+                    <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr
@@ -466,6 +468,7 @@
                             >[[ t.album.title ]]</a>
                             <span v-else>—</span>
                         </td>
+                        <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
                         <td class="track-actions">
                             <div class="row-actions">
                                 <button
@@ -744,7 +747,7 @@
                 </p>
                 <table v-else-if="layout === 'list'" class="data-grid">
                     <thead>
-                        <tr><th>Title</th><th>Album</th><th>Time</th><th></th></tr>
+                        <tr><th>Title</th><th>Album</th><th>File type</th><th>Time</th><th></th></tr>
                     </thead>
                     <tbody>
                         <tr
@@ -784,7 +787,8 @@
                                 >[[ t.album.title ]]</a>
                                 <span v-else>—</span>
                             </td>
-                            <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
+                            <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
+                                <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
                             <td class="track-actions">
                                 <div class="row-actions">
                                     <button
@@ -878,94 +882,107 @@
                     ></view-toggle>
                 </div>
 
-                <table v-if="layout === 'list'" class="data-grid">
-                    <thead>
-                        <tr><th>#</th><th>Title</th><th>Artists</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="t in albumDetail.tracks"
-                            :key="t.id"
-                            class="track-row"
-                            :class="{ active: currentTrack && currentTrack.id === t.id }"
-                            @click="playTrack(t, albumDetail.tracks)"
-                        >
-                            <td>
-                                <span
-                                    v-if="currentTrack && currentTrack.id === t.id"
-                                    class="now-playing"
-                                    role="img"
-                                    aria-label="Now playing"
-                                ><lucide-icon name="play" :size="14"></lucide-icon></span>
-                                <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
-                            </td>
-                            <td>
-                                <div class="track-title">
-                                    <span class="track-cover">
-                                        <lucide-icon name="disc-3" :size="16"></lucide-icon>
-                                        <img
-                                            v-if="albumArtwork(t)"
-                                            :src="albumArtwork(t)"
-                                            alt=""
-                                            loading="lazy"
-                                            @error="onArtworkError"
-                                        >
-                                    </span>
-                                    <span>[[ t.title ]]</span>
-                                </div>
-                            </td>
-                            <td class="muted">
-                                <template v-if="(t.artists || []).length">
-                                    <template v-for="(a, index) in t.artists" :key="a.id">
-                                        <span v-if="index">, </span>
-                                        <a
-                                            class="artist-link"
-                                            href="#"
-                                            @click.prevent.stop="openArtist(a.id)"
-                                        >[[ a.name ]]</a>
-                                    </template>
-                                </template>
-                                <span v-else>—</span>
-                            </td>
-                            <td class="track-actions">
-                                <div class="row-actions">
-                                    <button
-                                        class="playlist-add-btn"
-                                        title="Add to playlist"
-                                        aria-label="Add to playlist"
-                                        @click.stop="openAddToPlaylist(t)"
-                                    >
-                                        <lucide-icon name="list-music" :size="16"></lucide-icon>
-                                    </button>
-                                    <button
-                                        class="enqueue-btn"
-                                        :class="{ queued: isQueued(t) }"
-                                        :disabled="isQueued(t)"
-                                        :title="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                        :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
-                                        @click.stop="enqueue(t)"
-                                    >
-                                        <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                <div v-else class="track-grid">
-                    <track-card
-                        v-for="t in albumDetail.tracks"
-                        :key="t.id"
-                        :track="t"
-                        :active="isActive(t)"
-                        :queued="isQueued(t)"
-                        :show-album="false"
-                        :show-number="true"
-                        @play="playTrack(t, albumDetail.tracks)"
-                        @add-to-playlist="openAddToPlaylist(t)"
-                        @enqueue="enqueue(t)"
-                        @open-artist="openArtist"
-                    ></track-card>
+                <div v-if="albumDetail.tracks.length" class="album-discs">
+                    <section
+                        v-for="group in albumDiscGroups"
+                        :key="group.number"
+                        class="album-disc"
+                    >
+                        <h3
+                            v-if="albumHasMultipleDiscs"
+                            class="album-disc-title"
+                        >Disc [[ group.number ]]</h3>
+                        <table v-if="layout === 'list'" class="data-grid">
+                            <thead>
+                                <tr><th>#</th><th>Title</th><th>Artists</th><th>File type</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="t in group.tracks"
+                                    :key="t.id"
+                                    class="track-row"
+                                    :class="{ active: currentTrack && currentTrack.id === t.id }"
+                                    @click="playTrack(t, albumDetail.tracks)"
+                                >
+                                    <td>
+                                        <span
+                                            v-if="currentTrack && currentTrack.id === t.id"
+                                            class="now-playing"
+                                            role="img"
+                                            aria-label="Now playing"
+                                        ><lucide-icon name="play" :size="14"></lucide-icon></span>
+                                        <span v-else class="muted">[[ t.track_number ?? '—' ]]</span>
+                                    </td>
+                                    <td>
+                                        <div class="track-title">
+                                            <span class="track-cover">
+                                                <lucide-icon name="disc-3" :size="16"></lucide-icon>
+                                                <img
+                                                    v-if="albumArtwork(t)"
+                                                    :src="albumArtwork(t)"
+                                                    alt=""
+                                                    loading="lazy"
+                                                    @error="onArtworkError"
+                                                >
+                                            </span>
+                                            <span>[[ t.title ]]</span>
+                                        </div>
+                                    </td>
+                                    <td class="muted">
+                                        <template v-if="(t.artists || []).length">
+                                            <template v-for="(a, index) in t.artists" :key="a.id">
+                                                <span v-if="index">, </span>
+                                                <a
+                                                    class="artist-link"
+                                                    href="#"
+                                                    @click.prevent.stop="openArtist(a.id)"
+                                                >[[ a.name ]]</a>
+                                            </template>
+                                        </template>
+                                        <span v-else>—</span>
+                                    </td>
+                                    <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
+                                                <td class="track-actions">
+                                        <div class="row-actions">
+                                            <button
+                                                class="playlist-add-btn"
+                                                title="Add to playlist"
+                                                aria-label="Add to playlist"
+                                                @click.stop="openAddToPlaylist(t)"
+                                            >
+                                                <lucide-icon name="list-music" :size="16"></lucide-icon>
+                                            </button>
+                                            <button
+                                                class="enqueue-btn"
+                                                :class="{ queued: isQueued(t) }"
+                                                :disabled="isQueued(t)"
+                                                :title="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                                :aria-label="isQueued(t) ? 'In queue' : 'Add to queue'"
+                                                @click.stop="enqueue(t)"
+                                            >
+                                                <lucide-icon :name="isQueued(t) ? 'check' : 'list-plus'" :size="16"></lucide-icon>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="track-grid">
+                            <track-card
+                                v-for="t in group.tracks"
+                                :key="t.id"
+                                :track="t"
+                                :active="isActive(t)"
+                                :queued="isQueued(t)"
+                                :show-album="false"
+                                :show-number="true"
+                                @play="playTrack(t, albumDetail.tracks)"
+                                @add-to-playlist="openAddToPlaylist(t)"
+                                @enqueue="enqueue(t)"
+                                @open-artist="openArtist"
+                            ></track-card>
+                        </div>
+                    </section>
                 </div>
             </template>
         </section>
@@ -1019,7 +1036,7 @@
                 class="data-grid"
             >
                 <thead>
-                    <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
+                    <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr
@@ -1072,6 +1089,7 @@
                             >[[ t.album.title ]]</a>
                             <span v-else>—</span>
                         </td>
+                        <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
                         <td class="track-actions">
                             <div class="row-actions">
                                 <button
@@ -1209,7 +1227,7 @@
 
                 <table v-else-if="layout === 'list'" class="data-grid">
                     <thead>
-                        <tr><th>Title</th><th>Artists</th><th>Album</th><th></th></tr>
+                        <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th></th></tr>
                     </thead>
                     <tbody>
                         <tr
@@ -1260,9 +1278,10 @@
                                     href="#"
                                     @click.prevent.stop="openAlbum(t.album.id)"
                                 >[[ t.album.title ]]</a>
-                                <span v-else>—</span>
-                            </td>
-                            <td class="playlist-track-actions">
+                            <span v-else>—</span>
+                        </td>
+                            <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
+                                <td class="playlist-track-actions">
                                 <div class="row-actions">
                                     <button
                                         class="move-btn"
@@ -1472,6 +1491,8 @@
                                     class="theme-mode-btn"
                                     :class="{ active: themeMode === 'dark' }"
                                     :aria-pressed="themeMode === 'dark'"
+                                    :disabled="!!themeFixedMode"
+                                    :title="themeFixedMode ? 'Color mode is fixed by this theme' : 'Dark mode'"
                                     @click="setThemeMode('dark')"
                                 >
                                     <lucide-icon name="moon" :size="15"></lucide-icon>
@@ -1482,6 +1503,8 @@
                                     class="theme-mode-btn"
                                     :class="{ active: themeMode === 'light' }"
                                     :aria-pressed="themeMode === 'light'"
+                                    :disabled="!!themeFixedMode"
+                                    :title="themeFixedMode ? 'Color mode is fixed by this theme' : 'Light mode'"
                                     @click="setThemeMode('light')"
                                 >
                                     <lucide-icon name="sun" :size="15"></lucide-icon>
@@ -1522,7 +1545,7 @@
                         <div class="settings-section-head">
                             <div>
                                 <h3>Theme</h3>
-                                <p class="muted">Each family includes a tuned light and dark variant.</p>
+                                <p class="muted">Paired families include light and dark variants; standalone themes use one fixed palette.</p>
                             </div>
                         </div>
                         <div class="theme-grid">
@@ -1535,21 +1558,37 @@
                                 :aria-pressed="theme === t.id"
                                 @click="setTheme(t.id)"
                             >
-                                <span class="theme-preview" aria-hidden="true">
-                                    <span class="theme-preview-pane" :data-theme="t.light">
+                                <span class="theme-preview" :class="{ single: t.fixedMode }" aria-hidden="true">
+                                    <span
+                                        class="theme-preview-pane"
+                                        :data-theme="t.fixedMode ? t.theme : t.light"
+                                    >
                                         <span class="theme-swatch primary"></span>
                                         <span class="theme-swatch secondary"></span>
                                         <span class="theme-swatch accent"></span>
                                     </span>
-                                    <span class="theme-preview-pane" :data-theme="t.dark">
+                                    <span
+                                        v-if="!t.fixedMode"
+                                        class="theme-preview-pane"
+                                        :data-theme="t.dark"
+                                    >
                                         <span class="theme-swatch primary"></span>
                                         <span class="theme-swatch secondary"></span>
                                         <span class="theme-swatch accent"></span>
                                     </span>
                                 </span>
-                                <span class="theme-preview-labels" aria-hidden="true">
-                                    <span>Light</span>
-                                    <span>Dark</span>
+                                <span
+                                    class="theme-preview-labels"
+                                    :class="{ single: t.fixedMode }"
+                                    aria-hidden="true"
+                                >
+                                    <template v-if="t.fixedMode">
+                                        <span>[[ t.fixedMode === 'dark' ? 'Dark' : 'Light' ]]</span>
+                                    </template>
+                                    <template v-else>
+                                        <span>Light</span>
+                                        <span>Dark</span>
+                                    </template>
                                 </span>
                                 <span class="theme-card-meta">
                                     <strong>[[ t.label ]]</strong>
