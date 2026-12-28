@@ -141,7 +141,12 @@ async def test_artist_detail_includes_albums_and_tracks(client, session):
             AlbumArtist(album_id=single.id, artist_id=artist.id),
         ]
     )
-    album_track = Track(title="Hello", file_path="/m/hello.mp3", album_id=album.id)
+    album_track = Track(
+        title="Hello",
+        file_path="/m/hello.mp3",
+        album_id=album.id,
+        format="FLAC",
+    )
     single_track = Track(
         title="Easy On Me", file_path="/m/easy-on-me.mp3", album_id=single.id
     )
@@ -172,7 +177,9 @@ async def test_artist_detail_includes_albums_and_tracks(client, session):
         str(album.id),
         str(single.id),
     }
-    # Track briefs also expose an album brief for titles/artwork on the page.
+    # Track briefs also expose file type and an album brief.
+    hello = next(track for track in body["tracks"] if track["title"] == "Hello")
+    assert hello["format"] == "FLAC"
     assert all(track["album"]["id"] == track["album_id"] for track in body["tracks"])
     assert {track["album"]["title"] for track in body["tracks"]} == {
         "25",
@@ -188,15 +195,23 @@ async def test_album_track_relationship_api(client):
 
     r = await client.post(
         "/tracks",
-        json={"title": "Hello", "file_path": "/m/hello.mp3", "album_id": album["id"]},
+        json={
+            "title": "Hello",
+            "file_path": "/m/hello.mp3",
+            "album_id": album["id"],
+            "format": "MP3",
+        },
     )
     track = r.json()
     assert r.status_code == 201
     assert track["album_id"] == album["id"]
+    assert track["format"] == "MP3"
 
     r = await client.get(f"/albums/{album['id']}")
     assert r.status_code == 200
-    assert [t["title"] for t in r.json()["tracks"]] == ["Hello"]
+    album_tracks = r.json()["tracks"]
+    assert [t["title"] for t in album_tracks] == ["Hello"]
+    assert album_tracks[0]["format"] == "MP3"
 
     r = await client.get(f"/tracks/{track['id']}")
     assert r.status_code == 200

@@ -40,8 +40,9 @@ cloud, no uploading your library anywhere.
 - **Browse your way** - list or card views on list pages (remembered across
   pages and reloads), plus search and filters while browsing songs, albums,
   artists and genres.
-- **Eight gorgeous themes**, each with a dark and light variant: Catppuccin,
-  Tokyo Night, Dracula, Emerald, Sunset, Neon, Coffee and Nord.
+- **Eleven gorgeous themes**: eight paired light/dark families (Catppuccin,
+  Tokyo Night, Dracula, Emerald, Sunset, Neon, Coffee and Nord) plus standalone
+  Black, Autumn and Luxury palettes.
 - **Works with MP3, FLAC and Ogg** files.
 
 ## Screenshots

@@ -19,7 +19,10 @@
                     sunset: { dark: "sunset", light: "autumn" },
                     neon: { dark: "synthwave", light: "cupcake" },
                     coffee: { dark: "coffee", light: "caramellatte" },
-                    nord: { dark: "night", light: "nord" }
+                    nord: { dark: "night", light: "nord" },
+                    black: { dark: "black", light: "black" },
+                    autumn: { dark: "autumn", light: "autumn" },
+                    luxury: { dark: "luxury", light: "luxury" }
                 };
                 var family = localStorage.getItem("tunevault.theme");
                 var mode = localStorage.getItem("tunevault.mode");
@@ -36,12 +39,12 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="/static/styles.css?v=18">
+    <link rel="stylesheet" href="/static/styles.css?v=20">
 </head>
 <body>
 {% block content %}{% endblock %}
 <script src="/static/vue.global.prod.js?v=3"></script>
 <script src="/static/lucide.min.js?v=3"></script>
-    <script src="/static/app.js?v=18"></script>
+    <script src="/static/app.js?v=20"></script>
 </body>
 </html>
