@@ -43,7 +43,7 @@ cloud, no uploading your library anywhere.
 - **Eleven gorgeous themes**: eight paired light/dark families (Catppuccin,
   Tokyo Night, Dracula, Emerald, Sunset, Neon, Coffee and Nord) plus standalone
   Black, Autumn and Luxury palettes.
-- **Works with MP3, FLAC and Ogg** files.
+- **Works with a wide range of audio formats** - MP3, FLAC, WAV, AAC/M4A/M4B, Ogg Vorbis/Opus, AIFF, WMA, APE, WavPack, DSF/DFF, TAK, TTA, MPC, CAF and more. Formats browsers can play natively are served directly; incompatible codecs are transcoded to AAC/M4A by FFmpeg on first play and cached for instant replay and seeking. Ogg/Opus are normally transcoded for consistent cross-browser support, but fall back to direct playback when FFmpeg is unavailable. Embedded tags, cover art and lyrics are read across the common tag families, with FFmpeg used as a fallback.
 
 ## Screenshots
 
@@ -129,6 +129,11 @@ stream (`/library/events`) when a refresh completes. Set
 Copy your existing `project.db` and `artwork/` folder into `./data` before
 starting the container, and your tracks, playlists and artwork will be there.
 
+After upgrading TuneVault, click **Settings → Library → Refresh library** (or
+re-run the importer) to pick up files with newly supported extensions. Existing
+unchanged files are not discovered by the filesystem watcher automatically, so
+an explicit refresh is needed for formats that were previously ignored.
+
 ### Managing the service
 
 | Command | What it does |
@@ -170,6 +175,7 @@ Handy environment variables:
 - **Refreshing**: adding, retagging, or removing audio files in the music
   folder refreshes the library automatically. You can also open
   **Settings → Library** and click **Refresh library** (or re-run the importer).
+  Refresh after upgrading to discover files in newly supported audio formats.
 
 ## How it works
 
@@ -199,6 +205,11 @@ mainly useful for local development or customization:
 | `MUSIC_DIR` | Optional default music folder. A folder chosen in the web UI overrides it. |
 | `ARTWORK_DIR` | Where extracted album artwork is stored (default `artwork`) |
 | `LYRICS_CACHE_DIR` | Where synced lyrics fetched from LRCLIB are cached (default `lyrics_cache`) |
+| `TRANSCODE_CACHE_DIR` | Where browser-incompatible audio is transcoded and cached (default `transcoded_cache`) |
+| `TRANSCODE_BITRATE` | AAC bitrate for transcoded playback (default `256k`) |
+| `TRANSCODE_MAX_CONCURRENCY` | Maximum simultaneous FFmpeg transcodes (default `2`) |
+| `TRANSCODE_CACHE_MAX_BYTES` | Optional transcode cache size cap in bytes; `0` means unlimited (default `0`) |
+| `TRANSCODE_TIMEOUT_SECONDS` | Maximum time to wait for a single transcode (default `1800`) |
 | `FETCH_SYNCED_LYRICS` | Set to `false` to disable the LRCLIB lookup and only use lyrics embedded in files (default `true`) |
 | `ARTIST_GROUPS` | Semicolon-separated band names that should never be split on "&", e.g. `ARTIST_GROUPS="Above & Beyond;Bob Marley & The Wailers"` |
 | `HOST_ROOT` | Folder the web UI folder picker is limited to (set automatically in Docker) |
@@ -225,6 +236,10 @@ mainly useful for local development or customization:
 
 - Python 3.14+
 - [uv](https://docs.astral.sh/uv/)
+- `ffmpeg` and `ffprobe` for broad format detection and on-demand transcoding
+  (already included in the Docker image). Without them, MP3, FLAC, WAV and
+  AAC/M4A still stream directly, and Ogg/Opus fall back to direct playback, but
+  other incompatible formats cannot be prepared.
 - Node.js 20+ (only needed when rebuilding the frontend stylesheet)
 
 ### Setup
