@@ -856,7 +856,7 @@
                     <div>
                         <h2>[[ albumDetail.title ]]</h2>
                         <p class="muted">
-                            [[ albumDetail.release_type ]] · [[ albumDetail.release_date || '—' ]]
+                            [[ releaseYear(albumDetail) || '—' ]] · [[ releaseLabel(albumDetail) ]] · [[ countLabel(albumDetail.tracks.length, 'track') ]]
                         </p>
                         <p class="album-artists">
                             <template v-if="(albumDetail.artists || []).length">

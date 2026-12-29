@@ -167,6 +167,11 @@ async def test_home_renders_template(client):
     assert response.text.count('class="sticky-controls"') == 4
     # Track numbers appear only in the album detail table.
     assert response.text.count("<th>#</th>") == 1
+    # Album detail banner shows year, release type, and track count.
+    assert "albumFileType" not in response.text
+    assert "releaseYear(albumDetail)" in response.text
+    assert "releaseLabel(albumDetail)" in response.text
+    assert "countLabel(albumDetail.tracks.length, 'track')" in response.text
     # Multi-disc albums group tracks under per-disc headings.
     assert 'class="album-discs"' in response.text
     assert 'v-for="group in albumDiscGroups"' in response.text
