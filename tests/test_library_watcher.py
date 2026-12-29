@@ -11,6 +11,16 @@ from src.lib.importer import ImportResult
 from src.lib.library_watcher import LibraryWatcher
 
 
+def test_audio_path_filter_recognizes_extended_formats():
+    from src.lib.library_watcher import _is_audio_path
+
+    assert _is_audio_path("/music/song.M4A")
+    assert _is_audio_path("/music/song.wma")
+    assert _is_audio_path("/music/song.dsf")
+    assert not _is_audio_path("/music/song.m3u")
+    assert not _is_audio_path("/music/cover.jpg")
+
+
 def _fake_watcher(tmp_path, callback, **kwargs):
     kwargs.setdefault("debounce_seconds", 0.2)
     kwargs.setdefault("poll_interval_seconds", 0.2)

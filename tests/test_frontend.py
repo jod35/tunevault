@@ -85,6 +85,7 @@ async def test_home_renders_template(client):
     assert 'class="sidebar"' in response.text
     assert 'class="player"' in response.text
     assert "Nothing playing" in response.text
+    assert '@error="onAudioError"' in response.text
     # Album grid + queue panel present. Main cards show cover, title, artist.
     assert 'class="album-grid"' in response.text
     assert "artistsOf(al) || 'Various artists'" in response.text
@@ -264,7 +265,7 @@ async def test_home_renders_template(client):
         in response.text
     )
     assert "/static/styles.css?v=20" in response.text
-    assert "/static/app.js?v=20" in response.text
+    assert "/static/app.js?v=22" in response.text
     assert 'class="sidebar-head-actions"' in response.text
     assert 'class="library-sync"' in response.text
     assert "libraryRefreshFlash" in response.text
@@ -312,6 +313,12 @@ async def test_app_js_has_artwork_helpers(client):
     assert "addToPlaylistChoices() {" in body
     assert "playlistModalPendingTrack" in body
     assert "showToast(message) {" in body
+    assert "onAudioError() {" in body
+    assert "const AUDIO_ERROR_MESSAGES = {" in body
+    assert "function audioErrorMessage(error) {" in body
+    assert "Could not play this track." in body
+    assert 'headers: { Range: "bytes=0-0" }' in body
+    assert "responseErrorDetail(res)" in body
     # Global list/card layout preference.
     assert 'LAYOUT_KEY = "tunevault.layout"' in body
     assert "loadLayout()" in body

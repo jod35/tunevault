@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -43,6 +45,25 @@ async def _tracks_by_path(session):
         select(Track).options(selectinload(Track.artist_credits))
     )
     return {t.file_path: t for t in result.scalars()}
+
+
+@pytest.mark.asyncio
+async def test_import_scans_track_iterable_off_event_loop(session):
+    worker_threads = []
+
+    def tracks():
+        worker_threads.append(threading.get_ident())
+        yield {
+            "artist": "X",
+            "album": "LP",
+            "title": "T",
+            "filepath": "/m/t.mp3",
+        }
+
+    result = await import_metadata(tracks(), session, commit=True)
+
+    assert result.tracks_created == 1
+    assert worker_threads and worker_threads[0] != threading.get_ident()
 
 
 @pytest.mark.asyncio

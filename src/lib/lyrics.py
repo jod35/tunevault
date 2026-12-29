@@ -3,8 +3,11 @@
 Lyrics are read on demand from the audio file itself - there is no dedicated
 database column or importer step. Supported sources:
 
-- ID3 (MP3): ``USLT`` (unsynced) and ``SYLT`` (synced) frames.
-- FLAC / Ogg Vorbis: ``lyrics``, ``unsyncedlyrics`` and ``syncedlyrics`` tags.
+- ID3 (MP3, WAV/AIFF with ID3): ``USLT`` (unsynced) and ``SYLT`` (synced).
+- Vorbis comments (FLAC, Ogg Vorbis/Opus): ``lyrics``, ``unsyncedlyrics`` and
+  ``syncedlyrics`` tags.
+- MP4/M4A/M4B: the ``©lyr`` atom and Apple freeform lyrics tags.
+- WMA/ASF, APEv2 and other text tag families using common lyrics fields.
 
 Timed sources are parsed into ``LyricLine`` entries (seconds + text) so the UI
 can highlight lyrics in sync with playback. LRC timestamps in any Vorbis lyric
@@ -19,9 +22,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from mutagen import File
+from mutagen.id3 import ID3
 
-# Vorbis comments that may hold lyrics, in preferred order.
-_VORBIS_LYRIC_KEYS = ("lyrics", "unsyncedlyrics", "syncedlyrics")
+# Text tag fields that may hold lyrics, in preferred order. Keys are compared
+# case-insensitively after lowercasing, which also covers MP4's ``©lyr``,
+# ASF's ``WM/Lyrics`` and APEv2's ``Lyrics`` fields.
+_VORBIS_LYRIC_KEYS = (
+    "lyrics",
+    "unsyncedlyrics",
+    "syncedlyrics",
+    "©lyr",
+    "wm/lyrics",
+)
 
 # LRC timestamp, e.g. [mm:ss], [mm:ss.xx] or [mm:ss.xxx]. Fractional digits are
 # interpreted as hundredths (2 digits) or milliseconds (3 digits).
@@ -60,6 +72,13 @@ def _clean_text(text: str) -> str | None:
     # Strip NUL padding and leading/trailing whitespace.
     normalized = normalized.replace("\x00", "").strip()
     return normalized or None
+
+
+def _decode_tag_text(value: object) -> str:
+    """Convert a tag value to text, decoding MP4/APEv2 bytes as UTF-8."""
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value).decode("utf-8", errors="replace")
+    return str(value)
 
 
 def _normalize_newlines(text: str) -> str:
@@ -201,20 +220,32 @@ def _extract_id3(tags) -> Lyrics:
 
 
 def _extract_vorbis(tags) -> Lyrics:
-    """Extract lyrics from Vorbis comments, preferring a timed source."""
+    """Extract lyrics from text tag families, preferring a timed source.
+
+    Despite the historical name this handles Vorbis comments, MP4 atoms,
+    WMA/ASF tags, APEv2 fields and freeform Apple lyrics tags uniformly.
+    """
     lowered: dict[str, object] = {}
     for key, value in tags.items():
         lowered[str(key).lower()] = value
 
+    keys = list(_VORBIS_LYRIC_KEYS)
+    # Apple freeform tags look like ``----:com.apple.iTunes:LYRICS``.
+    keys.extend(
+        key
+        for key in lowered
+        if key not in keys and key.endswith((":lyrics", ":unsyncedlyrics"))
+    )
+
     plain: Lyrics | None = None
-    for key in _VORBIS_LYRIC_KEYS:
+    for key in keys:
         if key not in lowered:
             continue
         values = lowered[key]
-        if isinstance(values, str):
+        if isinstance(values, (str, bytes, bytearray, memoryview)):
             values = [values]
         for value in values:
-            text = _clean_text(str(value))
+            text = _clean_text(_decode_tag_text(value))
             if not text:
                 continue
             lines = _parse_lrc(text)
@@ -244,6 +275,7 @@ def extract_lyrics(file_path: str | Path) -> Lyrics:
     if tags is None:
         return Lyrics(text=None, synced=False)
 
-    if tags.__class__.__module__.startswith("mutagen.id3"):
+    # WAV/AIFF tag objects are ID3 subclasses from mutagen.wave/mutagen.aiff.
+    if isinstance(tags, ID3):
         return _extract_id3(tags)
     return _extract_vorbis(tags)

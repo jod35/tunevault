@@ -1,4 +1,5 @@
 from src.lib import scanner
+from src.lib.audio_formats import AudioProbe
 
 
 class FakeAudio:
@@ -7,7 +8,7 @@ class FakeAudio:
         self.info = info
 
     def get(self, key, default=None):
-        return self.tags.get(key, default)
+        return (self.tags or {}).get(key, default)
 
 
 class FakeInfo:
@@ -85,3 +86,91 @@ def test_extract_metadata_collects_all_genre_tags(monkeypatch, tmp_path):
     metadata = scanner.extract_metadata_from_file(str(audio_path))
 
     assert metadata["genres"] == ["Pop", "Rock / Indie"]
+
+
+def test_iter_scanned_tracks_includes_m4a_files(tmp_path, monkeypatch):
+    (tmp_path / "lower.m4a").write_bytes(b"audio")
+    (tmp_path / "UPPER.M4A").write_bytes(b"audio")
+    (tmp_path / "notes.txt").write_bytes(b"text")
+
+    monkeypatch.setattr(
+        scanner,
+        "extract_metadata_from_file",
+        lambda filepath: {"filepath": filepath, "title": "M4A"},
+    )
+
+    tracks = list(scanner.iter_scanned_tracks(str(tmp_path)))
+
+    assert sorted(track["filepath"] for track in tracks) == sorted(
+        [str(tmp_path / "lower.m4a"), str(tmp_path / "UPPER.M4A")]
+    )
+
+
+def test_native_tags_not_mapped_by_easy_interface_fall_back_to_ffprobe(
+    monkeypatch, tmp_path
+):
+    audio_path = tmp_path / "song.wma"
+    audio_path.write_bytes(b"12345")
+
+    def fake_file(path, *, easy=False):
+        return FakeAudio({"Author": ["Artist"]}, info=FakeInfo())
+
+    monkeypatch.setattr(scanner, "File", fake_file)
+    monkeypatch.setattr(
+        scanner,
+        "probe_audio",
+        lambda path: AudioProbe(
+            audio_codec="wmav2",
+            format_names=frozenset({"asf"}),
+            duration=99.0,
+            tags={
+                "artist": "Probe Artist",
+                "album_artist": "Probe Album Artist",
+                "album": "Probe Album",
+                "title": "Probe Title",
+                "genre": "Rock; Indie",
+                "track": "2/10",
+                "disc": "1/2",
+                "date": "2010-05-01",
+            },
+            has_audio=True,
+        ),
+    )
+
+    metadata = scanner.extract_metadata_from_file(str(audio_path))
+
+    assert metadata["artist"] == "Probe Artist"
+    assert metadata["albumartist"] == "Probe Album Artist"
+    assert metadata["album"] == "Probe Album"
+    assert metadata["title"] == "Probe Title"
+    assert metadata["genres"] == ["Rock; Indie"]
+    assert metadata["tracknumber"] == "2/10"
+    assert metadata["discnumber"] == "1/2"
+    assert metadata["release_date"] == "2010-05-01"
+    assert metadata["duration"] == 215.4
+
+
+def test_wav_chunk_tags_fall_back_to_ffprobe(monkeypatch, tmp_path):
+    audio_path = tmp_path / "song.wav"
+    audio_path.write_bytes(b"12345")
+
+    monkeypatch.setattr(
+        scanner,
+        "File",
+        lambda path, *, easy=False: FakeAudio(None, info=FakeInfo()),
+    )
+    monkeypatch.setattr(
+        scanner,
+        "probe_audio",
+        lambda path: AudioProbe(
+            audio_codec="pcm_s16le",
+            format_names=frozenset({"wav"}),
+            tags={"title": "Wave Song", "artist": "Wave Artist"},
+            has_audio=True,
+        ),
+    )
+
+    metadata = scanner.extract_metadata_from_file(str(audio_path))
+
+    assert metadata["title"] == "Wave Song"
+    assert metadata["artist"] == "Wave Artist"

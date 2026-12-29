@@ -9,6 +9,12 @@ from fastapi.responses import FileResponse
 from src.db.setup import alchemy
 from src.lib.lrclib import fetch_synced_lyrics
 from src.lib.lyrics import extract_lyrics
+from src.lib.transcoding import (
+    PlaybackUnavailableError,
+    TranscodeError,
+    remove_cached_transcodes,
+    resolve_playback,
+)
 
 from .schemas import (
     LyricLine,
@@ -20,7 +26,7 @@ from .schemas import (
 )
 from .serializers import track_to_read
 from .service import _LOAD, TrackService
-from .utils import MEDIA_TYPES, resolve_track_file
+from .utils import resolve_track_file
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +55,25 @@ async def stream_track(track_id: UUID, service: ServiceDep) -> FileResponse:
     track = await service.get(track_id)
     path = await resolve_track_file(track, service)
 
-    logger.info("Streaming track %s", track.id)
-    media_type = MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
-    return FileResponse(str(path), media_type=media_type)
+    try:
+        playback = await run_in_threadpool(resolve_playback, track.id, path)
+    except PlaybackUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except TranscodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+    logger.info(
+        "Streaming track %s%s",
+        track.id,
+        " (transcoded)" if playback.transcoded else "",
+    )
+    return FileResponse(str(playback.path), media_type=playback.media_type)
 
 
 @router.get("/{track_id}/lyrics", response_model=LyricsRead)
@@ -128,4 +150,5 @@ async def update_track(track_id: UUID, data: TrackUpdate, service: ServiceDep) -
 @router.delete("/{track_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_track(track_id: UUID, service: ServiceDep) -> Response:
     await service.delete(track_id)
+    await run_in_threadpool(remove_cached_transcodes, str(track_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
