@@ -10,12 +10,6 @@ from src.lib.paths import resolve_inside
 
 from .service import TrackService
 
-MEDIA_TYPES = {
-    ".mp3": "audio/mpeg",
-    ".flac": "audio/flac",
-    ".ogg": "audio/ogg",
-}
-
 logger = logging.getLogger(__name__)
 
 

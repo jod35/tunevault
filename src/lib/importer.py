@@ -11,15 +11,21 @@ wrapped in one transaction, so a failure rolls back everything.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
 import os
 import re
+import shutil
+import subprocess
 import uuid
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 import mutagen
+from fastapi.concurrency import run_in_threadpool
+from mutagen.flac import Picture
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -28,9 +34,11 @@ from src.api.v1 import Album, AlbumArtist, Artist, Genre, Track, TrackArtist, Tr
 from src.core.config import protected_artist_groups, settings
 from src.db.setup import sqlal_config
 from src.lib.artist_credit import parse_artist_credits
+from src.lib.audio_formats import probe_audio
 from src.lib.genre_credit import parse_genres
 from src.lib.paths import is_within, resolve_inside
 from src.lib.scanner import iter_scanned_tracks
+from src.lib.transcoding import prune_cached_transcodes
 
 logger = logging.getLogger(__name__)
 
@@ -360,28 +368,193 @@ _ART_EXTENSIONS = {
 }
 
 
+def _image_mime(data: bytes, fallback: str | None = None) -> str:
+    """Identify common cover-art formats, falling back to the supplied MIME."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data.startswith(b"BM"):
+        return "image/bmp"
+    return (fallback or "image/jpeg").split(";", 1)[0].strip().lower()
+
+
+def _picture_from_value(value) -> tuple[bytes, str] | None:
+    """Normalize a Mutagen picture/cover object to raw bytes and a MIME type."""
+    if value is None:
+        return None
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            result = _picture_from_value(item)
+            if result is not None:
+                return result
+        return None
+    data = getattr(value, "data", value)
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        return None
+    raw = bytes(data)
+    if not raw:
+        return None
+    mime = getattr(value, "mime", None)
+    imageformat = getattr(value, "imageformat", None)
+    if imageformat == 14:  # mutagen.mp4.MP4Cover.FORMAT_PNG
+        mime = "image/png"
+    elif imageformat == 13:  # mutagen.mp4.MP4Cover.FORMAT_JPEG
+        mime = "image/jpeg"
+    return raw, _image_mime(raw, mime)
+
+
+def _decode_utf16z(data: bytes) -> tuple[str, bytes]:
+    for index in range(0, len(data) - 1, 2):
+        if data[index : index + 2] == b"\x00\x00":
+            text = data[:index].decode("utf-16-le", errors="ignore")
+            return text, data[index + 2 :]
+    return "", data
+
+
+def _parse_asf_picture(value) -> tuple[bytes, str] | None:
+    """Parse an ASF ``WM/Picture`` attribute."""
+    raw = getattr(value, "value", value)
+    if not isinstance(raw, (bytes, bytearray, memoryview)):
+        return None
+    payload = bytes(raw)
+    if len(payload) < 5:
+        return None
+    size = int.from_bytes(payload[1:5], "little")
+    body = payload[5 : 5 + size]
+    mime, rest = _decode_utf16z(body)
+    _description, image = _decode_utf16z(rest)
+    if not image:
+        return None
+    return image, _image_mime(image, mime)
+
+
+def _parse_ape_cover(value) -> tuple[bytes, str] | None:
+    """Parse an APEv2 ``Cover Art (Front)`` value (filename, NUL, bytes)."""
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        raw = bytes(value)
+    elif hasattr(value, "__bytes__"):
+        try:
+            raw = bytes(value)
+        except TypeError:
+            raw = b""
+    else:
+        raw = b""
+    if not raw:
+        return None
+    if b"\x00" in raw[:256]:
+        _filename, image = raw.split(b"\x00", 1)
+        if image:
+            return image, _image_mime(image)
+    return raw, _image_mime(raw)
+
+
+def _extract_art_from_audio(audio) -> tuple[bytes, str] | None:
+    tags = getattr(audio, "tags", None)
+    if tags:
+        for key, value in tags.items():
+            name = str(key)
+            lowered = name.casefold()
+            if (
+                name.startswith("APIC")
+                or type(value).__name__ == "APIC"
+                or lowered == "covr"
+            ):
+                picture = _picture_from_value(value)
+                if picture is not None:
+                    return picture
+            elif lowered == "metadata_block_picture":
+                values = value if isinstance(value, (list, tuple)) else [value]
+                for encoded in values:
+                    try:
+                        picture = _picture_from_value(
+                            Picture(base64.b64decode(str(encoded)))
+                        )
+                    except (ValueError, binascii.Error):
+                        continue
+                    if picture is not None:
+                        return picture
+            elif lowered == "cover art (front)":
+                values = value if isinstance(value, (list, tuple)) else [value]
+                for item in values:
+                    picture = _parse_ape_cover(item)
+                    if picture is not None:
+                        return picture
+            elif lowered == "wm/picture":
+                values = value if isinstance(value, (list, tuple)) else [value]
+                for item in values:
+                    picture = _parse_asf_picture(item)
+                    if picture is not None:
+                        return picture
+
+    pictures = getattr(audio, "pictures", None)
+    if pictures:
+        return _picture_from_value(pictures[0])
+    return None
+
+
+def _extract_art_with_ffmpeg(filepath: str) -> tuple[bytes, str] | None:
+    """Extract an attached cover image when no tag-family reader handled it."""
+    probe = probe_audio(filepath)
+    if probe is None or not probe.has_attached_picture:
+        return None
+    executable = shutil.which("ffmpeg")
+    if executable is None:
+        return None
+    try:
+        completed = subprocess.run(
+            [
+                executable,
+                "-v",
+                "error",
+                "-i",
+                filepath,
+                "-map",
+                "0:v:0",
+                "-frames:v",
+                "1",
+                "-c:v",
+                "png",
+                "-f",
+                "image2pipe",
+                "pipe:1",
+            ],
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        logger.debug("ffmpeg artwork extraction failed for %s", filepath, exc_info=True)
+        return None
+    if completed.returncode != 0 or not completed.stdout:
+        return None
+    return completed.stdout, _image_mime(completed.stdout)
+
+
 def _extract_embedded_art(filepath: str) -> tuple[bytes, str] | None:
-    """Extract embedded album art (APIC frame) from an audio file."""
+    """Extract embedded album art across common audio tag families."""
     try:
         audio = mutagen.File(filepath)
-        if audio is None:
-            return None
-        apic = None
-        if getattr(audio, "tags", None):
-            for key, value in audio.tags.items():
-                if str(key).startswith("APIC"):
-                    apic = value
-                    break
-        if apic is None and getattr(audio, "pictures", None):
-            apic = audio.pictures[0]
-        if apic is None:
-            return None
-        data = apic.data if hasattr(apic, "data") else apic
-        mime = getattr(apic, "mime", None) or "image/jpeg"
-        return data, mime
+        if audio is not None:
+            art = _extract_art_from_audio(audio)
+            if art is not None:
+                return art
     except Exception:
         logger.warning("Could not extract artwork from %s", filepath, exc_info=True)
-        return None
+    return _extract_art_with_ffmpeg(filepath)
+
+
+def _write_album_art(data: bytes, ext: str, key: str) -> str:
+    """Write cover art bytes to disk and return the stored path."""
+    art_dir = Path(settings.ARTWORK_DIR)
+    art_dir.mkdir(parents=True, exist_ok=True)
+    target = art_dir / f"{key}{ext}"
+    target.write_bytes(data)
+    return str(target)
 
 
 async def _ensure_album_art(
@@ -390,7 +563,7 @@ async def _ensure_album_art(
     """Write an album's embedded art to disk and set artwork_path (once)."""
     if album.artwork_path:
         return
-    art = _extract_embedded_art(meta["file_path"])
+    art = await run_in_threadpool(_extract_embedded_art, meta["file_path"])
     if art is None:
         return
     data, mime = art
@@ -398,11 +571,7 @@ async def _ensure_album_art(
     # Use the album id when available, else a stable unique key (avoids a
     # flush mid-import, which would leave lazy relationships in a bad state).
     key = str(album.id) if album.id else uuid.uuid4().hex
-    art_dir = Path(settings.ARTWORK_DIR)
-    art_dir.mkdir(parents=True, exist_ok=True)
-    target = art_dir / f"{key}{ext}"
-    target.write_bytes(data)
-    album.artwork_path = str(target)
+    album.artwork_path = await run_in_threadpool(_write_album_art, data, ext, key)
 
 
 async def _import_track(
@@ -649,6 +818,20 @@ async def _delete_missing_tracks(
     result.tracks_deleted += len(removed_ids)
 
 
+def _normalize_tracks(tracks) -> list[dict]:
+    """Materialize and normalize scanner output outside the event loop."""
+    normalized = []
+    for meta in tracks:
+        item = (
+            _normalize_track(meta)
+            if isinstance(meta, dict)
+            else _normalize_track(vars(meta))
+        )
+        if item:
+            normalized.append(item)
+    return normalized
+
+
 async def import_metadata(
     tracks,
     session: AsyncSession,
@@ -673,13 +856,9 @@ async def import_metadata(
     result = ImportResult()
     protected = protected_artist_groups()
 
-    # Materialise only the metadata we actually need, once.
-    normalized = []
-    for meta in tracks:
-        item = _normalize_track(meta) if isinstance(meta, dict) else _normalize_track(vars(meta))
-        if item:
-            normalized.append(item)
-            result.tracks_scanned += 1
+    # Consume scanner generators (including ffprobe calls) in a worker thread.
+    normalized = await run_in_threadpool(_normalize_tracks, tracks)
+    result.tracks_scanned = len(normalized)
 
     try:
         await _split_existing_genres(session, result)
@@ -752,10 +931,15 @@ async def run_importer(
         scan_directory = None
     session_maker = sqlal_config.create_session_maker()
     async with session_maker() as session:
-        return await import_metadata(
+        result = await import_metadata(
             tracks,
             session,
             commit=True,
             directory=scan_directory,
             replace=replace,
         )
+        track_ids = await session.scalars(select(Track.id))
+        await run_in_threadpool(
+            prune_cached_transcodes, {str(track_id) for track_id in track_ids}
+        )
+        return result

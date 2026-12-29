@@ -7,6 +7,13 @@ class Settings(BaseSettings):
     ARTWORK_DIR: str = "artwork"
     # Folder where fetched synced lyrics are cached.
     LYRICS_CACHE_DIR: str = "lyrics_cache"
+    # Folder where browser-incompatible audio is transcoded and cached.
+    TRANSCODE_CACHE_DIR: str = "transcoded_cache"
+    TRANSCODE_BITRATE: str = "256k"
+    TRANSCODE_MAX_CONCURRENCY: int = 2
+    # 0 means no size limit; older derivatives are evicted when a limit is set.
+    TRANSCODE_CACHE_MAX_BYTES: int = 0
+    TRANSCODE_TIMEOUT_SECONDS: int = 1800
     # Fall back to LRCLIB when a file only has unsynced lyrics.
     FETCH_SYNCED_LYRICS: bool = True
     # Semicolon-separated artist names that should never be split, e.g.

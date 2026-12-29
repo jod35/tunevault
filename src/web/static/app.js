@@ -313,6 +313,20 @@ async function responseErrorDetail(res) {
     return detail;
 }
 
+const AUDIO_ERROR_MESSAGES = {
+    1: "Playback was cancelled.",
+    2: "Could not load this track. Check your connection and try again.",
+    3: "This track could not be decoded by your browser.",
+    4: "This track could not be played. Its format may not be supported, or server transcoding failed.",
+};
+
+function audioErrorMessage(error) {
+    if (error && AUDIO_ERROR_MESSAGES[error.code]) {
+        return AUDIO_ERROR_MESSAGES[error.code];
+    }
+    return "Could not play this track.";
+}
+
 function initialView() {
     return {
         items: [],
@@ -3317,6 +3331,40 @@ const app = createApp({
         },
         onLoadedMeta() {
             this.duration = this.$refs.audio.duration;
+        },
+        onAudioError() {
+            const audio = this.$refs.audio;
+            if (!audio || !audio.error || !audio.currentSrc) {
+                return;
+            }
+            this.isPlaying = false;
+            const fallback = audioErrorMessage(audio.error);
+            const trackId = this.currentTrack && this.currentTrack.id;
+            const source = audio.currentSrc || audio.src;
+            // A 4 (src not supported) error may be a server 503/422 JSON
+            // response (for example, missing FFmpeg). Re-check the stream to
+            // surface the server's specific explanation in the toast.
+            if (!trackId || !source || audio.error.code !== 4) {
+                this.showToast(fallback);
+                return;
+            }
+            fetch(source, { headers: { Range: "bytes=0-0" } })
+                .then(async (res) => {
+                    let message = fallback;
+                    if (!res.ok) {
+                        message = await responseErrorDetail(res);
+                    } else if (res.body && res.body.cancel) {
+                        res.body.cancel().catch(() => {});
+                    }
+                    if (this.currentTrack && this.currentTrack.id === trackId) {
+                        this.showToast(message);
+                    }
+                })
+                .catch(() => {
+                    if (this.currentTrack && this.currentTrack.id === trackId) {
+                        this.showToast(fallback);
+                    }
+                });
         },
         seek(event) {
             const audio = this.$refs.audio;

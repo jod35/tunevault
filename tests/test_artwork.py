@@ -1,4 +1,5 @@
 import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,27 @@ async def _import_artwork(session, tmp_path, monkeypatch):
     )
     await import_metadata(COLLECTION, session, commit=True)
     return await _get_album(session)
+
+
+@pytest.mark.asyncio
+async def test_artwork_extraction_runs_off_event_loop(
+    session, tmp_path, monkeypatch
+):
+    from src.core.config import settings
+
+    monkeypatch.setattr(settings, "ARTWORK_DIR", str(tmp_path / "artwork"))
+    worker_threads = []
+
+    def extract(path):
+        worker_threads.append(threading.get_ident())
+        return PNG_BYTES, "image/png"
+
+    monkeypatch.setattr(importer_module, "_extract_embedded_art", extract)
+
+    await import_metadata(COLLECTION, session, commit=True)
+
+    assert worker_threads
+    assert all(thread != threading.get_ident() for thread in worker_threads)
 
 
 @pytest.mark.asyncio
@@ -215,6 +237,49 @@ async def test_artwork_endpoint_rejects_files_outside_artwork_dir(
     response = await client.get(f"/albums/{album_id}/artwork")
     assert response.status_code == 403
     assert response.content != PNG_BYTES
+
+
+def test_extracts_mp4_covr_artwork(monkeypatch):
+    class Cover(bytes):
+        imageformat = 14
+
+    class Audio:
+        def __init__(self):
+            self.tags = {"covr": [Cover(PNG_BYTES)]}
+
+    monkeypatch.setattr(importer_module.mutagen, "File", lambda path: Audio())
+
+    assert importer_module._extract_embedded_art("/m/song.m4a") == (
+        PNG_BYTES,
+        "image/png",
+    )
+
+
+def test_parses_ape_cover_front_artwork():
+    from mutagen.apev2 import APEBinaryValue
+
+    jpeg = b"\xff\xd8\xff\xe0fake-jpeg"
+    value = b"cover.jpg\x00" + jpeg
+
+    assert importer_module._parse_ape_cover(APEBinaryValue(value)) == (
+        jpeg,
+        "image/jpeg",
+    )
+
+
+def test_parses_asf_wm_picture_artwork():
+    from types import SimpleNamespace
+
+    jpeg = b"\xff\xd8\xff\xe0fake-jpeg"
+    mime = "image/jpeg".encode("utf-16-le") + b"\x00\x00"
+    description = "Cover".encode("utf-16-le") + b"\x00\x00"
+    body = mime + description + jpeg
+    payload = b"\x03" + len(body).to_bytes(4, "little") + body
+
+    assert importer_module._parse_asf_picture(SimpleNamespace(value=payload)) == (
+        jpeg,
+        "image/jpeg",
+    )
 
 
 def test_artwork_extraction_failures_are_logged(monkeypatch, caplog):

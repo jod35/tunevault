@@ -23,17 +23,12 @@ class _FakeTags(dict):
     """Minimal stand-in for a mutagen tag object."""
 
 
-def _fake_audio(tags, id3=False):
-    class _FakeTags(dict):
-        __module__ = "mutagen.id3" if id3 else "tests.test_lyrics"
-
-    fake_tags = _FakeTags(tags)
-
+def _fake_audio(tags):
     class _FakeAudio:
         def __init__(self, tags):
             self.tags = tags
 
-    return _FakeAudio(fake_tags)
+    return _FakeAudio(tags)
 
 
 class TestExtract:
@@ -185,6 +180,34 @@ class TestExtract:
             LyricLine(time=6.0, text="Chorus"),
         )
 
+    def test_mp4_lyrics_atom(self):
+        tags = _FakeTags({"\xa9lyr": ["Line one\nLine two"]})
+        result = _extract_vorbis(tags)
+        assert result == Lyrics(text="Line one\nLine two", synced=False)
+
+    def test_mp4_lyrics_atom_with_lrc_timestamps(self):
+        tags = _FakeTags({"\xa9lyr": ["[00:01.50]Hello\n[00:03.00]World"]})
+        result = _extract_vorbis(tags)
+        assert result.synced is True
+        assert result.text == "Hello\nWorld"
+        assert result.lines == (
+            LyricLine(time=1.5, text="Hello"),
+            LyricLine(time=3.0, text="World"),
+        )
+
+    def test_apple_freeform_lyrics_tag(self):
+        tags = _FakeTags(
+            {"----:com.apple.iTunes:LYRICS": [b"[00:02.00]Freeform"]}
+        )
+        result = _extract_vorbis(tags)
+        assert result.synced is True
+        assert result.lines == (LyricLine(time=2.0, text="Freeform"),)
+
+    def test_wma_lyrics_field(self):
+        tags = _FakeTags({"WM/Lyrics": ["WMA lyrics"]})
+        result = _extract_vorbis(tags)
+        assert result == Lyrics(text="WMA lyrics", synced=False)
+
     def test_returns_none_when_empty(self, monkeypatch):
         monkeypatch.setattr(
             "src.lib.lyrics.File", lambda *a, **k: _fake_audio(_FakeTags())
@@ -194,14 +217,45 @@ class TestExtract:
         )
 
     def test_dispatches_id3(self, monkeypatch):
-        from mutagen.id3 import USLT
+        from mutagen.id3 import ID3, USLT
 
-        tags = _FakeTags()
-        tags["USLT::eng"] = USLT(encoding=3, lang="eng", desc="", text="Hello")
+        tags = ID3()
+        tags.add(USLT(encoding=3, lang="eng", desc="", text="Hello"))
         monkeypatch.setattr(
-            "src.lib.lyrics.File", lambda *a, **k: _fake_audio(tags, id3=True)
+            "src.lib.lyrics.File", lambda *a, **k: _fake_audio(tags)
         )
         assert extract_lyrics("/tmp/a.mp3") == Lyrics(text="Hello", synced=False)
+
+    @pytest.mark.parametrize(
+        "tag_class",
+        [
+            pytest.param(
+                "mutagen.wave._WaveID3", id="wav"
+            ),
+            pytest.param(
+                "mutagen.aiff._IFFID3", id="aiff"
+            ),
+        ],
+    )
+    def test_dispatches_id3_subclasses_for_wav_and_aiff(
+        self, monkeypatch, tag_class
+    ):
+        import importlib
+
+        from mutagen.id3 import USLT
+
+        module_name, class_name = tag_class.rsplit(".", 1)
+        tag_cls = getattr(importlib.import_module(module_name), class_name)
+        tags = tag_cls()
+        tags.add(
+            USLT(encoding=3, lang="eng", desc="", text="Wave or AIFF lyrics")
+        )
+        monkeypatch.setattr(
+            "src.lib.lyrics.File", lambda *a, **k: _fake_audio(tags)
+        )
+        assert extract_lyrics("/tmp/a.wav") == Lyrics(
+            text="Wave or AIFF lyrics", synced=False
+        )
 
     def test_dispatches_vorbis(self, monkeypatch):
         tags = _FakeTags(lyrics=["Vorbis lyrics"])
