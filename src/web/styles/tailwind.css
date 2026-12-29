@@ -1073,6 +1073,9 @@
 
   .album-head h2 {
     margin: 0 0 0.3rem;
+    font-size: clamp(2rem, 3.5vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
   }
 
   /* Scrim headers always sit on darkened artwork, so their text stays light in
@@ -1089,6 +1092,7 @@
     color: #fff;
     text-decoration: underline;
   }
+
 
   /* ---------- Alphabet filter ---------- */
   .filter-row {
