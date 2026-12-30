@@ -56,6 +56,9 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="A local music library with a FastAPI API and Vue frontend.",
         lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
     )
 
     app.state.library_watcher = None
