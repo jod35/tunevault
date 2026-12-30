@@ -1,36 +1,55 @@
-import logging
 from pathlib import Path
 
-from fastapi import HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 
 from src.api.v1 import Track
-from src.api.v1.library.service import resolve_music_dir
-from src.lib.paths import resolve_inside
+from src.lib.lrclib import fetch_synced_lyrics
+from src.lib.lyrics import extract_lyrics
 
-from .service import TrackService
-
-logger = logging.getLogger(__name__)
+from .schemas import LyricLine, LyricsRead
 
 
-async def resolve_track_file(track: Track, service: TrackService) -> Path:
-    music_dir = await resolve_music_dir(service.repository.session)
-    if not music_dir:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No music folder configured",
-        )
+async def resolve_lyrics(path: Path, track: Track) -> LyricsRead | None:
+    result = await run_in_threadpool(extract_lyrics, path)
 
-    path = await run_in_threadpool(resolve_inside, track.file_path, music_dir)
-    if path is None:
-        logger.warning("Refusing to access track %s outside MUSIC_DIR", track.id)
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Track file is outside the music directory",
-        )
-    if not await run_in_threadpool(path.is_file):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Audio file not found",
-        )
-    return path
+    # Prefer embedded timing data; otherwise ask LRCLIB for synced lyrics and
+    # fall back to the file's plain lyrics when nothing better is available.
+    if not result.lines:
+        credits = list(track.artist_credits or [])
+        primary = [
+            credit.artist.name
+            for credit in credits
+            if credit.artist and credit.role == "primary"
+        ]
+        artists: list[str] = []
+        if len(primary) > 1:
+            artists.append(" & ".join(primary))
+        artists.extend(primary)
+        if not artists and credits and credits[0].artist:
+            artists.append(credits[0].artist.name)
+        if artists and track.title:
+            try:
+                duration = float(track.duration) if track.duration is not None else None
+            except (TypeError, ValueError):
+                duration = None
+            remote = await run_in_threadpool(
+                fetch_synced_lyrics,
+                track.id,
+                title=track.title,
+                artist=artists,
+                album=track.album.title if track.album else None,
+                duration=duration,
+            )
+            if remote and remote.text and (remote.synced or not result.text):
+                result = remote
+
+    if not result.text:
+        return None
+
+    return LyricsRead(
+        lyrics=result.text,
+        synced=result.synced,
+        lines=[
+            LyricLine(time=line.time, text=line.text) for line in result.lines
+        ],
+    )
