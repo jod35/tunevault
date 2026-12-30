@@ -277,7 +277,7 @@ async def test_lyrics_endpoint(client, session, tmp_path, monkeypatch):
     )
 
     monkeypatch.setattr(
-        "src.api.v1.tracks.routes.extract_lyrics",
+        "src.api.v1.tracks.utils.extract_lyrics",
         lambda p: Lyrics(text="The lyrics body", synced=False),
     )
 
@@ -306,7 +306,7 @@ async def test_lyrics_endpoint_synced(client, session, tmp_path, monkeypatch):
         LyricLine(time=2.5, text="World"),
     )
     monkeypatch.setattr(
-        "src.api.v1.tracks.routes.extract_lyrics",
+        "src.api.v1.tracks.utils.extract_lyrics",
         lambda p: Lyrics(text="Hello\nWorld", synced=True, lines=timed),
     )
 
@@ -499,12 +499,12 @@ async def test_lyrics_endpoint_fetches_synced_fallback(
     await session.commit()
 
     monkeypatch.setattr(
-        "src.api.v1.tracks.routes.extract_lyrics",
+        "src.api.v1.tracks.utils.extract_lyrics",
         lambda p: Lyrics(text="Plain embedded lyrics", synced=False),
     )
     timed = (LyricLine(time=2.0, text="Synced line"),)
     monkeypatch.setattr(
-        "src.api.v1.tracks.routes.fetch_synced_lyrics",
+        "src.api.v1.tracks.utils.fetch_synced_lyrics",
         lambda *a, **k: Lyrics(text="Synced line", synced=True, lines=timed),
     )
 
@@ -533,11 +533,11 @@ async def test_lyrics_endpoint_keeps_embedded_when_fetch_empty(
     await session.commit()
 
     monkeypatch.setattr(
-        "src.api.v1.tracks.routes.extract_lyrics",
+        "src.api.v1.tracks.utils.extract_lyrics",
         lambda p: Lyrics(text="Plain embedded lyrics", synced=False),
     )
     monkeypatch.setattr(
-        "src.api.v1.tracks.routes.fetch_synced_lyrics",
+        "src.api.v1.tracks.utils.fetch_synced_lyrics",
         lambda *a, **k: None,
     )
 
@@ -559,7 +559,7 @@ async def test_lyrics_404_no_lyrics(client, session, tmp_path, monkeypatch):
     )
 
     monkeypatch.setattr(
-        "src.api.v1.tracks.routes.extract_lyrics",
+        "src.api.v1.tracks.utils.extract_lyrics",
         lambda p: Lyrics(text=None, synced=False),
     )
 
