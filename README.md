@@ -182,8 +182,7 @@ Handy environment variables:
 TuneVault is a small self-hosted web app made of a few well-known pieces:
 
 - **Backend:** [FastAPI](https://fastapi.tiangolo.com/) (Python) serves the web
-  UI, a JSON API and audio streaming. Interactive API docs are available at
-  `/docs` while the app is running.
+  UI, a JSON API and audio streaming.
 - **Database:** SQLite - a single local file (`project.db` in the repo, or
   `/data/project.db` in Docker) stores tracks, albums, artists, genres,
   playlists and settings. No database server to manage.
@@ -259,8 +258,7 @@ Edit `.env` and set at least `DB_URL` (for example
 uv run fastapi dev
 ```
 
-Open <http://127.0.0.1:8000>. API docs are at
-<http://127.0.0.1:8000/docs>.
+Open <http://127.0.0.1:8000>.
 
 ### Import from the command line
 
