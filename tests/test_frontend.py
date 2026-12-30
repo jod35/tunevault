@@ -172,6 +172,15 @@ async def test_home_renders_template(client):
     assert "releaseYear(albumDetail)" in response.text
     assert "releaseLabel(albumDetail)" in response.text
     assert "countLabel(albumDetail.tracks.length, 'track')" in response.text
+    # Track lists show track lengths, and the album banner shows total time.
+    assert response.text.count("<th>Time</th>") == 5
+    assert response.text.count(':show-duration="true"') == 5
+    assert (
+        response.text.count("t.duration != null ? formatTime(Number(t.duration))")
+        == 5
+    )
+    assert "formatLibraryDuration(albumDetail.total_duration)" in response.text
+    assert "albumDetail.total_duration > 0" in response.text
     # Multi-disc albums group tracks under per-disc headings.
     assert 'class="album-discs"' in response.text
     assert 'v-for="group in albumDiscGroups"' in response.text

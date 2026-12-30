@@ -29,4 +29,10 @@ def album_to_read(album: Album) -> AlbumRead:
         tracks=[
             track_to_brief(t) for t in sorted(album.tracks, key=track_sort_key)
         ],
+        total_duration=float(
+            sum(
+                (t.duration for t in album.tracks if t.duration is not None),
+                start=0,
+            )
+        ),
     )

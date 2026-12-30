@@ -415,7 +415,7 @@
 
             <table v-if="views.tracks.items.length && layout === 'list'" class="data-grid">
                 <thead>
-                    <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th></th></tr>
+                    <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th>Time</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr
@@ -469,6 +469,7 @@
                             <span v-else>—</span>
                         </td>
                         <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
+                        <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
                         <td class="track-actions">
                             <div class="row-actions">
                                 <button
@@ -505,6 +506,7 @@
                     :track="t"
                     :active="isActive(t)"
                     :queued="isQueued(t)"
+                    :show-duration="true"
                     @play="playTrack(t, views.tracks.items)"
                     @add-to-playlist="openAddToPlaylist(t)"
                     @enqueue="enqueue(t)"
@@ -856,7 +858,7 @@
                     <div>
                         <h2>[[ albumDetail.title ]]</h2>
                         <p class="muted">
-                            [[ releaseYear(albumDetail) || '—' ]] · [[ releaseLabel(albumDetail) ]] · [[ countLabel(albumDetail.tracks.length, 'track') ]]
+                            [[ releaseYear(albumDetail) || '—' ]] · [[ releaseLabel(albumDetail) ]] · [[ countLabel(albumDetail.tracks.length, 'track') ]]<template v-if="albumDetail.total_duration > 0"> · [[ formatLibraryDuration(albumDetail.total_duration) ]]</template>
                         </p>
                         <p class="album-artists">
                             <template v-if="(albumDetail.artists || []).length">
@@ -894,7 +896,7 @@
                         >Disc [[ group.number ]]</h3>
                         <table v-if="layout === 'list'" class="data-grid">
                             <thead>
-                                <tr><th>#</th><th>Title</th><th>Artists</th><th>File type</th><th></th></tr>
+                                <tr><th>#</th><th>Title</th><th>Artists</th><th>File type</th><th>Time</th><th></th></tr>
                             </thead>
                             <tbody>
                                 <tr
@@ -942,6 +944,7 @@
                                         <span v-else>—</span>
                                     </td>
                                     <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
+                                    <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
                                                 <td class="track-actions">
                                         <div class="row-actions">
                                             <button
@@ -976,6 +979,7 @@
                                 :queued="isQueued(t)"
                                 :show-album="false"
                                 :show-number="true"
+                                :show-duration="true"
                                 @play="playTrack(t, albumDetail.tracks)"
                                 @add-to-playlist="openAddToPlaylist(t)"
                                 @enqueue="enqueue(t)"
@@ -1036,7 +1040,7 @@
                 class="data-grid"
             >
                 <thead>
-                    <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th></th></tr>
+                    <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th>Time</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr
@@ -1090,6 +1094,7 @@
                             <span v-else>—</span>
                         </td>
                         <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
+                        <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
                         <td class="track-actions">
                             <div class="row-actions">
                                 <button
@@ -1126,6 +1131,7 @@
                     :track="t"
                     :active="isActive(t)"
                     :queued="isQueued(t)"
+                    :show-duration="true"
                     @play="playTrack(t, genreView.items)"
                     @add-to-playlist="openAddToPlaylist(t)"
                     @enqueue="enqueue(t)"
@@ -1227,7 +1233,7 @@
 
                 <table v-else-if="layout === 'list'" class="data-grid">
                     <thead>
-                        <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th></th></tr>
+                        <tr><th>Title</th><th>Artists</th><th>Album</th><th>File type</th><th>Time</th><th></th></tr>
                     </thead>
                     <tbody>
                         <tr
@@ -1281,6 +1287,7 @@
                             <span v-else>—</span>
                         </td>
                             <td class="muted track-quality">[[ formatFileType(t.format) ]]</td>
+                            <td class="muted">[[ t.duration != null ? formatTime(Number(t.duration)) : '—' ]]</td>
                                 <td class="playlist-track-actions">
                                 <div class="row-actions">
                                     <button
@@ -1333,6 +1340,7 @@
                         :track="t"
                         :active="isActive(t)"
                         :queued="isQueued(t)"
+                        :show-duration="true"
                         reorderable
                         :can-move-up="ti > 0"
                         :can-move-down="ti < playlistDetail.tracks.length - 1"
