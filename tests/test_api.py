@@ -341,6 +341,30 @@ async def test_album_detail_includes_track_artists(client, session):
 
 
 @pytest.mark.asyncio
+async def test_album_detail_includes_total_duration(client):
+    empty_album = (await client.post("/albums", json={"title": "Empty"})).json()
+    assert empty_album["total_duration"] == 0.0
+
+    album = (await client.post("/albums", json={"title": "25"})).json()
+    for index, duration in enumerate([200.5, 120.25, None]):
+        response = await client.post(
+            "/tracks",
+            json={
+                "title": f"Track {index}",
+                "file_path": f"/m/total-{index}.mp3",
+                "album_id": album["id"],
+                "duration": duration,
+            },
+        )
+        assert response.status_code == 201
+
+    r = await client.get(f"/albums/{album['id']}")
+
+    assert r.status_code == 200
+    assert r.json()["total_duration"] == pytest.approx(320.75)
+
+
+@pytest.mark.asyncio
 async def test_not_found_responses(client):
     missing = str(uuid.uuid4())
     assert (await client.get(f"/albums/{missing}")).status_code == 404
