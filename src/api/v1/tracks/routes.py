@@ -1,18 +1,12 @@
-import logging
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
-from src.lib.transcoding import (
-    PlaybackUnavailableError,
-    TranscodeError,
-    remove_cached_transcodes,
-    resolve_playback,
-)
+from src.lib.transcoding import remove_cached_transcodes
 
 from .schemas import (
     LyricsRead,
@@ -23,8 +17,6 @@ from .schemas import (
 )
 from .serializers import track_to_read
 from .service import _LOAD, TrackService
-
-logger = logging.getLogger(__name__)
 
 track_service = alchemy.provide_service(TrackService, load=list(_LOAD))
 
@@ -48,28 +40,7 @@ async def get_track(track_id: UUID, service: ServiceDep) -> TrackRead:
 @router.get("/{track_id}/stream")
 async def stream_track(track_id: UUID, service: ServiceDep) -> FileResponse:
     """Stream a track's audio file (supports HTTP Range requests for seeking)."""
-    track = await service.get(track_id)
-    path = await service.resolve_file(track)
-
-    try:
-        playback = await run_in_threadpool(resolve_playback, track.id, path)
-    except PlaybackUnavailableError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
-    except TranscodeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
-        ) from exc
-
-    logger.info(
-        "Streaming track %s%s",
-        track.id,
-        " (transcoded)" if playback.transcoded else "",
-    )
-    return FileResponse(str(playback.path), media_type=playback.media_type)
+    return await service.stream_track(track_id=track_id)
 
 
 @router.get("/{track_id}/lyrics", response_model=LyricsRead)
