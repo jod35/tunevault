@@ -1,16 +1,8 @@
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.filters import (
-    CollectionFilter,
-    LimitOffset,
-    SearchFilter,
-    StatementFilter,
-)
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from sqlalchemy import ColumnElement
 
-from src.api.v1 import Album
 from src.db.setup import alchemy
 
 from .schemas import (
@@ -55,31 +47,7 @@ async def list_albums(
     params: Annotated[AlbumQueryParams, Query()],
     response: Response,
 ) -> list[AlbumRead]:
-    if params.artist:
-        albums, total = await service.list_by_artist(
-            params.artist, limit=params.limit, offset=params.offset
-        )
-        response.headers["X-Total-Count"] = str(total)
-        return [album_to_read(a) for a in albums]
-
-    filters: list[StatementFilter | ColumnElement[bool]] = []
-    if params.search:
-        filters.append(SearchFilter(
-            field_name="title",
-            value=params.search,
-            ignore_case=True,
-            escape_wildcards=True,
-        ))
-    if params.letter:
-        filters.append(Album.title.ilike(f"{params.letter}%"))
-    if params.release_type:
-        filters.append(CollectionFilter(field_name="release_type", values=[params.release_type]))
-    filters.append(LimitOffset(limit=params.limit, offset=params.offset))
-    albums, total = await service.get_many_and_count(
-        *filters, order_by=[("title", False), ("id", False)]
-    )
-    response.headers["X-Total-Count"] = str(total)
-    return [album_to_read(a) for a in albums]
+    return await service.list_albums(params=params, response=response)
 
 
 @router.patch("/{album_id}", response_model=AlbumRead)
