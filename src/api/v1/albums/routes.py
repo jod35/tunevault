@@ -7,15 +7,11 @@ from advanced_alchemy.filters import (
     SearchFilter,
     StatementFilter,
 )
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import ColumnElement
 
 from src.api.v1 import Album
-from src.core.config import settings
 from src.db.setup import alchemy
-from src.lib.paths import resolve_inside
 
 from .schemas import (
     AlbumCreate,
@@ -25,7 +21,6 @@ from .schemas import (
 )
 from .serializers import album_to_read
 from .service import _LOAD, AlbumService
-from .utils import ARTWORK_CACHE_CONTROL, is_not_modified
 
 album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
 
@@ -51,49 +46,7 @@ async def get_album_artwork(
     album_id: UUID, request: Request, service: ServiceDep
 ) -> Response:
     """Serve the album's embedded artwork file, if it has one."""
-    album = await service.get(album_id)
-    if not album.artwork_path:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Artwork not found",
-        )
-    path = await run_in_threadpool(
-        resolve_inside, album.artwork_path, settings.ARTWORK_DIR
-    )
-    if path is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Artwork is outside the artwork directory",
-        )
-    if not await run_in_threadpool(path.is_file):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Artwork not found",
-        )
-    try:
-        stat_result = await run_in_threadpool(path.stat)
-    except OSError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Artwork not found",
-        ) from None
-
-    response = FileResponse(
-        str(path),
-        stat_result=stat_result,
-        headers={"Cache-Control": ARTWORK_CACHE_CONTROL},
-    )
-    etag = response.headers["etag"]
-    if is_not_modified(request, etag, stat_result.st_mtime):
-        return Response(
-            status_code=status.HTTP_304_NOT_MODIFIED,
-            headers={
-                "Cache-Control": ARTWORK_CACHE_CONTROL,
-                "ETag": etag,
-                "Last-Modified": response.headers["last-modified"],
-            },
-        )
-    return response
+    return await service.get_album_artwork(album_id=album_id, request=request)
 
 
 @router.get("", response_model=list[AlbumRead])
