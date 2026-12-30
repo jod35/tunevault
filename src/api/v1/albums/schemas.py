@@ -56,3 +56,4 @@ class AlbumRead(BaseModel):
     updated_at: datetime
     artists: list[ArtistBrief] = Field(default_factory=list)
     tracks: list[TrackBrief] = Field(default_factory=list)
+    total_duration: float = 0.0
