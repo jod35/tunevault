@@ -1,10 +1,20 @@
+import logging
 import uuid
+from pathlib import Path
 
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from fastapi import HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 
 from src.api.v1 import Track
+from src.api.v1.library.service import resolve_music_dir
+from src.lib.paths import resolve_inside
 
 from .repository import _LOAD, TrackRepository
+from .schemas import LyricsRead
+from .utils import resolve_lyrics
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["_LOAD", "TrackService"]
 
@@ -33,3 +43,36 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
             limit=limit,
             offset=offset,
         )
+
+    async def resolve_file(self, track: Track) -> Path:
+        music_dir = await resolve_music_dir(self.repository.session)
+        if not music_dir:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No music folder configured",
+            )
+
+        path = await run_in_threadpool(resolve_inside, track.file_path, music_dir)
+        if path is None:
+            logger.warning("Refusing to access track %s outside MUSIC_DIR", track.id)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Track file is outside the music directory",
+            )
+        if not await run_in_threadpool(path.is_file):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Audio file not found",
+            )
+        return path
+
+    async def get_lyrics(self, track_id: uuid.UUID) -> LyricsRead:
+        track = await self.get(track_id)
+        path = await self.resolve_file(track)
+        lyrics = await resolve_lyrics(path, track)
+        if lyrics is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No lyrics available for this track",
+            )
+        return lyrics
