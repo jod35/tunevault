@@ -5,10 +5,16 @@ from pathlib import Path
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from fastapi import HTTPException, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 
 from src.api.v1 import Track
 from src.api.v1.library.service import resolve_music_dir
 from src.lib.paths import resolve_inside
+from src.lib.transcoding import (
+    PlaybackUnavailableError,
+    TranscodeError,
+    resolve_playback,
+)
 
 from .repository import _LOAD, TrackRepository
 from .schemas import LyricsRead
@@ -76,3 +82,28 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
                 detail="No lyrics available for this track",
             )
         return lyrics
+
+    async def stream_track(self, track_id: uuid.UUID) -> FileResponse:
+        """Stream a track's audio file, transcoding when needed for playback."""
+        track = await self.get(track_id)
+        path = await self.resolve_file(track)
+
+        try:
+            playback = await run_in_threadpool(resolve_playback, track.id, path)
+        except PlaybackUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(exc),
+            ) from exc
+        except TranscodeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+        logger.info(
+            "Streaming track %s%s",
+            track.id,
+            " (transcoded)" if playback.transcoded else "",
+        )
+        return FileResponse(str(playback.path), media_type=playback.media_type)
