@@ -204,6 +204,12 @@ async def test_home_renders_template(client):
     assert "saveCurrentQueue()" in response.text
     assert 'class="queue-save"' in response.text
     assert 'class="playlist-modal"' in response.text
+    # Queue saving supports both new and existing playlists.
+    assert 'class="queue-save-target"' in response.text
+    assert 'v-model="playlistModalSaveTarget"' in response.text
+    assert 'v-model="playlistModalTargetId"' in response.text
+    assert "Existing playlist" in response.text
+    assert "queue-save-target-option" in response.text
     # Playlists list supports both table and card layouts.
     assert 'class="playlist-grid"' in response.text
     assert 'class="playlist-card"' in response.text
@@ -278,8 +284,8 @@ async def test_home_renders_template(client):
         ':disabled="!folderBrowser.path || folderPickerLoading || refreshing"'
         in response.text
     )
-    assert "/static/styles.css?v=20" in response.text
-    assert "/static/app.js?v=22" in response.text
+    assert "/static/styles.css?v=21" in response.text
+    assert "/static/app.js?v=23" in response.text
     assert 'class="sidebar-head-actions"' in response.text
     assert 'class="library-sync"' in response.text
     assert "libraryRefreshFlash" in response.text
@@ -313,6 +319,11 @@ async def test_app_js_has_artwork_helpers(client):
     assert "saveCurrentQueue() {" in body
     assert "submitSaveQueue() {" in body
     assert "addQueueToCurrentPlaylist() {" in body
+    assert "playlistModalSaveTarget" in body
+    assert "playlistModalTargetId" in body
+    assert "Choose an existing playlist." in body
+    assert "playlistModalSavingLabel() {" in body
+    assert 'this.playlistModalSaveTarget === "existing"' in body
     assert "removeTrackFromPlaylist(track) {" in body
     assert "moveTrackInPlaylist(track, direction) {" in body
     assert "openDeletePlaylist(playlist) {" in body

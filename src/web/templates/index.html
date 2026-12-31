@@ -1712,8 +1712,62 @@
                 </button>
                 <h3>[[ playlistModalTitle ]]</h3>
                 <p v-if="playlistModalMode === 'save-queue'" class="muted">
-                    Save the current queue order as a playlist.
+                    [[ playlistModalSaveTarget === 'existing'
+                        ? 'Add the current queue to an existing playlist. Tracks already in it are skipped.'
+                        : 'Save the current queue order as a new playlist.' ]]
                 </p>
+                <fieldset
+                    v-if="playlistModalMode === 'save-queue'"
+                    class="queue-save-target"
+                >
+                    <legend>Destination</legend>
+                    <label
+                        class="queue-save-target-option"
+                        :class="{ 'is-selected': playlistModalSaveTarget === 'new' }"
+                    >
+                        <input
+                            type="radio"
+                            name="queue-save-target"
+                            value="new"
+                            v-model="playlistModalSaveTarget"
+                        >
+                        <span class="queue-save-target-copy">
+                            <strong>New playlist</strong>
+                            <small>Create a playlist from the queue.</small>
+                        </span>
+                    </label>
+                    <label
+                        class="queue-save-target-option"
+                        :class="{
+                            'is-selected': playlistModalSaveTarget === 'existing',
+                            'is-disabled': !playlists.length,
+                        }"
+                    >
+                        <input
+                            type="radio"
+                            name="queue-save-target"
+                            value="existing"
+                            v-model="playlistModalSaveTarget"
+                            :disabled="!playlists.length"
+                        >
+                        <span class="queue-save-target-copy">
+                            <strong>Existing playlist</strong>
+                            <small>[[ playlists.length ? 'Append to a playlist you already have.' : 'No existing playlists yet.' ]]</small>
+                        </span>
+                    </label>
+                </fieldset>
+                <label
+                    v-if="playlistModalMode === 'save-queue' && playlistModalSaveTarget === 'existing' && playlists.length"
+                    class="modal-field"
+                >
+                    <span>Playlist</span>
+                    <select v-model="playlistModalTargetId">
+                        <option value="" disabled>Select a playlist</option>
+                        <option v-for="pl in playlists" :key="pl.id" :value="pl.id">
+                            [[ pl.name ]] ([[ countLabel(pl.track_count, 'track') ]])
+                        </option>
+                    </select>
+                </label>
                 <p
                     v-if="playlistModalMode === 'create' && playlistModalPendingTrack"
                     class="muted"
@@ -1723,7 +1777,7 @@
                 <p v-if="playlistModalMode === 'delete'" class="muted">
                     Delete “[[ playlistModalName ]]”? Tracks stay in your library.
                 </p>
-                <template v-if="playlistModalMode !== 'delete'">
+                <template v-if="playlistModalMode !== 'delete' && !(playlistModalMode === 'save-queue' && playlistModalSaveTarget === 'existing')">
                     <label class="modal-field">
                         <span>Name</span>
                         <input
@@ -1751,7 +1805,7 @@
                         :disabled="playlistModalSaving"
                         @click="submitPlaylistModal()"
                     >
-                        [[ playlistModalSaving ? (playlistModalMode === 'delete' ? 'Deleting…' : 'Saving…') : playlistModalSubmitLabel ]]
+                        [[ playlistModalSaving ? playlistModalSavingLabel : playlistModalSubmitLabel ]]
                     </button>
                 </div>
             </div>

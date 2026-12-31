@@ -2148,6 +2148,7 @@
   }
 
   .modal-field input,
+  .modal-field select,
   .modal-field textarea {
     @apply rounded-lg border border-base-300 bg-base-100 text-base-content;
     font: inherit;
@@ -2156,8 +2157,64 @@
   }
 
   .modal-field input:focus,
+  .modal-field select:focus,
   .modal-field textarea:focus {
     @apply border-primary;
+  }
+
+  .queue-save-target {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0 0 0.9rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .queue-save-target legend {
+    margin-bottom: 0.35rem;
+    padding: 0;
+    font-size: 0.9rem;
+    color: var(--tv-muted);
+  }
+
+  .queue-save-target-option {
+    @apply flex cursor-pointer items-start gap-3 rounded-lg border border-base-300 bg-base-100 text-base-content;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .queue-save-target-option:hover {
+    @apply border-primary;
+  }
+
+  .queue-save-target-option.is-selected {
+    @apply border-primary;
+  }
+
+  .queue-save-target-option.is-disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .queue-save-target-option input {
+    @apply mt-1 accent-primary;
+    flex: none;
+  }
+
+  .queue-save-target-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .queue-save-target-copy strong {
+    font-size: 0.92rem;
+  }
+
+  .queue-save-target-copy small {
+    font-size: 0.8rem;
+    color: var(--tv-muted);
   }
 
   .modal-actions {
