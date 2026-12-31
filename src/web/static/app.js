@@ -727,6 +727,8 @@ const app = createApp({
             playlistModalError: null,
             playlistModalSaving: false,
             playlistModalPendingTrack: null,
+            playlistModalSaveTarget: "new",
+            playlistModalTargetId: "",
             addToPlaylistOpen: false,
             addToPlaylistTrack: null,
             addToPlaylistSavingId: null,
@@ -932,13 +934,27 @@ const app = createApp({
             if (this.playlistModalMode === "delete") {
                 return "Delete";
             }
-            if (
-                this.playlistModalMode === "edit" ||
-                this.playlistModalMode === "save-queue"
-            ) {
+            if (this.playlistModalMode === "save-queue") {
+                return this.playlistModalSaveTarget === "existing"
+                    ? "Add to playlist"
+                    : "Save";
+            }
+            if (this.playlistModalMode === "edit") {
                 return "Save";
             }
             return "Create";
+        },
+        playlistModalSavingLabel() {
+            if (this.playlistModalMode === "delete") {
+                return "Deleting…";
+            }
+            if (
+                this.playlistModalMode === "save-queue" &&
+                this.playlistModalSaveTarget === "existing"
+            ) {
+                return "Adding…";
+            }
+            return "Saving…";
         },
         addToPlaylistChoices() {
             const currentPlaylistId =
@@ -2494,13 +2510,63 @@ const app = createApp({
                 return;
             }
             this.playlistModalMode = "save-queue";
+            this.playlistModalSaveTarget = "new";
+            this.playlistModalTargetId = "";
             this.playlistModalName = "";
             this.playlistModalDescription = "";
             this.playlistModalError = null;
             this.playlistModalPendingTrack = null;
             this.playlistModalOpen = true;
+            this.loadPlaylists();
         },
         async submitSaveQueue() {
+            const trackIds = this.queueTracks.map((t) => t.id);
+            if (this.playlistModalSaveTarget === "existing") {
+                const playlist = this.playlists.find(
+                    (pl) => pl.id === this.playlistModalTargetId
+                );
+                if (!playlist) {
+                    this.playlistModalError = "Choose an existing playlist.";
+                    return;
+                }
+                this.playlistModalSaving = true;
+                this.playlistModalError = null;
+                try {
+                    const before = playlist.track_count || 0;
+                    const res = await fetch(
+                        `${API.playlists}/${playlist.id}/tracks`,
+                        {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ track_ids: trackIds }),
+                        }
+                    );
+                    if (!res.ok) {
+                        throw new Error(`request failed (${res.status})`);
+                    }
+                    const updated = await res.json();
+                    const added = Math.max(0, updated.track_count - before);
+                    await this.loadPlaylists();
+                    if (
+                        this.playlistDetail &&
+                        this.playlistDetail.id === playlist.id
+                    ) {
+                        await this.loadPlaylistDetail(playlist.id);
+                    }
+                    this.closePlaylistModal();
+                    this.showToast(
+                        added
+                            ? `Added ${this.countLabel(added, "track")} to “${playlist.name}”.`
+                            : `Those tracks are already in “${playlist.name}”.`
+                    );
+                    this.openPlaylist(playlist.id);
+                } catch (err) {
+                    this.playlistModalError = err.message;
+                } finally {
+                    this.playlistModalSaving = false;
+                }
+                return;
+            }
             const name = this.playlistModalName.trim();
             if (!name) {
                 this.playlistModalError = "Name is required.";
@@ -2515,7 +2581,7 @@ const app = createApp({
                     body: JSON.stringify({
                         name,
                         description: this.playlistModalDescription,
-                        track_ids: this.queueTracks.map((t) => t.id),
+                        track_ids: trackIds,
                     }),
                 });
                 if (!res.ok) {
