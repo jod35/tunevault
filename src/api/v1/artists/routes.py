@@ -3,7 +3,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from src.api.v1 import Artist
 from src.db.setup import alchemy
 
 from .schemas import ArtistCreate, ArtistQueryParams, ArtistRead, ArtistUpdate
