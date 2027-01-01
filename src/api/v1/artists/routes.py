@@ -1,11 +1,8 @@
 from typing import Annotated
 from uuid import UUID
 
-from advanced_alchemy.filters import LimitOffset, SearchFilter, StatementFilter
 from fastapi import APIRouter, Depends, Query, Response, status
-from sqlalchemy import ColumnElement
 
-from src.api.v1 import Artist
 from src.db.setup import alchemy
 
 from .schemas import ArtistCreate, ArtistQueryParams, ArtistRead, ArtistUpdate
@@ -37,22 +34,7 @@ async def list_artists(
     params: Annotated[ArtistQueryParams, Query()],
     response: Response,
 ) -> list[ArtistRead]:
-    filters: list[StatementFilter | ColumnElement[bool]] = []
-    if params.search:
-        filters.append(SearchFilter(
-            field_name="name",
-            value=params.search,
-            ignore_case=True,
-            escape_wildcards=True,
-        ))
-    if params.letter:
-        filters.append(Artist.name.ilike(f"{params.letter}%"))
-    filters.append(LimitOffset(limit=params.limit, offset=params.offset))
-    artists, total = await service.get_many_and_count(
-        *filters, order_by=[("name", False), ("id", False)]
-    )
-    response.headers["X-Total-Count"] = str(total)
-    return [artist_to_read(a) for a in artists]
+    return await service.list_artists(params=params, response=response)
 
 
 @router.patch("/{artist_id}", response_model=ArtistRead)
