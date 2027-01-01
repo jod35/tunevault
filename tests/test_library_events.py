@@ -77,14 +77,14 @@ async def test_event_stream_yields_connected_then_event():
 async def test_manual_refresh_returns_refresh_id_and_publishes_event(
     client, tmp_path, monkeypatch
 ):
-    from src.api.v1.library import routes as library_routes
+    from src.api.v1.library import service as library_service
     from src.core.config import settings
 
     async def fake_run_refresh(directory, *, allowed=None, replace=False):
         return ImportResult(tracks_scanned=1, tracks_created=1)
 
     monkeypatch.setattr(settings, "MUSIC_DIR", str(tmp_path))
-    monkeypatch.setattr(library_routes, "run_refresh_request", fake_run_refresh)
+    monkeypatch.setattr(library_service, "run_refresh_request", fake_run_refresh)
 
     async with subscribe() as queue:
         response = await client.post("/library/refresh")
@@ -150,14 +150,14 @@ async def test_event_stream_formats_started_and_failed_events():
 async def test_failed_manual_refresh_publishes_started_and_failed(
     client, tmp_path, monkeypatch
 ):
-    from src.api.v1.library import routes as library_routes
+    from src.api.v1.library import service as library_service
     from src.core.config import settings
 
     async def failing_refresh(directory, *, allowed=None, replace=False):
         raise RuntimeError("import exploded")
 
     monkeypatch.setattr(settings, "MUSIC_DIR", str(tmp_path))
-    monkeypatch.setattr(library_routes, "run_refresh_request", failing_refresh)
+    monkeypatch.setattr(library_service, "run_refresh_request", failing_refresh)
 
     async with subscribe() as queue:
         with pytest.raises(RuntimeError, match="import exploded"):

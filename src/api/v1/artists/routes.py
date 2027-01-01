@@ -34,7 +34,9 @@ async def list_artists(
     params: Annotated[ArtistQueryParams, Query()],
     response: Response,
 ) -> list[ArtistRead]:
-    return await service.list_artists(params=params, response=response)
+    artists, total = await service.list_artists(params=params)
+    response.headers["X-Total-Count"] = str(total)
+    return [artist_to_read(artist) for artist in artists]
 
 
 @router.patch("/{artist_id}", response_model=ArtistRead)
