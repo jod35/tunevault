@@ -16,4 +16,8 @@ ServiceDep = Annotated[GenreService, Depends(genre_service)]
 
 @router.get("", response_model=list[GenreRead])
 async def list_genres(service: ServiceDep) -> list[GenreRead]:
-    return await service.list_with_counts()
+    genres = await service.list_with_counts()
+    return [
+        GenreRead(id=genre.id, name=genre.name, track_count=genre.track_count)
+        for genre in genres
+    ]
