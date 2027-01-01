@@ -1,6 +1,7 @@
 from src.api.v1 import Track
 from src.api.v1.serializers import artist_brief_from_credit
-from src.api.v1.tracks.schemas import GenreBrief, TrackRead
+from src.api.v1.tracks.schemas import GenreBrief, LyricLine, LyricsRead, TrackRead
+from src.api.v1.tracks.utils import LyricsResult
 
 
 def track_to_read(track: Track) -> TrackRead:
@@ -24,4 +25,12 @@ def track_to_read(track: Track) -> TrackRead:
             GenreBrief(id=c.genre_id, name=c.genre.name)
             for c in track.track_genres
         ],
+    )
+
+
+def lyrics_to_read(result: LyricsResult) -> LyricsRead:
+    return LyricsRead(
+        lyrics=result.text,
+        synced=result.synced,
+        lines=[LyricLine(time=line.time, text=line.text) for line in result.lines],
     )

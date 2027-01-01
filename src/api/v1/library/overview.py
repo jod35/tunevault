@@ -1,21 +1,13 @@
+from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.v1 import Album, Artist, Genre, Playlist, Track
-from src.api.v1.genres.service import GenreService
-from src.api.v1.playlists.schemas import PlaylistRead
-from src.api.v1.playlists.serializers import playlist_to_read
+from src.api.v1.genres.service import GenreCount, GenreService
 from src.api.v1.playlists.service import PlaylistService
-from src.api.v1.serializers import artist_brief_from_credit
 
 from .repository import LibraryOverviewRepository
-from .schemas import (
-    LibraryOverview,
-    LibraryOverviewCounts,
-    OverviewAlbum,
-    OverviewGenre,
-)
 
 SLIDER_ALBUMS_LIMIT = 8
 RECENT_ALBUMS_LIMIT = 8
@@ -24,18 +16,30 @@ TOP_GENRES_LIMIT = 8
 PLAYLISTS_LIMIT = 8
 
 
-def _album_card(album: Album, track_count: int) -> OverviewAlbum:
-    return OverviewAlbum(
-        id=album.id,
-        title=album.title,
-        release_type=album.release_type,
-        release_date=album.release_date,
-        track_count=track_count,
-        artists=[
-            artist_brief_from_credit(credit)
-            for credit in album.artist_credits
-        ],
-    )
+@dataclass(frozen=True)
+class OverviewAlbumData:
+    album: Album
+    track_count: int
+
+
+@dataclass(frozen=True)
+class OverviewCountsData:
+    tracks: int = 0
+    albums: int = 0
+    artists: int = 0
+    genres: int = 0
+    playlists: int = 0
+    total_duration: float = 0.0
+
+
+@dataclass(frozen=True)
+class LibraryOverviewData:
+    counts: OverviewCountsData
+    slider_albums: list[OverviewAlbumData]
+    recent_albums: list[OverviewAlbumData]
+    album_picks: list[OverviewAlbumData]
+    top_genres: list[GenreCount]
+    playlists: list[Playlist]
 
 
 async def _album_cards(
@@ -44,29 +48,29 @@ async def _album_cards(
     limit: int,
     exclude_ids: list[UUID] | None = None,
     random_order: bool = False,
-) -> list[OverviewAlbum]:
+) -> list[OverviewAlbumData]:
     rows = await repository.album_cards(
         limit=limit, exclude_ids=exclude_ids, random_order=random_order
     )
-    return [_album_card(album, count) for album, count in rows]
-
-
-async def _top_genres(session: AsyncSession) -> list[OverviewGenre]:
-    genres = await GenreService(session).list_with_counts()
-    counted = [genre for genre in genres if genre.track_count > 0]
-    counted.sort(key=lambda genre: (-genre.track_count, genre.name.casefold()))
     return [
-        OverviewGenre(id=genre.id, name=genre.name, track_count=genre.track_count)
-        for genre in counted[:TOP_GENRES_LIMIT]
+        OverviewAlbumData(album=album, track_count=count)
+        for album, count in rows
     ]
 
 
-async def _playlists(session: AsyncSession) -> list[PlaylistRead]:
+async def _top_genres(session: AsyncSession) -> list[GenreCount]:
+    genres = await GenreService(session).list_with_counts()
+    counted = [genre for genre in genres if genre.track_count > 0]
+    counted.sort(key=lambda genre: (-genre.track_count, genre.name.casefold()))
+    return counted[:TOP_GENRES_LIMIT]
+
+
+async def _playlists(session: AsyncSession) -> list[Playlist]:
     playlists = await PlaylistService(session).list_with_counts()
-    return [playlist_to_read(playlist) for playlist in playlists[:PLAYLISTS_LIMIT]]
+    return playlists[:PLAYLISTS_LIMIT]
 
 
-async def build_library_overview(session: AsyncSession) -> LibraryOverview:
+async def build_library_overview(session: AsyncSession) -> LibraryOverviewData:
     """Aggregate collection stats and a curated set of home-page shelves."""
     repository = LibraryOverviewRepository(session=session)
     slider_albums = await _album_cards(
@@ -76,11 +80,11 @@ async def build_library_overview(session: AsyncSession) -> LibraryOverview:
     album_picks = await _album_cards(
         repository,
         limit=ALBUM_PICKS_LIMIT,
-        exclude_ids=[album.id for album in recent_albums],
+        exclude_ids=[card.album.id for card in recent_albums],
         random_order=True,
     )
-    return LibraryOverview(
-        counts=LibraryOverviewCounts(
+    return LibraryOverviewData(
+        counts=OverviewCountsData(
             tracks=await repository.count(Track),
             albums=await repository.count(Album),
             artists=await repository.count(Artist),

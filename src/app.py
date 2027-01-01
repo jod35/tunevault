@@ -10,7 +10,12 @@ from sqlalchemy.exc import IntegrityError as SQLAlchemyIntegrityError
 
 from src.api.v1.router import api_router
 from src.core.config import settings
-from src.core.exceptions import integrity_handler, not_found_handler
+from src.core.exceptions import (
+    DomainError,
+    domain_error_handler,
+    integrity_handler,
+    not_found_handler,
+)
 from src.db.setup import alchemy, sqlal_config
 from src.lib.library_watcher import LibraryWatcher
 from src.web.routes import web_router
@@ -66,6 +71,7 @@ def create_app() -> FastAPI:
     alchemy.init_app(app)
 
     app.add_exception_handler(NotFoundError, not_found_handler)
+    app.add_exception_handler(DomainError, domain_error_handler)
     app.add_exception_handler(AlchemyIntegrityError, integrity_handler)
     app.add_exception_handler(SQLAlchemyIntegrityError, integrity_handler)
 

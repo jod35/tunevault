@@ -105,40 +105,18 @@ class PlaylistRepository(SQLAlchemyAsyncRepository[Playlist]):
             playlists.append(playlist)
         return playlists
 
-    async def create_with_tracks(
-        self, name: str, description: str | None, track_ids: list[uuid.UUID]
+    async def insert_playlist(
+        self, name: str, description: str | None = None
     ) -> Playlist:
         playlist = Playlist(name=name, description=description)
         self.session.add(playlist)
         await self.session.flush()
-        existing = set()
-        position = 0
-        for track_id in track_ids:
-            if track_id in existing:
-                continue
-            existing.add(track_id)
-            self.session.add(
-                PlaylistTrack(
-                    playlist_id=playlist.id,
-                    track_id=track_id,
-                    position=position,
-                )
-            )
-            position += 1
-        await self.session.flush()
         return playlist
 
-    async def add_tracks(
-        self, playlist_id: uuid.UUID, track_ids: list[uuid.UUID]
-    ) -> int:
-        """Append tracks, skipping any already in the playlist. Returns count added."""
-        existing = await self.list_track_ids(playlist_id)
-        position = await self.max_position(playlist_id) + 1
-        added = 0
-        for track_id in track_ids:
-            if track_id in existing:
-                continue
-            existing.add(track_id)
+    async def insert_entries(
+        self, playlist_id: uuid.UUID, entries: list[tuple[uuid.UUID, int]]
+    ) -> None:
+        for track_id, position in entries:
             self.session.add(
                 PlaylistTrack(
                     playlist_id=playlist_id,
@@ -146,33 +124,20 @@ class PlaylistRepository(SQLAlchemyAsyncRepository[Playlist]):
                     position=position,
                 )
             )
-            position += 1
-            added += 1
-        await self.session.flush()
-        return added
-
-    async def reorder_tracks(
-        self, playlist_id: uuid.UUID, track_ids: list[uuid.UUID]
-    ) -> None:
-        rows = await self.list_entries(playlist_id)
-        by_track = {row.track_id: row for row in rows}
-        for position, track_id in enumerate(track_ids):
-            row = by_track.get(track_id)
-            if row is not None:
-                row.position = position
         await self.session.flush()
 
-    async def remove_track(
-        self, playlist_id: uuid.UUID, track_id: uuid.UUID
-    ) -> None:
+    async def delete_entry(self, playlist_id: uuid.UUID, track_id: uuid.UUID) -> None:
         await self.session.execute(
             PlaylistTrack.__table__.delete().where(
                 PlaylistTrack.playlist_id == playlist_id,
                 PlaylistTrack.track_id == track_id,
             )
         )
-        # Compact positions so order stays contiguous.
-        rows = await self.list_entries(playlist_id)
-        for position, row in enumerate(rows):
-            row.position = position
+        await self.session.flush()
+
+    async def save_positions(
+        self, updates: list[tuple[PlaylistTrack, int]]
+    ) -> None:
+        for entry, position in updates:
+            entry.position = position
         await self.session.flush()
