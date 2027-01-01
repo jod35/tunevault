@@ -2,6 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import FileResponse
 
 from src.db.setup import alchemy
 
@@ -13,6 +14,7 @@ from .schemas import (
 )
 from .serializers import album_to_read
 from .service import _LOAD, AlbumService
+from .utils import ARTWORK_CACHE_CONTROL, is_not_modified
 
 album_service = alchemy.provide_service(AlbumService, load=list(_LOAD))
 
@@ -38,7 +40,23 @@ async def get_album_artwork(
     album_id: UUID, request: Request, service: ServiceDep
 ) -> Response:
     """Serve the album's embedded artwork file, if it has one."""
-    return await service.get_album_artwork(album_id=album_id, request=request)
+    artwork = await service.get_album_artwork(album_id=album_id)
+    file_response = FileResponse(
+        str(artwork.path),
+        stat_result=artwork.stat_result,
+        headers={"Cache-Control": ARTWORK_CACHE_CONTROL},
+    )
+    etag = file_response.headers["etag"]
+    if is_not_modified(request, etag, artwork.stat_result.st_mtime):
+        return Response(
+            status_code=status.HTTP_304_NOT_MODIFIED,
+            headers={
+                "Cache-Control": ARTWORK_CACHE_CONTROL,
+                "ETag": etag,
+                "Last-Modified": file_response.headers["last-modified"],
+            },
+        )
+    return file_response
 
 
 @router.get("", response_model=list[AlbumRead])
@@ -47,7 +65,9 @@ async def list_albums(
     params: Annotated[AlbumQueryParams, Query()],
     response: Response,
 ) -> list[AlbumRead]:
-    return await service.list_albums(params=params, response=response)
+    albums, total = await service.list_albums(params=params)
+    response.headers["X-Total-Count"] = str(total)
+    return [album_to_read(album) for album in albums]
 
 
 @router.patch("/{album_id}", response_model=AlbumRead)
