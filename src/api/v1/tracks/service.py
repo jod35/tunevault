@@ -1,10 +1,10 @@
+import asyncio
 import logging
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
-from fastapi.concurrency import run_in_threadpool
 
 from src.api.v1 import Track
 from src.api.v1.library.service import resolve_music_dir
@@ -68,11 +68,11 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
         if not music_dir:
             raise InvalidRequestError("No music folder configured")
 
-        path = await run_in_threadpool(resolve_inside, track.file_path, music_dir)
+        path = await asyncio.to_thread(resolve_inside, track.file_path, music_dir)
         if path is None:
             logger.warning("Refusing to access track %s outside MUSIC_DIR", track.id)
             raise ForbiddenError("Track file is outside the music directory")
-        if not await run_in_threadpool(path.is_file):
+        if not await asyncio.to_thread(path.is_file):
             raise ResourceNotFoundError("Audio file not found")
         return path
 
@@ -90,7 +90,7 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
         path = await self.resolve_file(track)
 
         try:
-            playback = await run_in_threadpool(resolve_playback, track.id, path)
+            playback = await asyncio.to_thread(resolve_playback, track.id, path)
         except PlaybackUnavailableError as exc:
             raise ServiceUnavailableError(str(exc)) from exc
         except TranscodeError as exc:
@@ -109,4 +109,4 @@ class TrackService(SQLAlchemyAsyncRepositoryService[Track]):
 
     async def delete_track(self, track_id: uuid.UUID) -> None:
         await self.delete(track_id)
-        await run_in_threadpool(remove_cached_transcodes, str(track_id))
+        await asyncio.to_thread(remove_cached_transcodes, str(track_id))

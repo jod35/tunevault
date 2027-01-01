@@ -1,10 +1,10 @@
+import asyncio
 import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
-from fastapi.concurrency import run_in_threadpool
 
 from src.api.v1 import Album
 from src.core.config import settings
@@ -36,15 +36,15 @@ class AlbumService(SQLAlchemyAsyncRepositoryService[Album]):
         album = await self.get(album_id)
         if not album.artwork_path:
             raise ResourceNotFoundError("Artwork not found")
-        path = await run_in_threadpool(
+        path = await asyncio.to_thread(
             resolve_inside, album.artwork_path, settings.ARTWORK_DIR
         )
         if path is None:
             raise ForbiddenError("Artwork is outside the artwork directory")
-        if not await run_in_threadpool(path.is_file):
+        if not await asyncio.to_thread(path.is_file):
             raise ResourceNotFoundError("Artwork not found")
         try:
-            stat_result = await run_in_threadpool(path.stat)
+            stat_result = await asyncio.to_thread(path.stat)
         except OSError:
             raise ResourceNotFoundError("Artwork not found") from None
         return AlbumArtwork(path=path, stat_result=stat_result)

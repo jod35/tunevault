@@ -1,6 +1,5 @@
+import asyncio
 from dataclasses import dataclass
-
-from fastapi.concurrency import run_in_threadpool
 
 from src.api.v1 import Track
 from src.lib.lrclib import fetch_synced_lyrics
@@ -21,7 +20,7 @@ class LyricsResult:
 
 
 async def resolve_lyrics(path, track: Track) -> LyricsResult | None:
-    result = await run_in_threadpool(extract_lyrics, path)
+    result = await asyncio.to_thread(extract_lyrics, path)
 
     # Prefer embedded timing data; otherwise ask LRCLIB for synced lyrics and
     # fall back to the file's plain lyrics when nothing better is available.
@@ -43,7 +42,7 @@ async def resolve_lyrics(path, track: Track) -> LyricsResult | None:
                 duration = float(track.duration) if track.duration is not None else None
             except (TypeError, ValueError):
                 duration = None
-            remote = await run_in_threadpool(
+            remote = await asyncio.to_thread(
                 fetch_synced_lyrics,
                 track.id,
                 title=track.title,
