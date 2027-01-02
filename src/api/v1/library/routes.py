@@ -1,7 +1,8 @@
+from collections.abc import AsyncIterable
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Request
-from fastapi.responses import StreamingResponse
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.v1.library.events import library_event_stream
@@ -73,17 +74,11 @@ async def list_library_folders(
     return folders_to_read(await service.list_folders(path))
 
 
-@router.get("/events")
-async def library_events() -> StreamingResponse:
+@router.get("/events", response_class=EventSourceResponse)
+async def library_events() -> AsyncIterable[ServerSentEvent]:
     """Stream library-refreshed events so open tabs live-update (SSE)."""
-    return StreamingResponse(
-        library_event_stream(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    async for event in library_event_stream():
+        yield event
 
 
 @router.post("/refresh", response_model=LibraryRefreshRead)

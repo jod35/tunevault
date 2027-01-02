@@ -10,11 +10,12 @@ subscribers are ``asyncio.Queue`` objects fed by the ``publish_*`` helpers.
 from __future__ import annotations
 
 import asyncio
-import json
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+
+from fastapi.sse import ServerSentEvent
 
 from src.lib.importer import ImportResult
 
@@ -115,18 +116,9 @@ def publish_refresh_failed(
     )
 
 
-async def library_event_stream(
-    keepalive_seconds: float = 15.0,
-) -> AsyncGenerator[str]:
-    """Yield SSE chunks for one connected client."""
+async def library_event_stream() -> AsyncIterable[ServerSentEvent]:
+    """Yield refresh events for one connected client."""
     async with subscribe() as queue:
-        yield ": connected\n\n"
         while True:
-            try:
-                payload = await asyncio.wait_for(
-                    queue.get(), timeout=keepalive_seconds
-                )
-            except TimeoutError:
-                yield ": keepalive\n\n"
-                continue
-            yield f"event: {payload['type']}\ndata: {json.dumps(payload)}\n\n"
+            payload = await queue.get()
+            yield ServerSentEvent(event=payload["type"], data=payload)

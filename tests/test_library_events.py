@@ -1,5 +1,4 @@
 import asyncio
-import json
 
 import pytest
 
@@ -49,24 +48,27 @@ async def test_unsubscribed_queue_stops_receiving_events():
     assert not library_events._subscribers
 
 
+async def _start_next_event(stream):
+    task = asyncio.create_task(anext(stream))
+    while not library_events._subscribers:
+        await asyncio.sleep(0)
+    return task
+
+
 @pytest.mark.asyncio
-async def test_event_stream_yields_connected_then_event():
-    stream = library_event_stream(keepalive_seconds=5)
+async def test_event_stream_yields_published_event():
+    stream = library_event_stream()
     try:
-        first = await asyncio.wait_for(anext(stream), timeout=1)
-        assert first == ": connected\n\n"
+        pending = await _start_next_event(stream)
 
         refresh_id = publish_refresh(
             ImportResult(tracks_scanned=2), source="watcher"
         )
 
-        chunk = await asyncio.wait_for(anext(stream), timeout=1)
-        assert chunk.startswith("event: library-refreshed\n")
-        data_line = chunk.splitlines()[1]
-        assert data_line.startswith("data: ")
-        payload = json.loads(data_line.removeprefix("data: "))
-        assert payload["refresh_id"] == refresh_id
-        assert payload["result"]["tracks_scanned"] == 2
+        event = await asyncio.wait_for(pending, timeout=1)
+        assert event.event == "library-refreshed"
+        assert event.data["refresh_id"] == refresh_id
+        assert event.data["result"]["tracks_scanned"] == 2
     finally:
         await stream.aclose()
 
@@ -106,40 +108,35 @@ async def test_manual_refresh_returns_refresh_id_and_publishes_event(
 
 
 @pytest.mark.asyncio
-async def test_event_stream_formats_started_and_failed_events():
-    stream = library_event_stream(keepalive_seconds=5)
+async def test_event_stream_yields_started_and_failed_events():
+    stream = library_event_stream()
     try:
-        await asyncio.wait_for(anext(stream), timeout=1)
+        pending = await _start_next_event(stream)
 
         refresh_id = new_refresh_id()
         publish_refresh_started(
             directory="/music", source="watcher", refresh_id=refresh_id
         )
-        started_chunk = await asyncio.wait_for(anext(stream), timeout=1)
-        assert started_chunk.startswith("event: library-refresh-started\n")
-        started_payload = json.loads(
-            started_chunk.splitlines()[1].removeprefix("data: ")
-        )
-        assert started_payload == {
+        started = await asyncio.wait_for(pending, timeout=1)
+        assert started.event == "library-refresh-started"
+        assert started.data == {
             "type": "library-refresh-started",
             "refresh_id": refresh_id,
             "source": "watcher",
             "directory": "/music",
         }
 
+        pending = await _start_next_event(stream)
         publish_refresh_failed(
             RuntimeError("boom"),
             directory="/music",
             source="watcher",
             refresh_id=refresh_id,
         )
-        failed_chunk = await asyncio.wait_for(anext(stream), timeout=1)
-        assert failed_chunk.startswith("event: library-refresh-failed\n")
-        failed_payload = json.loads(
-            failed_chunk.splitlines()[1].removeprefix("data: ")
-        )
-        assert failed_payload["refresh_id"] == refresh_id
-        assert failed_payload["error"] == "boom"
+        failed = await asyncio.wait_for(pending, timeout=1)
+        assert failed.event == "library-refresh-failed"
+        assert failed.data["refresh_id"] == refresh_id
+        assert failed.data["error"] == "boom"
     finally:
         await stream.aclose()
 
